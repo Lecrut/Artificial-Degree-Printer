@@ -1,0 +1,553 @@
+{
+  "failed": [
+    "experiment_runner.py",
+    "thesis.md#ch2",
+    "thesis.md#ch2.1",
+    "thesis.md#ch2.2",
+    "thesis.md#ch2.3",
+    "thesis.md#ch2.4",
+    "thesis.md#ch2.5",
+    "thesis.md#ch5",
+    "thesis.md#ch5.1",
+    "thesis.md#ch5.2",
+    "thesis.md#ch5.3",
+    "weighted_astar.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 26,
+      "fingerprint": "b8ab76b3ad8bc8ca55c81580b0bc5adbd80444e68cece03ea6f673a6d6b52de9",
+      "imports": [
+        "from typing import Any, Dict, List"
+      ],
+      "constants": [
+        "GRID_SIZES",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPEATS",
+        "SEEDS",
+        "START_FRACTION",
+        "GOAL_FRACTION",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "RESULTS_FILENAME",
+        "FIGURES_DIR",
+        "SMOKE_RESULTS_FILENAME"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "octile.py": {
+      "file": "octile.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "weighted_astar.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_octile.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 9,
+      "fingerprint": "d341d87c290fc944003debce64db08105ceed60160ac4ede54d0bba3d9076682",
+      "imports": [
+        "import math"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(r1: int, c1: int, r2: int, c2: int) -> float",
+          "docstring": "Return the octile distance between two grid coordinates (r1, c1) and (r2, c2) as a float in [0, inf). Octile distance is the optimal cost on",
+          "calls": [
+            "abs",
+            "float",
+            "math.sqrt",
+            "min"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes four integer row/column indices (r1, c1) and (r2, c2) and returns a float in [0, inf) representing the octile distance on an 8-connected grid where cardinal steps cost 1 and diagonal steps cost sqrt(2). It computes dx and dy via abs(), then applies the formula (dx + dy) + (sqrt(2) - 2) * min(dx, dy), wrapping the result in float(). It calls only built-in abs, min, float, and math.sqrt; no st"
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "baseline_dijkstra.py": {
+      "file": "baseline_dijkstra.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "core.py": []
+      },
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline_dijkstra.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 26,
+      "fingerprint": "0c14310a5d0256764d7130efb63d30b1a116ac2284f4ce872b27550f722ede5a",
+      "imports": [
+        "import math",
+        "import core"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> dict[str, object]",
+          "docstring": "Run Dijkstra's algorithm on an 8-connected grid (cardinal step cost 1, diagonal step cost sqrt(2)) via core.search_grid and return a result ",
+          "calls": [
+            "core.search_grid",
+            "math.isfinite"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Accepts an integer grid (0 = free, 1 = obstacle), a start coordinate, and a goal coordinate, and returns a dict with keys 'cost', 'path_cost', 'nodes_expanded', and 'success'. It first checks whether start or goal is an obstacle cell (grid value 1); if so, it short-circuits with infinite cost, zero nodes expanded, and success False. Otherwise it delegates to core.search_grid(grid, start, goal), wh"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run: if start or goal coordinates are out-of-bounds for the grid, the initial grid[sr][sc] access raises an IndexError that is not caught, relying on the caller to provide valid coordinates.",
+          "run: if core.search_grid returns a non-numeric path_cost (e.g., None), math.isfinite will raise a TypeError rather than gracefully returning success=False."
+        ]
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {
+        "octile.py": [
+          "octile_distance"
+        ]
+      },
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): core.py (search_grid), used by the Dijkstra basel"
+      ],
+      "parses": true,
+      "lines": 64,
+      "fingerprint": "aff71e523a1882e08f87944a5b92c125b2bc3431114bf13dd469d94e28259f4b",
+      "imports": [
+        "import math",
+        "import heapq",
+        "from octile import octile_distance"
+      ],
+      "constants": [
+        "CARDINAL_COST",
+        "DIAGONAL_COST",
+        "DEFAULT_WEIGHT"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> dict",
+          "docstring": "Run Weighted A* on an 8-connected grid from start to goal with the given weight factor W.",
+          "calls": [
+            "abs",
+            "closed.add",
+            "closed.remove",
+            "g_score.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_distance",
+            "path.append",
+            "path.reverse",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Accepts a 2D integer grid (0=free, 1=obstacle), start and goal as (row,col) tuples, and a weight factor W. Returns a dict with keys 'nodes_expanded' (int), 'path' (list of coordinates or None), 'path_cost' (float or None), and 'success' (bool). It runs Weighted A* using a min-heap priority queue keyed on f = g + W*h where h is octile_distance from octile.py, with 8-directional movement (cardinal c"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run: The error report indicates this module's return values are consumed incorrectly by core.py (search_grid), suggesting a mismatch between what callers assume and what this function actually returns — the return dict is correct per the planned interface, so the defect likely lies in how a caller m",
+          "run: When weight > 1.0 the returned path_cost can exceed the optimal cost, which is theoretically correct for Weighted A*, but callers comparing against Dijkstra baselines may assume optimality, leading to incorrect metric conclusions.",
+          "run: A node can be pushed onto the heap multiple times with different f-values (lazy deletion pattern via the closed-set check); nodes_expanded counts only nodes actually expanded (not duplicates skipped), which is correct, but the caller must be aware that duplicate heap entries are silently discar"
+        ]
+      }
+    },
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 8,
+      "uses": {
+        "core.py": [],
+        "baseline_dijkstra.py": [],
+        "weighted_astar.py": [],
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "GOAL_FRACTION",
+          "GRID_SIZES",
+          "N_REPEATS",
+          "RESULTS_FILENAME",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "SMOKE_RESULTS_FILENAME",
+          "START_FRACTION",
+          "WEIGHT_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Lines computing start and goal coordinates place "
+      ],
+      "parses": true,
+      "lines": 144,
+      "fingerprint": "5de956e29c3862016c1fcd4ccacbc50bbe848755037146df625e15a7201dd06d",
+      "imports": [
+        "import statistics",
+        "import math",
+        "import os",
+        "import pandas as pd",
+        "import core",
+        "import baseline_dijkstra",
+        "import weighted_astar",
+        "from parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPEATS, SEEDS, START_FRACTION, GOAL_FRACTION, SMOKE_OVERRIDES, RESULTS_FILENAME, SMOKE_RESULTS_FILENAME"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_find_free_cell_spiral",
+          "signature": "_find_free_cell_spiral(grid: list[list[int]], r: int, c: int, size: int) -> tuple[int, int] | None",
+          "docstring": "Scan in expanding row-major order from (r, c) to find the nearest free cell (grid value 0).",
+          "calls": [
+            "abs",
+            "max",
+            "min",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Run the full experiment and write the results file.",
+          "calls": [
+            "';'.join",
+            "_find_free_cell_spiral",
+            "_make_setting",
+            "_safe_mean_std",
+            "all_vals.extend",
+            "astar_raw.items",
+            "baseline_dijkstra.run",
+            "bool",
+            "core.generate_obstacle_grid",
+            "df.to_csv",
+            "dijkstra_raw.items",
+            "enumerate"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_find_free_cell_spiral": "Takes a grid, an initial (row, col) position, and grid size. Searches outward from (r, c) in expanding Chebyshev-distance rings (d = 0, 1, …, size-1), scanning cells at each ring boundary in row-major order, returning the first cell with value 0 as a tuple. Returns None if no free cell is found. It checks the interior of each ring as well as the boundary, but only cells satisfying max(|row-r|, |co",
+          "run_experiment": "Runs the full experiment pipeline, returning None. It determines smoke mode by checking for SMOKE_RESULTS_FILENAME on disk, then iterates over grid_size × density × seed to generate grids via core.generate_obstacle_grid, computing start and goal coordinates from START_FRACTION and GOAL_FRACTION, relocating them via _find_free_cell_spiral if they land on obstacles. For each valid grid it runs basel"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "_find_free_cell_spiral: the docstring and plan say 'row-major order' scanning the grid 'row by row left-to-right and top-to-bottom across the entire grid,' but the implementation scans in Chebyshev-distance rings (a diamond/square spiral), which is a different traversal order and will return a diffe",
+          "run_experiment: start coordinates sr and sc are both computed as int(START_FRACTION * grid_size) clipped to grid_size-1, making start always on the diagonal (sr == sc). The plan also says start = (int(START_FRACTION * size), int(START_FRACTION * size)) and goal = (int(GOAL_FRACTION * size), int(GOAL",
+          "run_experiment: when both start and goal cells require relocation and start relocation succeeds but goal relocation fails (returns None), the failure record does not use the relocated start coordinate; instead the code skips the combination entirely, discarding a valid start position.",
+          "run_experiment: cost_ratio for the baseline dijkstra is hardcoded to 1.0 regardless of success; when dijkstra fails (success is False), cost_ratio is stored as 1.0 instead of NaN, inflating the baseline's cost_ratio metric with spurious 1.0 values on failure runs.",
+          "run_experiment: failure_records for weighted_astar are stored with key (grid_size, density, weight_level, seed) but are inserted into astar_raw only after the main loop; however the back-fill loop iterates failure_records in insertion order which may process dijkstra and weighted_astar failures inte"
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "FIGURES_DIR",
+          "LABELS",
+          "RESULTS_FILENAME",
+          "WEIGHT_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 146,
+      "fingerprint": "bb6f5228f6c65fa10d701b19fd7697ebf676dd3167eeded8d5e1ad413ac6b959",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "from parameters import DENSITY_LEVELS, WEIGHT_LEVELS, LABELS, RESULTS_FILENAME, FIGURES_DIR"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read results.csv (the tidy CSV written by experiment_runner.py with columns method, metric, value, std_dev, n_runs, setting) and produce exa",
+          "calls": [
+            "FileNotFoundError",
+            "ValueError",
+            "_fig_cost_ratio",
+            "_fig_nodes_expanded",
+            "_fig_pareto",
+            "_fig_success_rate",
+            "df['setting'].apply",
+            "df['setting'].apply(lambda s: pd.Series(parse_setting(s))).r",
+            "df[df['method'] == 'weighted_astar'].copy",
+            "dict",
+            "os.makedirs",
+            "os.path.isfile"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_fig_nodes_expanded",
+          "signature": "_fig_nodes_expanded(wa: pd.DataFrame) -> None",
+          "docstring": "",
+          "calls": [
+            "LABELS.get",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "data['density'].unique",
+            "data['weight'].unique",
+            "enumerate",
+            "fig.savefig",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_fig_cost_ratio",
+          "signature": "_fig_cost_ratio(wa: pd.DataFrame) -> None",
+          "docstring": "",
+          "calls": [
+            "LABELS.get",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "data['density'].unique",
+            "data['weight'].unique",
+            "enumerate",
+            "fig.savefig",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_fig_pareto",
+          "signature": "_fig_pareto(wa: pd.DataFrame) -> None",
+          "docstring": "",
+          "calls": [
+            "LABELS.get",
+            "ax.legend",
+            "ax.scatter",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "data['weight'].unique",
+            "enumerate",
+            "fig.savefig",
+            "len",
+            "ne.merge",
+            "os.path.join",
+            "plt.close"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_fig_success_rate",
+          "signature": "_fig_success_rate(wa: pd.DataFrame) -> None",
+          "docstring": "",
+          "calls": [
+            "LABELS.get",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "data['density'].unique",
+            "data['weight'].unique",
+            "enumerate",
+            "fig.savefig",
+            "len"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figures": "Takes no arguments, reads results.csv from RESULTS_FILENAME, raises FileNotFoundError if missing and ValueError if empty. Parses the semicolon-delimited 'setting' column into density and weight numeric columns, filters to method=='weighted_astar', creates FIGURES_DIR if absent, then delegates to four private plotting functions (_fig_nodes_expanded, _fig_cost_ratio, _fig_pareto, _fig_success_rate).",
+          "_fig_nodes_expanded": "Takes a DataFrame filtered to weighted_astar rows. Filters to metric=='nodes_expanded', computes mean and std_dev of 'value' grouped by (density, weight), and draws a grouped bar chart with density on x-axis and bars grouped by weight, with error bars. Saves as nodes_expanded.png at 300 dpi in FIGURES_DIR and closes the figure. Returns early without saving if no nodes_expanded data exists.",
+          "_fig_cost_ratio": "Takes a DataFrame filtered to weighted_astar rows. Filters to metric=='cost_ratio', computes mean and std_dev grouped by (density, weight), and draws a grouped bar chart with weight on x-axis and bars grouped by density, with error bars. Saves as cost_ratio.png at 300 dpi in FIGURES_DIR and closes the figure. Returns early without saving if no cost_ratio data exists.",
+          "_fig_pareto": "Takes a DataFrame filtered to weighted_astar rows. Aggregates mean nodes_expanded and mean cost_ratio by (density, weight), merges them into a single table, then draws a scatter plot with cost_ratio on x-axis, nodes_expanded on y-axis, coloured by weight level using distinct markers. Saves as pareto.png at 300 dpi in FIGURES_DIR and closes the figure. Returns early if the merged data is empty.",
+          "_fig_success_rate": "Takes a DataFrame filtered to weighted_astar rows. Filters to metric=='success_rate', computes mean and std_dev grouped by (density, weight), and draws a grouped bar chart with density on x-axis and bars grouped by weight, with error bars. Saves as success_rate.png at 300 dpi in FIGURES_DIR and closes the figure. Returns early without saving if no success_rate data exists."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_fig_nodes_expanded: Legend labels for bar groups all use LABELS.get('weight', ...) which returns the same constant string for every bar group if 'weight' exists in LABELS, making the legend indistinguishable; should use per-weight labels like f'W={w}'.",
+          "_fig_cost_ratio: Legend labels for bar groups all use LABELS.get('density', ...) which returns the same constant string for every bar group if 'density' exists in LABELS, making the legend indistinguishable; should use per-density labels like f'D={d}'.",
+          "_fig_success_rate: Legend labels for bar groups all use LABELS.get('weight', ...) which returns the same constant string for every bar group if 'weight' exists in LABELS, making the legend indistinguishable.",
+          "_fig_nodes_expanded / _fig_cost_ratio / _fig_success_rate: Each silently returns without producing any file if the relevant metric is missing from the data, so create_figures may complete without producing all four figures and the caller has no way to know which figures were actually created."
+        ]
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "baseline_dijkstra.py",
+        "experiment_runner.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 49,
+      "fingerprint": "d9c7a13c1095d087af496b6ec19c1f9579a8bd252297d2d2e2311bcc72952ae5",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a size × size grid of 0s (free) and 1s (obstacle) using a seeded `random.Random` instance, setting each cell to 1 with probability equal to `density`. After filling the grid randomly, it clears the entire top row (`grid[0][i]`) and the entire rightmost column (`grid[i][size-1]`) to 0, guaranteeing those edges are always traversable. Returns the resulting list-of-lists of ints.",
+          "search_grid": "Runs Dijkstra's shortest-path algorithm on an 8-connected grid where straight moves cost 1.0 and diagonal moves cost sqrt(2). It uses a min-heap priority queue and a `visited` set; when the goal is popped it returns (path_cost, expanded_count). If the priority queue is exhausted without reaching the goal, it returns (inf, expanded_count). It does not check whether the start or goal cells themselve"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_obstacle_grid: the docstring says 'the top row and the right column stay free' but the loop sets `grid[0][i]` (the first column, top to bottom) and `grid[i][size-1]` (the right column, top to bottom), not the top row (`grid[0][i]` is the top row by convention but the first loop sets column ",
+          "generate_obstacle_grid: neither start nor goal positions are guaranteed to be free; a caller passing a start in the bottom-left area or a goal elsewhere may find the start or goal surrounded by obstacles with no path to the cleared edges.",
+          "search_grid: does not verify that start or goal cells have grid value 0 before searching; if start is an obstacle it will still expand from it, silently treating the obstacle cell as walkable for the first step.",
+          "search_grid: grid is assumed square (n = len(grid) used for both dimensions); a non-square grid would cause index errors or incorrect boundary checks on the column dimension."
+        ]
+      }
+    }
+  }
+}

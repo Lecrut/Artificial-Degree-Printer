@@ -1,0 +1,864 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"federated.py\", \"model.py\"], \"examples\": [\"PLAN_CRITIC [model.py:LogisticRegression.sgd_step]: The `sgd_step` docstring states that mini-batch size comes from \\\"LOCAL_BATCH_SIZE (imported from parameters)\\\", but the module declares `depends_on: []` and only imports numpy. `parameters.py` is not a listed dependency, so this import is impossible. Fix: Remove the reference to importing LOCAL_BATCH_SIZE from parameters. The method already receives no batch-size argument either — since the caller (federated.py's `local_train_fedavg` / `local_train_fedprox`) supplies `batch_size` as a parameter and controls the epoch loop, `sgd_step` should accept a `batch_size` parameter (or the mini-batch splitting logic should be entirely externalised to the callers in federated.py). The simplest fix consistent with the existing signature: accept a `batch_size` parameter so the caller controls it, and update the docstring accordingly. Change together: [model.py:LogisticRegression.sgd_step] Add a `batch_size: int` parameter to the signature (e.g. `def sgd_step(self, X: np.ndarray, y: np.ndarray, learning_rate: float, proximal_weight: float, w_global: np.ndarray, batch_size: int) -> dict`) and remove the docstring reference to importing LOCAL_BATCH_SIZE from parameters. The docstring should say mini-batch size is given by the `batch_size` argument..\", \"PLAN_CRITIC [federated.py:federated_round]: `federated_round` does not return `loss_variance` (cross-client loss variance), which is a declared metric in `METRICS` (parameters.py) and is explicitly recorded per-round by `experiment_runner.py` (\\\"recording per-round test accuracy and cross-client loss variance\\\"). The consumer cannot compute this metric from the returned keys ('client_losses' is per-client on local training data, not per-client on a common evaluation set as described in the outline: \\\"cross-client loss variance\\\"). Additionally, `adaptive_fedprox.py:adaptive_round` cannot implement its stated purpose (\\\"mu is computed each round as a function of the weighted variance of client model deviations from the global model\\\") because `federated_round` does not return per-client weight dictionaries, making it impossible for the wrapper to call `compute_adaptive_mu` before dispatching local training. Fix: Add `'loss_variance'` (float, computed as the population variance of `client_losses`) and `'client_weights'` (list of dicts with keys 'W', 'b' per participating client) to the returned dict in `federated_round`. This enables `adaptive_fedprox.py` to compute the adaptive mu from the returned client weights (or to call `federated_round` after computing mu via a preliminary step using the returned per-client parameters from a prior call), and enables `experiment_runner.py` to record the cross-client loss variance metric directly. Change together: [federated.py:federated_round] \"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function's return value or a method's docstring references a computed quantity (a metric, a variance, a state summary), verify that the exact data needed to compute it is either returned by the function itself, available through its declared parameters, or accessible via its listed dependencies; never describe a return dict or docstring claim that depends on information the caller cannot supply or that requires importing from a module not in `depends_on`."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"figures.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py:FIXED_MU_VALUES]: FIXED_MU_VALUES contains three values [0.001, 0.01, 0.1] suggesting a grid search, but run_single_experiment hard-codes FIXED_MU_VALUES[0] (0.001) for all FedProx runs and run_all_experiments does not iterate over FIXED_MU_VALUES. The remaining mu values are never tested, so the claim that Adaptive-FedProx outperforms 'FedProx z ręcznie dobranym μ z siatki wartości' cannot be supported by the experiment. Fix: Have run_single_experiment accept an additional parameter `mu: float` for the fixed FedProx case, and have run_all_experiments iterate over all values in FIXED_MU_VALUES when method is 'fedprox_fixed', producing one experiment per (mu, alpha, seed) triple. Label the method in results as e.g. 'fedprox_fixed_0.01' so figures can show the best fixed-μ per setting. Change together: [experiment_runner.py:run_single_experiment] Add a `mu: float = 0.0` parameter; use it as the mu argument to federated_round for 'fedprox_fixed'. Store it in the result dict.; [experiment_runner.py:run_all_experiments] When method is 'fedprox_fixed', loop over FIXED_MU_VALUES as an additional dimension; method label in results should include the mu value (e.g. 'fedprox_fixed_mu0.01').; [main.py:run] Handle the new per-mu FedProx rows when aggregating: for the comparison table, select the best fixed-μ per (alpha, seed) before averaging across seeds, or aggregate all and note the grid range.; [figures.py:plot_all] Update METHOD_ORDER and METHOD_LABELS to \", \"PLAN_CRITIC [figures.py]: figures.py declares per-round convergence curves as its primary output (saving convergence_alpha{alpha}_{metric}.png with per-round lines), but results.csv (written by main.py:run) contains only aggregate rows per (method, metric, Dirichlet setting) — no per-round data. The convergence figures cannot be produced. Fix: Have main.py:run write per-round rows to results.csv in addition to aggregate rows. Each per-round row should have metric='round_test_accuracy' or 'round_loss_variance', setting='alpha=0.1;round=5', value=the per-round metric, with per-seed rows (n_runs=1, std_dev=NaN). Aggregate rows remain as currently specified. Change together: [main.py:run] After writing aggregate rows, also write per-round rows from the 'rounds' list in each run_single_experiment result. Each round produces one row per seed with columns method, metric (e.g. 'round_test_accuracy'), value, setting (e.g. 'alpha=0.1;round=3'), std_dev=NaN, n_runs=1.; [experiment_runner.py:run_single_experiment] Ensure the 'rounds' list in the returned dict includes per-round test_accuracy and loss_variance (already specified — no change needed, just confirm the interface is fulfilled)..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module declares a list of values to be explored (a grid, a sweep, a range) or a figure that plots a per-step trajectory, verify that every element of the list is reachable through the declared interfaces of its own functions (a parameter, a loop over the list) and that the data needed by each figure is written or returned by the modules listed in `depends_on`; a constant or a plot without a matching parameter or data path in the interface is a dead declaration."
+    },
+    {
+      "agent": "plan_outline",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:6\"], \"examples\": [\"PLAN_CRITIC [federated.py]: The `simulate_stragglers` function signature accepts `client_data` (X, y arrays), `dropout_rate`, and `seed`, but simulating stragglers requires a list of clients—each with their own local dataset—so that individual clients can be dropped. A flat `(X, y)` has no client identity to drop; the function cannot select which client's data to withhold from aggregation. Fix: Change `simulate_stragglers(client_data, dropout_rate, seed)` to `simulate_stragglers(client_datasets, dropout_rate, seed)` where `client_datasets` is a list of per-client (X_i, y_i) tuples (i.e., the output of `partition_dirichlet`), and the function returns a filtered list with randomly chosen clients removed. Change together: [experiment_runner.py] When calling `simulate_stragglers`, pass the per-client data list from `partition_dirichlet` rather than the full dataset tuple..\", \"PLAN_CRITIC [federated.py]: No module promises a server-side aggregation function (weighted average of local model weights). The user prompt explicitly identifies server aggregation as a project responsibility, and every method requires it to produce a global model after each round. `experiment_runner.py` would have to implement it internally, duplicating logic and violating single-responsibility. Fix: Add `aggregate(client_weights, client_sizes) -> dict` to `federated.py`'s provides list. Change together: [experiment_runner.py] Import `aggregate` from `federated.py` instead of implementing weighted averaging inline..\", \"PLAN_CRITIC [federated.py]: The `local_train_fedavg` and `local_train_fedprox` functions accept `model` as a parameter, yet the client selection and straggler simulation are also in `federated.py` while data partitioning is in `data_generator.py`. No function orchestrates the per-round loop (select clients → simulate stragglers → local train each → aggregate). The `experiment_runner.py`'s `run_single_experiment` must contain this entire FL loop, making it the de facto project and bloating its responsibility beyond orchestration. Fix: Add `federated_round(w_global, client_datasets, method, mu, sensitivity, n_epochs, batch_size, lr, client_fraction, dropout_rate, seed) -> dict` to `federated.py`'s provides. This function performs client selection, straggler simulation, local training (dispatching to the correct local-train function), and aggregation in a single round, returning the updated global model and per-client loss values. `adaptive_fedprox.py` may override or wrap it for adaptive mu. Change together: [adaptive_fedprox.py] `local_train_adaptive` remains, but add `adaptive_round(w_global, client_datasets, n_epochs, batch_size, lr, sensitivity, client_fraction, dropout_rate, seed) -> dict` that calls `federated_round` internals with adaptive mu.; [experiment_runner.py] `run_single_experiment` calls `federated_round` or `adaptive_round` per round instead of manually wiring client selection, straggler simulation, local training, and aggregation..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 7, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a method domain names a core operation (aggregation, a complete round, a simulation step), verify that a module's provides list contains it and that its data shapes carry the identity needed (per-entity lists where individual entities are selected or dropped); add an orchestrator module for the full loop when no existing module covers the entire per-iteration cycle, because every operation the research performs must be promised by a module and the entrypoint must not wire the core algorithm together."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"federated.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [federated.py:simulate_stragglers]: The docstring declares client_datasets as 'a list of dicts, each with keys X (np.ndarray) and y (np.ndarray)', but every other module passes client datasets as tuples (X, y) — partition_dirichlet returns list[tuple], federated_round declares 'a list of (X, y) tuples', adaptive_round likewise. This type mismatch will cause a runtime error (tuple has no key 'X'). Fix: Change simulate_stragglers to accept and return a list of (X, y) tuples (tuple[np.ndarray, np.ndarray] or None), consistent with all other modules. Participating entries are the original tuple; dropped entries are None. Change together: [federated.py:select_clients] No change needed (returns indices, not data).; [federated.py:federated_round] Confirm that inside federated_round, client_datasets[i] (a tuple) is passed to simulate_stragglers and the result (tuples or None) is unpacked correctly when creating training data dicts for local_train functions..\", \"PLAN_CRITIC [federated.py:local_train_fedprox]: `w_global` is typed as `np.ndarray` of shape (n_features, n_classes) but `LogisticRegression.proximal_loss` requires a `np.ndarray` of shape (n_features, n_classes) representing the global weight matrix — the types are compatible. However, `federated_round` creates fresh `LogisticRegression` instances from `w_global` and dispatches `local_train_fedprox` passing the raw `w_global` array. The real inconsistency is that `local_train_fedprox` receives `w_global` as a standalone array while `model.sgd_step` and `model.proximal_loss` both accept `w_global` as an ndarray of shape (n_features, n_classes), which is consistent. Upon closer inspection the interface types align. Re-examining: `local_train_fedavg` accepts `data: dict` while `federated_round` passes `(X, y)` tuples from `simulate_stragglers`. The function must convert, but the docstring says data is a dict — the implementation can convert tuples to dicts internally within `federated_round`. This is workable. Let me re-check more carefully for a true blocking issue. Fix: N/A — upon thorough re-examination the dependency types are actually compatible (both use np.ndarray of shape (n_features, n_classes) for w_global). Retracting this issue.\", \"PLAN_CRITIC [parameters.py:DROPOUT_RATES]: DROPOUT_RATES is declared as a list of three values [0.0, 0.1, 0.2] but no module imports or iterates over it — experiment_runner hard-codes STRAGGLER_RATE (0.1) as the single dropout rate for all methods, so the other two rates are never tested. The thesis explicitly asks about client dropout effects and Chapter 4 includes a dedicated section 'Wpływ odpadania klientów na zbieżność'. Fix: Have run_single_experiment accept an additional `dropout_rate: float` parameter and have run_all_experiments iterate over DROPOUT_RATES as an extra experiment dimension when the parameter is non-zero. For STRAGGLER_RATE (0.1) keep it as the default/zero-dropout baseline; remove STRAGGLER_RATE as a separate concept and instead set DROPOUT_RATES = [0.0, 0.1, 0.2] where 0.0 is the no-straggler baseline. Each experiment uses one dropout rate per run; the dropout_rate is encoded in the CSV setting column alongside alpha. Change together: [parameters.py:STRAGGLER_RATE] Remove the STRAGGLER_RATE constant entirely; its role is subsumed by DROPOUT_RATES.; [parameters.py:SMOKE_OVERRIDES] Replace 'STRAGGLER_RATE': 0.1 with 'DROPOUT_RATES': [0.0, 0.1] (already present) and remove the STRAGGLER_RATE key.; [experiment_runner.py:run_single_experiment] Add a `dropout_rate: float` parameter; pass it to federated_round/adaptive_round instead of STRAGGLER_RATE. Store dropout_rate in the returned result dict.; [experiment_runner.py:run_all_experiments] When iterating e\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 7, \"cycle_index\": 10, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function or method passes a composite data structure (a dataset, a collection of records, a weight matrix) to another module's function, verify that the type described in your docstring matches the type that the dependency's accepted signature declares (e.g. tuple vs dict, list of tuples vs list of dicts), because the planner owns the contract between modules and a type that is incompatible with the neighbour's interface causes a runtime failure that no downstream agent can fix without redesigning both sides."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"T3\", \"T5\"], \"examples\": [\"Pytest failure: ...........FFF..F.                                                                                                                                                                                                                                                                                   [100%]\\n====================================================================================\", \"Pytest failure: .................F..............                                                                                                                                                                                                                                                                     [100%]\\n====================================================================================\"], \"roles\": {\"T3\": \"test\", \"T5\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_model.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .................F..............                                                                                                                                                                                                                                                                     [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n_________________________________________________________________________________________________________________________________ TestLoss.test_loss_changes_with_weights __________________________________________________________________________________________________________________________________\\ntests/test_model.py:127: in test_loss_changes_with_weights\\n    assert loss1 != loss2\\nE   assert 0.6948954753667502 != 0.6948954753667502\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_model.py::TestLoss::test_loss_changes_with_weights - assert 0.6948954753667502 != 0.6948954753667502\\n1 failed, 31 passed in 0.26s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"task_id\": \"T5\", \"target_node\": \"tests/test_model.py\"}",
+      "injected_rule": "When asserting that two outputs differ after changing an input, verify from the function's mathematical definition that the output must actually change, or use parameters guaranteed to produce a different result; do not assume any non-identical input will change a saturated output (e.g. a sigmoid applied to a large-magnitude weighted sum can remain numerically identical at full precision), because a property that only holds under specific conditions will produce a flaky or always-failing assertion."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T10\", \"T6\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [federated.py > federated_round]: Each client's bias is hardcoded to np.zeros(n_classes) (model.b = np.zeros(n_classes)) instead of being initialised from the current global bias vector w_global, so the global bias information is discarded at the start of every round and never propagated to clients; b_global returned is always the aggregate of all-zero biases pert\", \"CODE_AUDIT not_the_planned_method [experiment_runner.py > run_all_experiments]: SEEDS is iterated as the innermost loop but never uses N_REPETITIONS, which is imported but unused. The docstring says to iterate 'repetitions' (the module docstring explicitly mentions repetitions), so the number of repetitions should control how many seeds are drawn per setting; instead, the experiment silently ignor\"], \"roles\": {\"T6\": \"module\", \"T10\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"experiment_runner.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [experiment_runner.py > run_all_experiments]: SEEDS is iterated as the innermost loop but never uses N_REPETITIONS, which is imported but unused. The docstring says to iterate 'repetitions' (the module docstring explicitly mentions repetitions), so the number of repetitions should control how many seeds are drawn per setting; instead, the experiment silently ignores N_REPETITIONS and only runs whatever seeds happen to be in SEEDS. Fix: Read N_REPETITIONS from the parameters module and generate that many seeds per setting (e.g., derive seeds from N_REPETITIONS or sample that many from SEEDS) so the experiment honours the configured number of repetitions. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [experiment_runner.py > run_single_experiment]: The constant 10000 on line 22 (in `round_seed = seed * 10000 + i`) is an experiment setting that controls seed-space partitioning; it is not an array axis, coordinate, or plot-styling constant, yet it is not read from parameters_module, so changing the parameters module cannot adjust it. Fix: Move the multiplier (10000) into parameters.py as a named constant (e.g., SEED_MULTIPLIER) and import it here, so the value is configurable from the parameters module. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 5, \"cycle_index\": 15, \"task_id\": \"T10\", \"target_node\": \"experiment_runner.py\"}",
+      "injected_rule": "When implementing a function body, trace every planned constant, interface parameter and docstring term through the actual computation path and confirm each one is read and used where it affects the result; when a named quantity from the specification or the module's own docstring has no corresponding usage in the code, the implementation is wrong regardless of whether tests pass, because passing tests only verify what they check, not what the plan promises."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"R1_5\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_data_generator.py > TestPartitionDirichlet.test_returns_list_of_length_n_clients]: The fixture destructures `generate_dataset(n_samples=100, n_features=3, n_classes=3, seed=42)` as `X_train, y_train, _, _`, assigning X to X_train and y to y_train (positions 1 and 2). These are then passed to `partition_dirichlet` as (X, y), but they are actually (X, X) — a fea\", \"CODE_AUDIT test_fits_code [tests/test_experiment_runner.py > TestRunAllExperiments.test_all_seeds_present]: The test asserts that seeds_in_results == set(SEEDS), which passes only when N_REPETITIONS >= len(SEEDS). If N_REPETITIONS < len(SEEDS), some seeds are never reached (e.g., N_REPETITIONS=2, SEEDS=[1,2,3,4] means only seeds 1,2 appear), and the test would fail. Conversely the test never check\"], \"roles\": {\"R1_5\": \"test\", \"D1_2\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 2, \"after_repair\": 3, \"failed\": 6}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_experiment_runner.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_experiment_runner.py > TestRunAllExperiments.test_all_seeds_present]: The test asserts that seeds_in_results == set(SEEDS), which passes only when N_REPETITIONS >= len(SEEDS). If N_REPETITIONS < len(SEEDS), some seeds are never reached (e.g., N_REPETITIONS=2, SEEDS=[1,2,3,4] means only seeds 1,2 appear), and the test would fail. Conversely the test never checks that all seeds are actually cycled; it merely checks equality. The test validates a coincidence of the current parameter values rather than a property of the implementation. Fix: Test that the set of seeds is a subset of SEEDS and that the expected number of distinct seeds is min(N_REPETITIONS, len(SEEDS)), or test the seed-selection logic directly. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_experiment_runner.py > TestRunAllExperiments.test_fedprox_fixed_has_multiple_mu_values]: The test asserts mu_values == set(FIXED_MU_VALUES) for fedprox_fixed results, which validates that the iteration covers all mu values. However it does not verify that non-fedprox_fixed methods never appear with non-zero mu from FIXED_MU_VALUES, nor that the mu values are correctly paired with method labels. More critically, adaptive_fedprox results carry mu=ADAPTIVE_SENSITIVITY which could accidentally match a value in FIXED_MU_VALUES, causing a false positive. Fix: Filter results by method == 'fedprox_fixed' before checking mu values, and separately assert that other methods have their expected mu values. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_experiment_runner.py > TestRunAllExperiments.test_expected_total_length]: The test computes expected length by iterating over METHODS but does not multiply by len(DIRICHLET_LEVELS) * len(DROPOUT_RATES) in the accumulation loop; instead it uses the outer multiplication. The logic is: n_runs_per_triple accumulates over methods (not over alpha/dropout combinations), then multiplies by len(DIRICHLET_LEVELS)*len(DROPOUT_RATES). This is algebraically correct but obscures the intent — the variable is named 'n_runs_per_triple' yet sums over all methods. The test passes for this implementation but would also pass if the code incorrectly swapped the mu-loop and rep-loop order (since total count is unchanged), so it only checks cardinality, not iteration structure. Fix: Additionally verify that for a specific (method, alpha, dropout_rate) triple the correct number of distinct mu values or seeds appear, to test iteration structure not just total count. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 23, \"cycle_index\": 51, \"task_id\": \"D1_2\", \"target_node\": \"tests/test_experiment_runner.py\"}",
+      "injected_rule": "When testing that a collection contains or covers all expected items (seeds, parameters, methods), verify from the implementation's iteration logic that every expected item is actually reachable given the current parameters, and assert the precise set that the algorithm produces — not merely a superset equality that passes for any parameter combination — because a test that only checks cardinality or subset membership validates a coincidence of current values rather than a structural property of the implementation."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 3, \"tasks\": [\"D2_2\", \"T7\", \"T9\"], \"examples\": [\"Pytest failure: ..................F..F....F.                                                                                                                                                                                                                                                                         [100%]\\n====================================================================================\", \"Pytest failure: ..........F.                                                                                                                                                                                                                                                                                         [100%]\\n====================================================================================\", \"Pytest failure: ......................F.........                                                                                                                                                                                                                                                                     [100%]\\n====================================================================================\"], \"roles\": {\"T7\": \"test\", \"T9\": \"test\", \"D2_2\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 8, \"after_repair\": 2, \"failed\": 1}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 3}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"model.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ......................F.........                                                                                                                                                                                                                                                                     [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________ TestProximalLoss.test_empty_input_returns_prox_only ____________________________________________________________________________________________________________________________\\ntests/test_model.py:172: in test_empty_input_returns_prox_only\\n    assert loss_val == 0.0\\nE   assert 3.023380881507965 == 0.0\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_model.py::TestProximalLoss::test_empty_input_returns_prox_only - assert 3.023380881507965 == 0.0\\n1 failed, 31 passed in 0.27s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 21, \"cycle_index\": 64, \"task_id\": \"D2_2\", \"target_node\": \"model.py\"}",
+      "injected_rule": "When a repair task provides failing tests and their error output, trace the failing assertion through the exact code path the test exercises — including how the computation handles empty, zero-length, or boundary inputs — and verify the logic produces the asserted result before making the edit, because a repair that changes the computation without confirming it satisfies the specific boundary condition the test checks will fail again."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:0"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "model.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:6"
+    },
+    {
+      "cycle": 8,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:7"
+    },
+    {
+      "cycle": 9,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated.py"
+    },
+    {
+      "cycle": 10,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 11,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment_runner.py"
+    },
+    {
+      "cycle": 12,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment_runner.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_tester",
+      "category": "generic",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_tester",
+      "category": "generic",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_6"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_6"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_6"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R2_3"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R2_3"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_4"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_4"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_4"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R2_5"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R2_5"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R2_5"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_6"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_6"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_6"
+    },
+    {
+      "cycle": 13,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "main.py"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_tester",
+      "category": "pytest:ValueError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 14,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "model.py"
+    },
+    {
+      "cycle": 15,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated.py"
+    },
+    {
+      "cycle": 16,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated.py"
+    },
+    {
+      "cycle": 17,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "adaptive_fedprox.py"
+    },
+    {
+      "cycle": 18,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated.py"
+    },
+    {
+      "cycle": 19,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "adaptive_fedprox.py"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_11"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 83,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 84,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 85,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 86,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 87,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 88,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 89,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 90,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 91,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 92,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 93,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 94,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 95,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 96,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 97,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 98,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R6_4"
+    },
+    {
+      "cycle": 99,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R6_4"
+    },
+    {
+      "cycle": 100,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 101,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 102,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 103,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 104,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 105,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 106,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R9_1"
+    },
+    {
+      "cycle": 107,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R9_1"
+    },
+    {
+      "cycle": 108,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R9_1"
+    },
+    {
+      "cycle": 109,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R9_2"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When a function's return value or a method's docstring references a computed quantity (a metric, a variance, a state summary), verify that the exact data needed to compute it is either returned by the function itself, available through its declared parameters, or accessible via its listed dependencies; never describe a return dict or docstring claim that depends on information the caller cannot supply or that requires importing from a module not in `depends_on`.",
+      "category": "critic",
+      "cycle": 3
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module declares a list of values to be explored (a grid, a sweep, a range) or a figure that plots a per-step trajectory, verify that every element of the list is reachable through the declared interfaces of its own functions (a parameter, a loop over the list) and that the data needed by each figure is written or returned by the modules listed in `depends_on`; a constant or a plot without a matching parameter or data path in the interface is a dead declaration.",
+      "category": "critic",
+      "cycle": 5
+    },
+    {
+      "agent": "plan_outline",
+      "rule": "When a method domain names a core operation (aggregation, a complete round, a simulation step), verify that a module's provides list contains it and that its data shapes carry the identity needed (per-entity lists where individual entities are selected or dropped); add an orchestrator module for the full loop when no existing module covers the entire per-iteration cycle, because every operation the research performs must be promised by a module and the entrypoint must not wire the core algorithm together.",
+      "category": "critic",
+      "cycle": 7
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a function or method passes a composite data structure (a dataset, a collection of records, a weight matrix) to another module's function, verify that the type described in your docstring matches the type that the dependency's accepted signature declares (e.g. tuple vs dict, list of tuples vs list of dicts), because the planner owns the contract between modules and a type that is incompatible with the neighbour's interface causes a runtime failure that no downstream agent can fix without redesigning both sides.",
+      "category": "critic",
+      "cycle": 10
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When asserting that two outputs differ after changing an input, verify from the function's mathematical definition that the output must actually change, or use parameters guaranteed to produce a different result; do not assume any non-identical input will change a saturated output (e.g. a sigmoid applied to a large-magnitude weighted sum can remain numerically identical at full precision), because a property that only holds under specific conditions will produce a flaky or always-failing assertion.",
+      "category": "pytest:assert",
+      "cycle": 4
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a function body, trace every planned constant, interface parameter and docstring term through the actual computation path and confirm each one is read and used where it affects the result; when a named quantity from the specification or the module's own docstring has no corresponding usage in the code, the implementation is wrong regardless of whether tests pass, because passing tests only verify what they check, not what the plan promises.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 15
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When testing that a collection contains or covers all expected items (seeds, parameters, methods), verify from the implementation's iteration logic that every expected item is actually reachable given the current parameters, and assert the precise set that the algorithm produces — not merely a superset equality that passes for any parameter combination — because a test that only checks cardinality or subset membership validates a coincidence of current values rather than a structural property of the implementation.",
+      "category": "audit:test_fits_code",
+      "cycle": 51
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a repair task provides failing tests and their error output, trace the failing assertion through the exact code path the test exercises — including how the computation handles empty, zero-length, or boundary inputs — and verify the logic produces the asserted result before making the edit, because a repair that changes the computation without confirming it satisfies the specific boundary condition the test checks will fail again.",
+      "category": "pytest:assert",
+      "cycle": 64
+    }
+  ]
+}

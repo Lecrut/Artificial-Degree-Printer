@@ -1,0 +1,1796 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Hold every research parameter — grid sizes, obstacle densities, weight levels, repetitions, seeds, metric labels, smoke overrides and human-readable table/chart labels — as named constants imported by all other modules.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "octile.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement octile.py: Provide the octile-distance heuristic function used as the admissible estimate by the Weighted A* algorithm.. Implement every name its interface declares: octile_distance.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "baseline_dijkstra.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement baseline_dijkstra.py: Wrap the existing Dijkstra implementation from core.py, adapting its search_grid interface to the experiment harness and returning a structured result (nodes expanded, path cost, path, success flag) so it can be compared with Weighted A* on identical grids.. Implement every name its interface declares: run.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "weighted_astar.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement weighted_astar.py: Implement Weighted A* with priority function f(n) = g(n) + W × octile(n, goal) on 8-connected grids with the same movement-cost model as the existing project (cardinal = 1, diagonal = sqrt(2)), returning a structured result comparable to the baseline.. Implement every name its interface declares: run.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [weighted_astar.py > run]: The planned interface specifies that a node re-reached with a lower g-value should be re-opened (updated in the open set), but the implementation only skips nodes found in the closed set and never re-inserts a closed node back into the open heap when a cheaper path is discovered later. This deviates from the planned lazy-deletion re-opening strategy and may cause the algorithm to miss improved paths through previously expanded nodes. Fix: When a tentative_g value improves a neighbor already in the closed set, re-open it: remove it from the closed set, update its g_score and came_from, and push it back onto the open heap with the new f-value, instead of silently skipping it via the 'if neighbor in closed: continue' guard. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what "
+          ],
+          "version": "5647e82efe4b"
+        },
+        {
+          "task_id": "V2_M5",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): core.py (search_grid), used by the Dijkstra baseline, does not enforce corner-cutting prevention: a diagonal step from (cr,cc) to (nr,nc) is allowed whenever grid[nr][nc]==0, with no check that the intermediate cardinal cells (cr+dr,cc) and (cr,cc+dc) are free. weighted_astar.py (lines in the neighbour loop with 'if abs(dr)+abs(dc)==2: if grid[cr+dr][cc]==1 or grid[cr][cc+dc]==1: continue') does enforce this rule. On grids where the only path to the goal requires passing through a corner between two obstacle cells, Dijkstra finds a path while WA* does not, creating an unfair success-rate comparison. The results confirm the asymmetry: Dijkstra"
+          ],
+          "version": "9b646fe8aeb9"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "experiment_runner.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement experiment_runner.py: Orchestrate the full experiment: iterate over all combinations of grid size, density, weight, and seed; generate each grid via core.generate_obstacle_grid; run both the baseline and the proposed method on each grid; aggregate metrics across repetitions; write results.csv with columns method, metric, value, std_dev, n_runs, setting.. Implement every name its interface declares: run_experiment.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The `_find_free_cell` lambda (line defining the fallback) always returns the first free cell in the entire grid by scanning from row 0. This is applied identically whether the blocked cell is the start or the goal. When only the goal is blocked (the more common case given START_FRACTION=0.1 places the start near the top-left where it is often free, and GOAL_FRACTION=0.9 places the goal near the bottom-right where it is more often blocked), the goal is replaced by a cell near (0,0), collapsing the intended start-to-goal path into a near-trivial search. This inflates both methods' success_rate to 1.0 in many configurations and distorts path_len"
+          ],
+          "version": "afbcf63392f5"
+        },
+        {
+          "task_id": "V2_M2",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Lines computing start and goal coordinates place both points at the same cell: sr = sc = int(START_FRACTION * grid_size) and gr = gc = int(GOAL_FRACTION * grid_size). The start is always (k, k) and the goal is always (m, m) for a grid of size N, meaning both endpoints always lie on the main diagonal. This constrains the experimental geometry, inflating the path cost for Dijkstra on low-density grids (the shortest path on the diagonal is purely diagonal at √2 per step, making the grid effectively an obstacle-free corridor) and reducing diversity of start-goal pairs. The results.csv path_length values (e.g. 57.6 for grid_size=50, density=0.1 vs"
+          ],
+          "version": "afbcf63392f5"
+        },
+        {
+          "task_id": "V2_M3",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The W=1.0 results are systematically corrupted. core.search_grid (Dijkstra baseline) does NOT enforce the no-corner-cutting rule that weighted_astar.py implements for diagonal moves. On grids with obstacles, Dijkstra can find diagonal shortcuts through gaps between obstacles that Weighted A* forbids. Since Dijkstra's path cost C* is computed without this constraint, it can be artificially lower than any path WA* is permitted to take. This makes cost_ratio = C/C* artificially high even at W=1.0, where standard A* with a consistent heuristic should return the optimal path. Concrete evidence from results.csv: (1) grid_size=100, density=0.4, W=1."
+          ],
+          "version": "afbcf63392f5"
+        },
+        {
+          "task_id": "V2_M4",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Lines computing start and goal coordinates place both points on the main diagonal: `sr = max(0, min(int(START_FRACTION * grid_size), grid_size - 1))` followed by `sc = max(0, min(int(START_FRACTION * grid_size), grid_size - 1))` sets sr == sc, and similarly `gr = gc = int(GOAL_FRACTION * grid_size)`. The start is always at (k,k) and the goal at (m,m) for any grid size, meaning both endpoints lie on the main diagonal. This eliminates any off-diagonal start-goal diversity and biases path geometry — the shortest path on an open grid from (k,k) to (m,m) is purely diagonal. The results.csv path_length values (e.g. 57.6 for grid_size=50, density=0."
+          ],
+          "version": "afbcf63392f5"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R2_1_FIX2"
+      },
+      "files": [],
+      "failures": 8,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Read results.csv after the experiment and produce publication-ready figures into figures/: (1) grouped bar chart or line plot of mean nodes_expanded by density for each weight, (2) cost ratio C/C* by weight for each density, (3) Pareto-style scatter of nodes_expanded vs cost_ratio per weight, (4) success rate by density and weight, all with error bars across repetitions.. Implement every name its interface declares: create_figures.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "core.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_octile.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of octile_distance from octile.py in tests/test_octile.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_baseline_dijkstra.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run from baseline_dijkstra.py in tests/test_baseline_dijkstra.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________ TestUnreachableGoal.test_goal_fully_enclosed_by_obstacles _________________________________________________________________________________________________________________________\ntests/test_baseline_dijkstra.py:71: in test_goal_fully_enclosed_by_obstacles\nassert result['nodes_expanded'] > 0\nE assert 0 > 0\n_____________________________________________________________________________________________________________________________ TestPathCostCorrectness.test_straight_line_path ______________________________________________________________________________________________________________________________\ntests/test_baseline_dijkstra.py:79: in test_straight_line_path\nassert result['success'] is True\nE assert False is True\nFAILED tests/test_baseline_dijkstra"
+          ],
+          "version": "2a7d192cdc26"
+        },
+        {
+          "task_id": "T6_FIX1",
+          "issues": [
+            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- test_baseline_dijkstra.py:TestUnreachableGoal.test_goal_fully_enclosed_by_obstacles: SyntaxError in new_code: unindent does not match any outer indentation level at line 9 of your code: `def test_goal_unreachable_through_free_cells(self):` is indented by 4 spaces, the line before by 8. Every statement of one block (the body of a `def` with its docstring) must start at the same indentation."
+          ],
+          "version": "2a7d192cdc26"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________ TestUnreachableGoal.test_goal_fully_enclosed_by_obstacles _________________________________________________________________________________________________________________________\ntests/test_baseline_dijkstra.py:71: in test_goal_fully_enclosed_by_obstacles\nassert result['nodes_expanded'] > 0\nE assert 0 > 0\n_____________________________________________________________________________________________________________________________ TestPathCostCorrectness.test_straight_line_path ______________________________________________________________________________________________________________________________\ntests/test_baseline_dijkstra.py:79: in test_straight_line_path\nassert result['success'] is True\nE assert False is True\nFAILED tests/test_baseline_dijkstra"
+          ],
+          "version": "2a7d192cdc26"
+        },
+        {
+          "task_id": "R1_2",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________ TestUnreachableGoal.test_goal_fully_enclosed_by_obstacles _________________________________________________________________________________________________________________________\ntests/test_baseline_dijkstra.py:78: in test_goal_fully_enclosed_by_obstacles\nassert result['nodes_expanded'] > 0\nE assert 0 > 0\nFAILED tests/test_baseline_dijkstra.py::TestUnreachableGoal::test_goal_fully_enclosed_by_obstacles - assert 0 > 0\n1 failed, 48 passed in 0.25s"
+          ],
+          "version": "90297f589812"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R1_2_FIX1"
+      },
+      "files": [],
+      "failures": 8,
+      "debt": []
+    },
+    "tests/test_weighted_astar.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run from weighted_astar.py in tests/test_weighted_astar.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Postawienie problemu wyszukiwania ścieżek na siatkach z przeszkodami, sformułowanie celu badawczego i tezy, zakres pracy oraz krótki przegląd wybranych prac z literatury przedmiotu.",
+      "attempts": 4,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Problem wyszukiwania ścieżek na siatkach przestrzennych — Definicja problemu: siatka 8-połączona z przeszkodami, koszt ruchu, poszukiwanie ścieżki od punktu startu do celu; znaczenie w robotyce, grach i planowaniu tras.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R4_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel, teza i zakres pracy — Sformułowanie tezy o kompromisie między wydajnością a optymalnością wA*, kryterium sukcesu, zakres eksperymentu (rozmiary siatek, gęstości, wagi) i granice badania.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "The success criterion in §1.2 states that for W ≤ 1.5, WA* must expand 'o co najmniej 0.1, 0.2, 0.3, 0.4 mniej węzłów średnio niż Dijkstra' — values that correspond exactly to the four density levels but lack any unit or referent. As written, the criterion is ambiguous: it is unclear whether these are fractions, percentages, or counts, and how they map to densities. The results should be compared against clearly defined thresholds. — Rewrite the success criterion to unambiguously state the expected node reduction per density level (e.g., 'co najmniej 10%, 20%, 30%, 40% mniej węzłów' for densities 0.1, 0.2, 0.3, 0.4 respectively, or specify the actual metric and units)."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "The fallback cell-selection rule described in §1.2 — 'gdy którykolwiek z punktów wypada na przeszkodzie, wyszukiwanie przekierowywane jest na najbliższą wolną komórkę w porządku wierszowym' (nearest free cell in row-major order) — does not match the code. experiment_runner.py's `_find_free_cell` always returns the first free cell encountered by scanning from (0,0), regardless of whether it was the start or goal that landed on an obstacle. When the goal is blocked but the start is free, the goal is silently replaced by the first free cell in the grid (near the top-left), which can be far from the intended goal position at fraction 0.9 and fundamentally alters the search problem. — Describe the actual fallback mechanism accurately: the first free cell in row-major scanning order from (0,0) is used as the replacement for any endpoint that falls on an obstacle, irrespective of which endpoint it was or its proximity to the intended position."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "The success criterion in §1.2 states that for W ≤ 1.5, WA* must expand 'o co najmniej 0.1, 0.2, 0.3, 0.4 mniej węzłów średnio niż Dijkstra' — values that correspond exactly to the four density levels but lack any unit or referent. As written, the criterion is ambiguous: it is unclear whether these are fractions, percentages, or counts, and how they map to densities. The results should be compared against clearly defined thresholds. — Rewrite the success criterion to unambiguously state the expected node reduction per density level (e.g., 'co najmniej 10%, 20%, 30%, 40% mniej węzłów' for densities 0.1, 0.2, 0.3, 0.4 respectively, or specify the actual metric and units)."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "§1.2 states: 'Gdy losowo wybrany punkt startu lub cel wypada na przeszkodzie, zastępowany jest on pierwszą wolną komórką napotkaną przy skanowaniu siatki w porządku wierszowym od lewego górnego narożnika. Mechanizm ten nie bierze pod uwagę odległości od oryginalnie wybranej pozycji.' The code (experiment_runner.py, _find_free_cell_spiral) uses an expanding Chebyshev-distance spiral centred on the blocked cell, not a full-grid row-major scan from (0,0). The function scans concentric rings at increasing Chebyshev distance d from the original position and returns the first free cell found in that ring, guaranteeing the replacement is geometrically close to the intended endpoint. — Replace the fallback description with one that reflects the actual spiral search: the replacement cell is the nearest free cell in Chebyshev (chessboard) distance from the blocked endpoint, found by scanning expanding square rings outward. Remove or revise the sentence claiming the search ignores distance from the original position, since the code explicitly prioritises proximity. Optionally note that the ring scan within each Chebyshev distance follows a row-major sub-order."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura artykułu — Krótki przegląd sekcji artykułu i streszczenie wkładu: implementacja wA*, protokół eksperymentalny i analiza kompromisu wydajność–optymalność.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "§1.3 lists the experimental metrics as 'liczba rozwiniętych węzłów, stosunek kosztów ścieżki do kosztu optymalnego, długość ścieżki, czas działania' (four metrics: nodes_expanded, cost_ratio, path_length, execution_time). The actual declared and measured metrics in the code and results.csv are nodes_expanded, cost_ratio, path_length and success_rate. Execution time is not computed or reported anywhere in the code or results; success_rate is collected but absent from the §1.3 list. — Replace 'czas działania' with 'wskaźnik sukcesu' (success_rate) in the metric list in §1.3, so that it matches the four metrics actually declared in the experiment and reported in the results."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Przegląd literatury — Charakterystyka algorytmów Dijkstry i A*, metryki oktylowej, ważonego A* i granic nieoptymalności; analiza istniejących prac empiricalnych (holte2019error, kirilenko2022transpath, ananikian2026upath) i identyfikacja luki badawczej w domenie siatek przestrzennych.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "LANGUAGE_WORDS [thesis.md, Chapter 2]: words of the other language stand in Polish sentences: known, illustrate, however, conducted. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places.",
+            "LITERATURE_NUMBER [thesis.md, Chapter 2]: a sentence that cites a paper types a number: 256, 256, 1024, 1024 in “TransPath \\cite{kirilenko2022transpath} generuje zbiory treningowe liczące dziesiątki tysięcy map o rozmiarach od 256×256 do 1024×1024 węzłów, przy czym zbiory ”. A number from a paper is written as \\ref_lit{<key>:<claim id>} from that paper's `claims` in `papers` (it prints the paper's own number with its citation); a paper without that claim is described in words."
+          ],
+          "sections": [],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": [
+        "LANGUAGE_WORDS [thesis.md, Chapter 2]: words of the other language stand in Polish sentences: anytime. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places."
+      ]
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Algorytm Dijkstry i jego zastosowanie w planowaniu ścieżek — Zasada działania algorytmu Dijkstry na grafach ważonych, złożoność, brak heurystyki, gwarancja optymalności; rola jako metoda odniesienia.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Multiple language errors throughout section 2: (1) Section 2.1: \"cel zostanie wypięty z kolejki\" — should be \"wyjęty\" (typo: ę instead of ę→y); (2) Section 2.1: \"Badając kolejne warstwy kosztu\" — capital B mid-sentence after a comma; (3) Section 2.1: \"niemal całyobszar\" — should be \"cały obszar\" (missing space); (4) Section 2.1: \"czyni zę Dijkstrę\" — should be \"czyni Dijkstrę\" (spurious 'ę'); (5) Section 2.2: \"potrzebę maintainowania mechanizmu\" — English word \"maintainowania\" embedded in Polish text; (6) Section 2.2: \"Geometricznie\" — should be \"Geometrycznie\"; (7) Section 2.4: \"we wszystkich trzech systemach\" — lowercase 'w' at sentence start; (8) Section 2.4: \"ilościowo ujęta odchylenie\" — should be \"ilościowo ujęte odchylenie\" (agreement: neuter noun); (9) Section 2.4: \"Wszystkie rozważane systemybadają\" — missing space; (10) Section 2.4: \"systematycznebadanie\" — missing space; (11) Section 2.4: \"podejścia paneli nie raportujących\" — 'paneli' makes no sense, likely should be 'podejść'. — Correct all listed errors: (1) \"wyjęty\"; (2) \"badając\"; (3) \"cały obszar\"; (4) \"czyni Dijkstrę\"; (5) \"potrzebę mechanizmu ponownego otwierania węzłów\" or \"konieczność utrzymywania mechanizmu\"; (6) \"Geometrycznie\"; (7) \"We wszystkich\"; (8) \"ilościowo ujęte odchylenie\"; (9) \"systemy badają\"; (10) \"systematyczne badanie\"; (11) \"podejść nie raportujących\"."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Multiple language errors throughout section 2: (1) Section 2.1: \"cel zostanie wypięty z kolejki\" — should be \"wyjęty\" (typo: ę instead of ę→y); (2) Section 2.1: \"Badając kolejne warstwy kosztu\" — capital B mid-sentence after a comma; (3) Section 2.1: \"niemal całyobszar\" — should be \"cały obszar\" (missing space); (4) Section 2.1: \"czyni zę Dijkstrę\" — should be \"czyni Dijkstrę\" (spurious 'ę'); (5) Section 2.2: \"potrzebę maintainowania mechanizmu\" — English word \"maintainowania\" embedded in Polish text; (6) Section 2.2: \"Geometricznie\" — should be \"Geometrycznie\"; (7) Section 2.4: \"we wszystkich trzech systemach\" — lowercase 'w' at sentence start; (8) Section 2.4: \"ilościowo ujęta odchylenie\" — should be \"ilościowo ujęte odchylenie\" (agreement: neuter noun); (9) Section 2.4: \"Wszystkie rozważane systemybadają\" — missing space; (10) Section 2.4: \"systematycznebadanie\" — missing space; (11) Section 2.4: \"podejścia paneli nie raportujących\" — 'paneli' makes no sense, likely should be 'podejść'. — Correct all listed errors: (1) \"wyjęty\"; (2) \"badając\"; (3) \"cały obszar\"; (4) \"czyni Dijkstrę\"; (5) \"potrzebę mechanizmu ponownego otwierania węzłów\" or \"konieczność utrzymywania mechanizmu\"; (6) \"Geometrycznie\"; (7) \"We wszystkich\"; (8) \"ilościowo ujęte odchylenie\"; (9) \"systemy badają\"; (10) \"systematyczne badanie\"; (11) \"podejść nie raportujących\"."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Algorytm A* i metryka oktylowa — Funkcja priorytetowa A*, pojęcie heurystyki dopuszczalnej i spójnej, wzór metryki oktylowej na siatkach 8-połączonych, dowód dopuszczalności.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Multiple language errors throughout section 2: (1) Section 2.1: \"cel zostanie wypięty z kolejki\" — should be \"wyjęty\" (typo: ę instead of ę→y); (2) Section 2.1: \"Badając kolejne warstwy kosztu\" — capital B mid-sentence after a comma; (3) Section 2.1: \"niemal całyobszar\" — should be \"cały obszar\" (missing space); (4) Section 2.1: \"czyni zę Dijkstrę\" — should be \"czyni Dijkstrę\" (spurious 'ę'); (5) Section 2.2: \"potrzebę maintainowania mechanizmu\" — English word \"maintainowania\" embedded in Polish text; (6) Section 2.2: \"Geometricznie\" — should be \"Geometrycznie\"; (7) Section 2.4: \"we wszystkich trzech systemach\" — lowercase 'w' at sentence start; (8) Section 2.4: \"ilościowo ujęta odchylenie\" — should be \"ilościowo ujęte odchylenie\" (agreement: neuter noun); (9) Section 2.4: \"Wszystkie rozważane systemybadają\" — missing space; (10) Section 2.4: \"systematycznebadanie\" — missing space; (11) Section 2.4: \"podejścia paneli nie raportujących\" — 'paneli' makes no sense, likely should be 'podejść'. — Correct all listed errors: (1) \"wyjęty\"; (2) \"badając\"; (3) \"cały obszar\"; (4) \"czyni Dijkstrę\"; (5) \"potrzebę mechanizmu ponownego otwierania węzłów\" or \"konieczność utrzymywania mechanizmu\"; (6) \"Geometrycznie\"; (7) \"We wszystkich\"; (8) \"ilościowo ujęte odchylenie\"; (9) \"systemy badają\"; (10) \"systematyczne badanie\"; (11) \"podejść nie raportujących\"."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "The results discussion in section 2.2 contains garbled text, likely from pointer resolution corruption. The sentence reads: \"Wyniki te potwierdzają, że metody uczące heurystyk poprawiają wydajność wyszukiwania na siatkach w stosunku do standardowego WA*, lecz wymagają treningu modeli sieciowych na dziesiątkach tysięcy map etykietowanych algorytmem Dijkstry. W pracy \\cite{du2020multiresolut} algorytm MRA* osiąga średni koszt ścieżki 324.71 [du2020multiresolut] na bardzo dużych mapach...\" The value 324.71 is described as 'średni koszt ścieżki' (average path cost), but in the source paper this is the expansion ratio relative to A*, not path cost. Additionally, the paragraph preceding the table has malformed structure with 'Optymalne 40.66 [kirilenko2022transpath] (%)' appearing as a table header fragment rather than proper text. — Correct the description of the MRA* metric: 324.71 from \\cite{du2020multiresolut} refers to a performance measure on very large maps, not a path cost ratio — verify the actual metric and describe it accurately. Clean up the table headers and surrounding text so that each column is clearly named and the pointer structure does not produce garbled fragments."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Multiple language errors throughout section 2: (1) Section 2.1: \"cel zostanie wypięty z kolejki\" — should be \"wyjęty\" (typo: ę instead of ę→y); (2) Section 2.1: \"Badając kolejne warstwy kosztu\" — capital B mid-sentence after a comma; (3) Section 2.1: \"niemal całyobszar\" — should be \"cały obszar\" (missing space); (4) Section 2.1: \"czyni zę Dijkstrę\" — should be \"czyni Dijkstrę\" (spurious 'ę'); (5) Section 2.2: \"potrzebę maintainowania mechanizmu\" — English word \"maintainowania\" embedded in Polish text; (6) Section 2.2: \"Geometricznie\" — should be \"Geometrycznie\"; (7) Section 2.4: \"we wszystkich trzech systemach\" — lowercase 'w' at sentence start; (8) Section 2.4: \"ilościowo ujęta odchylenie\" — should be \"ilościowo ujęte odchylenie\" (agreement: neuter noun); (9) Section 2.4: \"Wszystkie rozważane systemybadają\" — missing space; (10) Section 2.4: \"systematycznebadanie\" — missing space; (11) Section 2.4: \"podejścia paneli nie raportujących\" — 'paneli' makes no sense, likely should be 'podejść'. — Correct all listed errors: (1) \"wyjęty\"; (2) \"badając\"; (3) \"cały obszar\"; (4) \"czyni Dijkstrę\"; (5) \"potrzebę mechanizmu ponownego otwierania węzłów\" or \"konieczność utrzymywania mechanizmu\"; (6) \"Geometrycznie\"; (7) \"We wszystkich\"; (8) \"ilościowo ujęte odchylenie\"; (9) \"systemy badają\"; (10) \"systematyczne badanie\"; (11) \"podejść nie raportujących\"."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział literatury nie wspomina rozstępu wyników (disagreements) między holte2019error i ananikian2026upath co do zachowania WA* na siatkach. holte2019error raportuje mediana C/C*=1.0 dla wA* w domenach planowania; ananikian2026upath pokazuje, że WA* na siatkach ma drastycznie niższy optimal-solve ratio i gorszy cost ratio. To rozstwo jest kluczowe dla interpretacji wyników niniejszej pracy i powinno być omówione. — Dodać w sekcji 2.2 lub 2.3 akapit omawiający kontrast: wA* w planowaniu automatycznym (holte2019error) często trafia na ścieżkę optymalną, ale na siatkach 2D z heurystyką oktylową (ananikian2026upath) WA* notuje znacznie wyższe cost ratios — co potwierdzają wyniki niniejszej pracy (przeciętny C/C* = 1.25). Wskazać, że różnica wynika z charakteru heurystyki i struktury domeny."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Ważony algorytm A* i granica nieoptymalności — Warianta f(n) = g(n) + W·h(n), teoretyczna granica C/C* ≤ W, wyniki holte2019error o luźności tej granicy, kontekst pracy na siatkach.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.3 does not weigh the disagreements between the papers. The state_of_the_art records three significant disagreements: (1) Holte et al. find WA* often solves problems optimally despite W ≥ 2, while Ananikian et al. show drastically lower optimal-solve ratios on grids; (2) Kirilenko et al. report TransPath as state-of-the-art, while Ananikian et al. show it fails catastrophically on out-of-distribution data; (3) Hansen et al. claim anytime WA* can converge faster than A*, while Shperberg et al. find all algorithms perform similarly on grids. The chapter lists methods without explaining these contradictions or their causes (domain differences, heuristic quality, distribution shift). — Add a subsection or integrated discussion in section 2.3 that explicitly addresses at least the first two disagreements: why WA* suboptimality behaves differently in abstract planning domains (\\cite{holte2019error}) vs. grid domains (\\cite{ananikian2026upath}), and why a learned heuristic (TransPath) that succeeds on its training distribution (\\cite{kirilenko2022transpath}) can fail on a different one (\\cite{ananikian2026upath}). Explain that this motivates the thesis's choice of a simple, domain-independent method (WA* with octile) whose behaviour is predictable and fully parameterized."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "The literature chapter omits several provided papers directly relevant to the thesis topic. Most critically: \\cite{holte2019error} (2019) is the central paper on weighted A* suboptimality — it shows that the theoretical bound W is almost always very loose in practice (median C/C* = 1.0 for most heuristics), which is exactly the phenomenon the thesis measures on grids. Hansen (2011) on anytime WA*, Shperberg et al. (2025) on bidirectional bounded-suboptimal search on grids (finding that all algorithms perform similarly on grid domains), and Sakaeue (2022) on sample complexity of learning heuristics for A* are also absent. Section 2.4 claims all reviewed works lack reporting of variability, but Shperberg et al. \\cite{shperberg2025bidirectiona} explicitly confirm they do not report measures of variation — a claim that should be cited, not asserted without attribution. — Integrate the missing papers into sections 2.3 and 2.4. In section 2.3, cite \\cite{holte2019error} when discussing weighted A* suboptimality bounds and the gap between theoretical W and actual C/C*. Cite \\cite{shperberg2025bidirectiona} on the observation that bidirectional methods perform similarly to unidirectional WA* on grids. In section 2.4, attribute the observation about missing variability reports to the specific papers (\\cite{shperberg2025bidirectiona}, \\cite{bokan2024slope}, \\cite{wang2026vikpath}). Briefly mention \\cite{sakaue2022sample} when discussing the cost of learning heuristics, and \\cite{hansen2011anytime} as an alternative to static weight selection."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.3 does not weigh the disagreements between the papers. The state_of_the_art records three significant disagreements: (1) Holte et al. find WA* often solves problems optimally despite W ≥ 2, while Ananikian et al. show drastically lower optimal-solve ratios on grids; (2) Kirilenko et al. report TransPath as state-of-the-art, while Ananikian et al. show it fails catastrophically on out-of-distribution data; (3) Hansen et al. claim anytime WA* can converge faster than A*, while Shperberg et al. find all algorithms perform similarly on grids. The chapter lists methods without explaining these contradictions or their causes (domain differences, heuristic quality, distribution shift). — Add a subsection or integrated discussion in section 2.3 that explicitly addresses at least the first two disagreements: why WA* suboptimality behaves differently in abstract planning domains (\\cite{holte2019error}) vs. grid domains (\\cite{ananikian2026upath}), and why a learned heuristic (TransPath) that succeeds on its training distribution (\\cite{kirilenko2022transpath}) can fail on a different one (\\cite{ananikian2026upath}). Explain that this motivates the thesis's choice of a simple, domain-independent method (WA* with octile) whose behaviour is predictable and fully parameterized."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział literatury nie wspomina rozstępu wyników (disagreements) między holte2019error i ananikian2026upath co do zachowania WA* na siatkach. holte2019error raportuje mediana C/C*=1.0 dla wA* w domenach planowania; ananikian2026upath pokazuje, że WA* na siatkach ma drastycznie niższy optimal-solve ratio i gorszy cost ratio. To rozstwo jest kluczowe dla interpretacji wyników niniejszej pracy i powinno być omówione. — Dodać w sekcji 2.2 lub 2.3 akapit omawiający kontrast: wA* w planowaniu automatycznym (holte2019error) często trafia na ścieżkę optymalną, ale na siatkach 2D z heurystyką oktylową (ananikian2026upath) WA* notuje znacznie wyższe cost ratios — co potwierdzają wyniki niniejszej pracy (przeciętny C/C* = 1.25). Wskazać, że różnica wynika z charakteru heurystyki i struktury domeny."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Nowoczesne podejścia do heurystycznego planowania na siatkach — Uczenie heurystyk (TransPath, UPath, SLOPE), wielorozdzielczość (MRA*), poszukiwanie dwukierunkowe — uzasadnienie wyboru prostego wA* jako badania fundamentalnego.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.4 contains a grammatically broken sentence: \"Powyższa analiza literaturowych benchmarków prowadzi do kilku wniosków metodologicznych, których niniejsza praca dokonuje systematyzację.\" The relative clause 'których' requires a genitive construction but the verb 'dokonuje' requires a genitive object that does not match. The sentence is unintelligible as written. — Rewrite to: \"Powyższa analiza literatury przedmiotu prowadzi do kilku wniosków metodologicznych, które niniejsza praca systematyzuje i realizuje.\" or similar clear construction."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "The literature chapter omits several provided papers directly relevant to the thesis topic. Most critically: \\cite{holte2019error} (2019) is the central paper on weighted A* suboptimality — it shows that the theoretical bound W is almost always very loose in practice (median C/C* = 1.0 for most heuristics), which is exactly the phenomenon the thesis measures on grids. Hansen (2011) on anytime WA*, Shperberg et al. (2025) on bidirectional bounded-suboptimal search on grids (finding that all algorithms perform similarly on grid domains), and Sakaeue (2022) on sample complexity of learning heuristics for A* are also absent. Section 2.4 claims all reviewed works lack reporting of variability, but Shperberg et al. \\cite{shperberg2025bidirectiona} explicitly confirm they do not report measures of variation — a claim that should be cited, not asserted without attribution. — Integrate the missing papers into sections 2.3 and 2.4. In section 2.3, cite \\cite{holte2019error} when discussing weighted A* suboptimality bounds and the gap between theoretical W and actual C/C*. Cite \\cite{shperberg2025bidirectiona} on the observation that bidirectional methods perform similarly to unidirectional WA* on grids. In section 2.4, attribute the observation about missing variability reports to the specific papers (\\cite{shperberg2025bidirectiona}, \\cite{bokan2024slope}, \\cite{wang2026vikpath}). Briefly mention \\cite{sakaue2022sample} when discussing the cost of learning heuristics, and \\cite{hansen2011anytime} as an alternative to static weight selection."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Multiple language errors throughout section 2: (1) Section 2.1: \"cel zostanie wypięty z kolejki\" — should be \"wyjęty\" (typo: ę instead of ę→y); (2) Section 2.1: \"Badając kolejne warstwy kosztu\" — capital B mid-sentence after a comma; (3) Section 2.1: \"niemal całyobszar\" — should be \"cały obszar\" (missing space); (4) Section 2.1: \"czyni zę Dijkstrę\" — should be \"czyni Dijkstrę\" (spurious 'ę'); (5) Section 2.2: \"potrzebę maintainowania mechanizmu\" — English word \"maintainowania\" embedded in Polish text; (6) Section 2.2: \"Geometricznie\" — should be \"Geometrycznie\"; (7) Section 2.4: \"we wszystkich trzech systemach\" — lowercase 'w' at sentence start; (8) Section 2.4: \"ilościowo ujęta odchylenie\" — should be \"ilościowo ujęte odchylenie\" (agreement: neuter noun); (9) Section 2.4: \"Wszystkie rozważane systemybadają\" — missing space; (10) Section 2.4: \"systematycznebadanie\" — missing space; (11) Section 2.4: \"podejścia paneli nie raportujących\" — 'paneli' makes no sense, likely should be 'podejść'. — Correct all listed errors: (1) \"wyjęty\"; (2) \"badając\"; (3) \"cały obszar\"; (4) \"czyni Dijkstrę\"; (5) \"potrzebę mechanizmu ponownego otwierania węzłów\" or \"konieczność utrzymywania mechanizmu\"; (6) \"Geometrycznie\"; (7) \"We wszystkich\"; (8) \"ilościowo ujęte odchylenie\"; (9) \"systemy badają\"; (10) \"systematyczne badanie\"; (11) \"podejść nie raportujących\"."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.4 contains a grammatically broken sentence: \"Powyższa analiza literaturowych benchmarków prowadzi do kilku wniosków metodologicznych, których niniejsza praca dokonuje systematyzację.\" The relative clause 'których' requires a genitive construction but the verb 'dokonuje' requires a genitive object that does not match. The sentence is unintelligible as written. — Rewrite to: \"Powyższa analiza literatury przedmiotu prowadzi do kilku wniosków metodologicznych, które niniejsza praca systematyzuje i realizuje.\" or similar clear construction."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Benchmarki empiryczne i metodologia porównawcza w planowaniu ścieżek — Jak prace TransPath, UPath i SLOPE konfigurowują eksperymenty: wybór metryk, liczebność prób, sposób raportowania odstępstw; uzasadnienie adoptowanych w niniejszej pracy procedur pomiarowych i doboru parametrów eksperymentalnych.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metoda badawcza — Opis architektury projektu, implementacji obu algorytmów (Dijkstra i wA*), generatora siatek, protokołu eksperymentu, metryk i sposobu agregacji wyników.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Architektura implementacji i istniejący projekt — Moduły projektu (config.py, core.py), generator siatek z przeszkodami, bazowa implementacja Dijkstry; rola nowych modułów (octile.py, weighted_astar.py, experiment_runner.py).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.1 claims the Dijkstra adapter returns a dictionary containing 'łączny koszt ścieżki, liczbę rozwiniętych węzłów, flagę sukcesu oraz długość ścieżki' (four items: cost, nodes_expanded, success, path_length) with keys identical to WA*. In the actual code (baseline_dijkstra.py) the returned dict has keys 'cost', 'path_cost', 'nodes_expanded', 'success' — there is no 'path_length' key. The thesis also claims these keys are 'identycznymi z wynikiem ważonego algorytmu A*', but weighted_astar.run returns keys 'nodes_expanded', 'path', 'path_cost', 'success' — 'cost' and 'path' are unique to each method respectively. No key set is shared between the two methods. — Correct the adapter description to list the actual four keys ('cost', 'path_cost', 'nodes_expanded', 'success') instead of the fabricated 'path_length' item. Remove the claim that the key sets are identical between the two methods; instead state that both return 'nodes_expanded', 'path_cost' and 'success' under the same names, while each method adds its own supplementary field."
+          ]
+        },
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.1 states the formula for the octile metric 'Wzór równa się √2 · max(Δr, Δc), gdy jedna z różnic jest zerowa'. This is mathematically incorrect: when one difference is zero (say Δc = 0), the formula (Δr + Δc) + (√2 − 2) · min(Δr, Δc) reduces to Δr + 0 + (√2 − 2) · 0 = Δr, i.e. plain Manhattan distance, not √2 · max(Δr, Δc) = √2 · Δr. Similarly, when Δr = Δc, the formula gives Δr + Δc + (√2 − 2) · min(Δr, Δc) = 2Δr + (√2 − 2) · Δr = √2 · Δr, not 'Δr + Δc' = 2Δr as the text claims. Both special-case claims are wrong; the text also appears to have the two cases swapped. — Replace the incorrect statement with the correct special cases: when one of Δr or Δc is zero the formula equals the non-zero difference (Manhattan distance); when Δr = Δc the formula equals √2 · Δr (pure diagonal cost)."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1 claims the Dijkstra adapter returns a dictionary containing 'łączny koszt ścieżki, liczbę rozwiniętych węzłów, flagę sukcesu oraz długość ścieżki' (four items: cost, nodes_expanded, success, path_length) with keys identical to WA*. In the actual code (baseline_dijkstra.py) the returned dict has keys 'cost', 'path_cost', 'nodes_expanded', 'success' — there is no 'path_length' key. The thesis also claims these keys are 'identycznymi z wynikiem ważonego algorytmu A*', but weighted_astar.run returns keys 'nodes_expanded', 'path', 'path_cost', 'success' — 'cost' and 'path' are unique to each method respectively. No key set is shared between the two methods. — Correct the adapter description to list the actual four keys ('cost', 'path_cost', 'nodes_expanded', 'success') instead of the fabricated 'path_length' item. Remove the claim that the key sets are identical between the two methods; instead state that both return 'nodes_expanded', 'path_cost' and 'success' under the same names, while each method adds its own supplementary field."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1 states the formula for the octile metric 'Wzór równa się √2 · max(Δr, Δc), gdy jedna z różnic jest zerowa'. This is mathematically incorrect: when one difference is zero (say Δc = 0), the formula (Δr + Δc) + (√2 − 2) · min(Δr, Δc) reduces to Δr + 0 + (√2 − 2) · 0 = Δr, i.e. plain Manhattan distance, not √2 · max(Δr, Δc) = √2 · Δr. Similarly, when Δr = Δc, the formula gives Δr + Δc + (√2 − 2) · min(Δr, Δc) = 2Δr + (√2 − 2) · Δr = √2 · Δr, not 'Δr + Δc' = 2Δr as the text claims. Both special-case claims are wrong; the text also appears to have the two cases swapped. — Replace the incorrect statement with the correct special cases: when one of Δr or Δc is zero the formula equals the non-zero difference (Manhattan distance); when Δr = Δc the formula equals √2 · Δr (pure diagonal cost)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implementacja ważonego algorytmu A* — Funkcja priorytetowa, kolejka priorytetowa, obsługa zbioru zamkniętego, re-otwieranie węzłów, rekonstrukcja ścieżki; różnice względem Dijkstry.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T12"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Protokół eksperymentu i metryki — Parametry: rozmiary siatek {50,100,200}, gęstości {0.1–0.4}, wagi W {1.0–5.0}, 10 powtórzeń; metryki: liczba rozwiniętych węzłów, C/C*, długość ścieżki, wskaźnik sukcesu; powtarzalność ziaren losowości.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T12"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki eksperymentu — Prezentacja i analiza wyników liczbowych oraz wykresów: wpływ wagi i gęstości na liczbę węzłów i stosunek kosztów, potwierdzenie lub obalenie tezy.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:std_dev}: 1609.0479848990988 -> 2741.8000812568184",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:value}: 633.7652777777778 -> 847.4902777777778"
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:dijkstra+nodes_expanded:std_dev}: 9760.734407463366 -> 12232.5033396759",
+            "\\ref_csv{results.csv:dijkstra+nodes_expanded:value}: 6201.858333333334 -> 12895.333333333334",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:std_dev}: 2741.8000812568184 -> 48229.05088611824",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:value}: 847.4902777777778 -> 4356.104166666667"
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki liczby rozwiniętych węzłów — Porównanie rozkładów i średnich liczby węzłów dla obu algorytmów w zależności od rozmiaru siatki, gęstości przeszkód i wagi W; analiza wykresów.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Section 4.1 is 786 words but the chapter promises four parts (nodes expanded, cost ratio, Pareto, success rate); only the first part exists, leaving sections 4.2–4.4 absent entirely. Furthermore, the existing text contains multiple broken passages from erroneous pointer resolution: (1) \"wagą 32.35 [ananikian2026upath]\" should be \"wagą 2\" (or a specific weight from the paper); (2) \"siatkach o rozmiarze 100.0 [ananikian2026upath]\" should be \"siatkach o rozmiarze 64×64\"; (3) \"WA* o wagach 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 a WA* o wadze 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 odpowiada standardowemu A*\" is nonsensical duplication — should compare specific weights; (4) \"wagami 1.0, 1.2, 1.5, 2.0, 3.0, 5.0\" in the paragraph about the figure is a flat list where only W=1 should be singled out as A*; (5) \"odchylenie standardowego 2741.800\" should use a space as thousands separator (2741,800) per Polish convention. — Remove all erroneous inline expansions from pointer resolution (the bracketed citations, the enumerated weight lists replacing single values). Replace the nonsensical weight comparison with the correct comparison between specific weights (e.g., low weight vs. high weight). Add sections 4.2 (cost ratio — discuss C/C* trends vs. weight, the success criterion W≤1.5 with C/C*≤1.1, and the high-density failure case where cost ratio reaches 4.5+), 4.3 (Pareto — discuss the efficiency-quality trade-off and the saturation of node reduction), and 4.4 (success rate — discuss the drop from 1.0 to 0.6 at grid_size=100, density=0.4 and its implications). Use the figures cost_ratio.png, pareto.png, and success_rate.png in those sections. Fix the thousands separators throughout (6201.858 → 6 201,858 or consistent formatting)."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Language errors throughout section 4.1: (1) \"resultuje\" — not a Polish word, should be \"wynika\" or \"jest wynikiem\"; (2) \"oktylowa\" — should be \"oktantowa\" (od oktantu) or consistently \"oktylowa\" if that is the project's established term; (3) \"zeszła literaturem przedmiotu\" — should be \"literaturą przedmiotu\" (instrumental case); (4) \"pasyki błędów\" in figure caption — should be \"paski błędów\"; (5) \"powtórkami\" — colloquial, should be \"powtórzeniami\"; (6) \"odnajmniejszych\" in \"rozmiary 50, 100, 200 i gęstości 0.1, 0.2, 0.3, 0.4 od najmniejszych do największych\" — the sentence structure is confusing as written. — Correct \"resultuje\" → \"wynika\"; standardize \"oktylowa\" or \"oktantowa\" throughout; fix \"literaturem\" → \"literaturą\"; fix \"pasyki\" → \"paski\"; replace \"powtórkami\" → \"powtórzeniami\"; rewrite the confusing parenthetical about grid sizes and densities for clarity."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.1 is 786 words but the chapter promises four parts (nodes expanded, cost ratio, Pareto, success rate); only the first part exists, leaving sections 4.2–4.4 absent entirely. Furthermore, the existing text contains multiple broken passages from erroneous pointer resolution: (1) \"wagą 32.35 [ananikian2026upath]\" should be \"wagą 2\" (or a specific weight from the paper); (2) \"siatkach o rozmiarze 100.0 [ananikian2026upath]\" should be \"siatkach o rozmiarze 64×64\"; (3) \"WA* o wagach 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 a WA* o wadze 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 odpowiada standardowemu A*\" is nonsensical duplication — should compare specific weights; (4) \"wagami 1.0, 1.2, 1.5, 2.0, 3.0, 5.0\" in the paragraph about the figure is a flat list where only W=1 should be singled out as A*; (5) \"odchylenie standardowego 2741.800\" should use a space as thousands separator (2741,800) per Polish convention. — Remove all erroneous inline expansions from pointer resolution (the bracketed citations, the enumerated weight lists replacing single values). Replace the nonsensical weight comparison with the correct comparison between specific weights (e.g., low weight vs. high weight). Add sections 4.2 (cost ratio — discuss C/C* trends vs. weight, the success criterion W≤1.5 with C/C*≤1.1, and the high-density failure case where cost ratio reaches 4.5+), 4.3 (Pareto — discuss the efficiency-quality trade-off and the saturation of node reduction), and 4.4 (success rate — discuss the drop from 1.0 to 0.6 at grid_size=100, density=0.4 and its implications). Use the figures cost_ratio.png, pareto.png, and success_rate.png in those sections. Fix the thousands separators throughout (6201.858 → 6 201,858 or consistent formatting)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.1 claims that for the largest grids at highest density with weights 1.0, 1.2, 1.5, 2.0, 3.0, 5.0, 'liczba rozwinięć WA* jest poniżej połowy wartości Dijkstry.' In the CSV, grid_size=200, density=0.4, WA* weight=1.0 expands 9318.4 nodes vs Dijkstra 23712.1 (0.39× ✓), but weights 2.0, 3.0, and 5.0 expand 20838.4, 36294.3, and 151344.8 nodes respectively — all exceeding or approaching the Dijkstra value. Similarly at grid_size=100, density=0.4, weights 2.0, 3.0, 5.0 expand 3451.5, 3431.4, 6434.2 nodes vs Dijkstra 5959.0 — weights 3.0 and 5.0 expand more nodes than Dijkstra. The claim 'poniżej połowy' is factually contradicted for these configurations. — Remove or qualify the sweeping claim. Explicitly state that for high density and high weights (W≥2.0) on the largest grids, WA* can expand more nodes than Dijkstra, citing the specific per-configuration numbers. The later paragraph in the same section already acknowledges this exception ('przy najwyższej gęstości przeszkód i dużych wagach WA* może rozwijać tyle węzłów, co algorytm bazowy, lub nawet więcej') — reconcile the two statements."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki stosunku kosztów C/C* i długości ścieżek — Rozkład stosunku kosztów ścieżki wA* do Dijkstry; wpływ wagi i gęstości na nieoptymalność; porównanie z teoretyczną granicą W.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 states the success criterion as: 'dla wag W ≤ 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 — obejmujących wartości od najniższej (standardowe A*) do środkowej — stosunek kosztów C/C* nie przekracza 125.1%'. The thesis_statement specifies 'W ≤ 1.5' with 'C/C* ≤ 1.1' as the criterion, and 'W ≥ 3' with 'C/C* > 1.5'. The text distorts both thresholds: it replaces W ≤ 1.5 with a list of all six weights, and replaces C/C* ≤ 1.1 with C/C* ≤ 125.1% (which appears to be the aggregate mean cost_ratio, not the criterion threshold). This misrepresentation of the pre-registered success criterion is a serious error. — State the success criterion exactly as defined in the thesis_statement: 'dla wag W ≤ 1.5 wA* rozwija istotnie mniej węzłów niż Dijkstra przy stosunku kosztów C/C* ≤ 1.1; dla wag W ≥ 3 obserwuje się wzrost C/C* powyżej 1.5'. Evaluate the results against these thresholds: identify which configurations satisfy C/C* ≤ 1.1 for W ≤ 1.5 (e.g., density ≤ 0.2 at most grid sizes) and which do not (density ≥ 0.3). Then check whether C/C* > 1.5 for W ≥ 3 at high density."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 contains a garbled numeric expression: 'Średnia długość ścieżki WA* wynosi 17284.6% wartości algorytmu Dijkstry.' The value 172.85 is the absolute mean path length of WA* (not a percentage of Dijkstra's 139.45). The actual ratio is approximately 124% (172.85/139.45), not 17284.6%. This appears to be a pointer-resolution error where the absolute value was incorrectly rendered as a percentage. — Replace the sentence with a correct statement, e.g. 'Średnia długość ścieżki WA* wynosi 172.85 (odchylenie standardowe 101.84) wobec 139.45 dla algorytmu Dijkstry, co oznacza średni wzrost długości ścieżki o około 24%.' Use appropriate \\ref_csv pointers for the numbers."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 states: 'Kryterium sukcesu pracy zakłada, że dla wag W ≤ 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 [...] stosunek kosztów C/C* nie przekracza 125.1%.' The list 'W ≤ 1.0, 1.2, 1.5, 2.0, 3.0, 5.0' is the full set of all six weight levels flattened into a nonsensical inequality. Additionally, the claim that the criterion is met 'w sposób jednoznaczny przy gęstościach 0.1, 0.2, 0.3, 0.4' is wrong: at density=0.4 with weight=1.0, cost_ratio is 1.564 (56.4% above optimal), far exceeding 125.1%. Even density=0.3 at weight=5.0 yields 1.36 (36% above optimal). — Clarify the actual success criterion threshold (e.g., W ≤ 1.5) and honestly report which density/weight combinations satisfy or violate it. Remove the incorrect claim that the criterion is met at density 0.4."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 contains: 'Średnia długość ścieżki WA* wynosi 17284.6% wartości algorytmu Dijkstry, co odzwierciedla trend podwyższonego kosztu znalezionej ścieżki przy jednoczesnej redukcji zakresu przeszukiwania.' Apart from the numeric error already noted, the statement attributes the 172.85 absolute path length as a percentage, then draws a conclusion from it. The correct comparison should be between the two absolute values (WA* 172.85 vs Dijkstra 139.45) or the cost_ratio mean of 1.251, and the conclusion should reference the cost_ratio rather than an erroneously stated percentage. — After fixing the numeric error, ensure the interpretive sentence references the correct metric — either the cost_ratio mean of 1.251 or the absolute path-length comparison 172.85 vs 139.45."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kompromis między wydajnością a optymalnością — Analiza wykresu Pareto (węzły vs C/C*), wybór wag akceptowalnych, dyskusja praktycznych implikacji doboru W.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Section 4.1 is 786 words but the chapter promises four parts (nodes expanded, cost ratio, Pareto, success rate); only the first part exists, leaving sections 4.2–4.4 absent entirely. Furthermore, the existing text contains multiple broken passages from erroneous pointer resolution: (1) \"wagą 32.35 [ananikian2026upath]\" should be \"wagą 2\" (or a specific weight from the paper); (2) \"siatkach o rozmiarze 100.0 [ananikian2026upath]\" should be \"siatkach o rozmiarze 64×64\"; (3) \"WA* o wagach 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 a WA* o wadze 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 odpowiada standardowemu A*\" is nonsensical duplication — should compare specific weights; (4) \"wagami 1.0, 1.2, 1.5, 2.0, 3.0, 5.0\" in the paragraph about the figure is a flat list where only W=1 should be singled out as A*; (5) \"odchylenie standardowego 2741.800\" should use a space as thousands separator (2741,800) per Polish convention. — Remove all erroneous inline expansions from pointer resolution (the bracketed citations, the enumerated weight lists replacing single values). Replace the nonsensical weight comparison with the correct comparison between specific weights (e.g., low weight vs. high weight). Add sections 4.2 (cost ratio — discuss C/C* trends vs. weight, the success criterion W≤1.5 with C/C*≤1.1, and the high-density failure case where cost ratio reaches 4.5+), 4.3 (Pareto — discuss the efficiency-quality trade-off and the saturation of node reduction), and 4.4 (success rate — discuss the drop from 1.0 to 0.6 at grid_size=100, density=0.4 and its implications). Use the figures cost_ratio.png, pareto.png, and success_rate.png in those sections. Fix the thousands separators throughout (6201.858 → 6 201,858 or consistent formatting)."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "The Pareto analysis (efficiency vs. optimality trade-off) — the third promised part of the chapter — is entirely absent. The thesis statement explicitly requires evaluating the trade-off: WA* reduces nodes but at the cost of suboptimality. The figure pareto.png exists but is not referenced. Without this analysis, the chapter cannot answer the thesis question about \"jaki jest koszt tego podejścia\". — Add subsection 4.3 presenting the Pareto frontier: for each configuration group, plot nodes_expanded (or its ratio to Dijkstra) against cost_ratio. Identify which weight values offer the best trade-off (lowest cost inflation for a given node reduction). Show that increasing W beyond a point yields diminishing returns in node reduction while cost ratio continues to rise. Use figure pareto.png."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.1 is 786 words but the chapter promises four parts (nodes expanded, cost ratio, Pareto, success rate); only the first part exists, leaving sections 4.2–4.4 absent entirely. Furthermore, the existing text contains multiple broken passages from erroneous pointer resolution: (1) \"wagą 32.35 [ananikian2026upath]\" should be \"wagą 2\" (or a specific weight from the paper); (2) \"siatkach o rozmiarze 100.0 [ananikian2026upath]\" should be \"siatkach o rozmiarze 64×64\"; (3) \"WA* o wagach 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 a WA* o wadze 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 odpowiada standardowemu A*\" is nonsensical duplication — should compare specific weights; (4) \"wagami 1.0, 1.2, 1.5, 2.0, 3.0, 5.0\" in the paragraph about the figure is a flat list where only W=1 should be singled out as A*; (5) \"odchylenie standardowego 2741.800\" should use a space as thousands separator (2741,800) per Polish convention. — Remove all erroneous inline expansions from pointer resolution (the bracketed citations, the enumerated weight lists replacing single values). Replace the nonsensical weight comparison with the correct comparison between specific weights (e.g., low weight vs. high weight). Add sections 4.2 (cost ratio — discuss C/C* trends vs. weight, the success criterion W≤1.5 with C/C*≤1.1, and the high-density failure case where cost ratio reaches 4.5+), 4.3 (Pareto — discuss the efficiency-quality trade-off and the saturation of node reduction), and 4.4 (success rate — discuss the drop from 1.0 to 0.6 at grid_size=100, density=0.4 and its implications). Use the figures cost_ratio.png, pareto.png, and success_rate.png in those sections. Fix the thousands separators throughout (6201.858 → 6 201,858 or consistent formatting)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The Pareto analysis (efficiency vs. optimality trade-off) — the third promised part of the chapter — is entirely absent. The thesis statement explicitly requires evaluating the trade-off: WA* reduces nodes but at the cost of suboptimality. The figure pareto.png exists but is not referenced. Without this analysis, the chapter cannot answer the thesis question about \"jaki jest koszt tego podejścia\". — Add subsection 4.3 presenting the Pareto frontier: for each configuration group, plot nodes_expanded (or its ratio to Dijkstra) against cost_ratio. Identify which weight values offer the best trade-off (lowest cost inflation for a given node reduction). Show that increasing W beyond a point yields diminishing returns in node reduction while cost ratio continues to rise. Use figure pareto.png."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Analiza wskaźnika sukcesu — Wskaźniki sukcesu obu algorytmów w zależności od gęstości, rozmiaru siatki i wagi; identyfikacja progów, przy których planowanie staje się niewykonalne.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 contains the non-Polish word 'żeruje': 'WA* żeruje na oszczędności obliczeniowej'. The verb 'żerować' does not exist in Polish. — Replace 'żeruje na oszczędności obliczeniowej' with 'korzysta z oszczędności obliczeniowej' or 'dzięki oszczędności obliczeniowej'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 contains the non-Polish word 'pododsytimalnej': 'choćby pododsytimalnej — jest często warunkiem koniecznym'. This appears to be a misspelling of 'podoptymalnej' (suboptimal). — Replace 'pododsytimalnej' with 'podoptymalnej'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 contains the grammatically incorrect phrase 'niezależnie od rozmiaru siatki zdefiniowanego przez 50, 100, 200 ani poziomu gęstości przeszkód zdefiniowanego przez 0.1, 0.2, 0.3, 0.4'. The participle 'zdefiniowanego' must agree with 'rozmiaru' (masculine, OK) but also with 'poziomu' (masculine, OK), yet the conjunction 'ani' requires the genitive after negation, making the case inconsistent. More pressingly, 'zdefiniowanego przez' should be 'określonego przez' or 'o wartościach' for natural Polish. — Replace with: 'niezależnie od rozmiaru siatki (50, 100, 200) ani poziomu gęstości przeszkód (0.1, 0.2, 0.3, 0.4)' or 'niezależnie od rozmiaru siatki o wartościach 50, 100, 200 oraz poziomu gęstości przeszkód o wartościach 0.1, 0.2, 0.3, 0.4'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 claims: 'przy najniższej gęstości przeszkód wskaźnik sukcesu osiąga 0.900 dla wszystkich wag' — i.e., success rate 0.900 at density 0.1. The CSV shows success_rate = 1.0 for all WA* configurations at density 0.1 (grid_size=50, 100, 200 all show 1.0). The value 0.900 is the overall mean across all densities, not the density=0.1 value. — Correct the density=0.1 success rate to 1.0 in the text. The text should state that at the lowest density all runs succeed, and that the 0.900 overall mean arises from failures at higher densities."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wnioski — Podsumowanie tego, czy teza została potwierdzona, ograniczenia badania, porównanie z literaturą i kierunki dalszych prac.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}: 1.5590872534135893 -> 1.553555542552462",
+            "\\ref_csv{results.csv:weighted_astar+cost_ratio:value}: 1.4472574366540831 -> 1.4442729379005257",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:std_dev}: 1609.0479848990988 -> 2741.8000812568184",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:value}: 633.7652777777778 -> 847.4902777777778"
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:dijkstra+nodes_expanded:value}: 6201.858333333334 -> 12895.333333333334",
+            "\\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}: 1.553555542552462 -> 0.2459349115204532",
+            "\\ref_csv{results.csv:weighted_astar+cost_ratio:value}: 1.4442729379005257 -> 1.251136710629987",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:std_dev}: 2741.8000812568184 -> 48229.05088611824",
+            "\\ref_csv{results.csv:weighted_astar+nodes_expanded:value}: 847.4902777777778 -> 4356.104166666667",
+            "\\ref_csv{results.csv:weighted_astar+success_rate:value}: 0.9416666666666667 -> 0.9"
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": [
+        "LANGUAGE_WORDS [thesis.md, Chapter 5]: words of the other language stand in Polish sentences: whenever. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places."
+      ]
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Podsumowanie i weryfikacja tezy — Odpowiedź na pytanie badawcze: czy wA* oszczędza węzły kosztem akceptowalnej nieoptymalności; status hipotezy (potwierdzona/obalona/nierozstrzygnięta).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Wiele błędów językowych w rozdziale 5. Sekcja 5.1: (1) 'reguły zapobiegania przecinania rogów' — brak końcówki odmiany, poprawnie: 'reguły zapobiegania przecinaniu rogów'; (2) 'zakresu przeszukiwania w WA* osiągnięta kosztem nieoptymalności' — brak orzeczenia i niezgodnia, poprawnie: 'Redukcja zakresu przeszukiwania w WA*, osiągnięta kosztem nieoptymalności'. Sekcja 5.2: (3) 'mediana stosunku kosztów C/C* dla WA* wynosi w praktyce 1.0 [holte2019error], a co najmniej 25% [holte2019error] problemów' — surowe wskaźniki \\cite w treści zamiast poprawnej gramatycznie referencji, poprawnie: '…wynosi w praktyce 1.0 \\cite{holte2019error}, a co najmniej 25% problemów …'; (4) 'wysoko informacyjnych oszacowań, Whereas geometryczna heurystyka' — angielskie 'Whereas' zamiast polskiego 'podczas czym', poprawnie: 'wysoko informacyjnych oszacowań, podczas gdy geometryczna heurystyka'; (5) 'sukces ORAZ znacznie krótszy czas' — wielkie litery w połowie zdania, poprawnie: 'sukces oraz znacznie krótszy czas'; (6) 'redukuje liczbę rozwinięć do 36.98 ±21.18 [kirilenko2022transpath]% wartości A* … (85.40 [kirilenko2022transpath]%)' — surowe wskaźniki przerywają zdanie, poprawnie: 'redukuje liczbę rozwinięć do 36,98 ± 21,18% wartości A* \\cite{kirilenko2022transpath} … (85,40%)'; (7) 'Wyniki \\cite{ananikian2026upath} potwierdzają' — \\cite jako podmiot zdania, poprawnie: 'Wyniki \\cite{ananikian2026upath} potwierdzają' → 'Wyniki autorów \\cite{ananikian2026upath} potwierdzają'; (8) 'o około 2.11 [ananikian2026upath]× przy koszcie bliskim optymalnemu (101.1 [ananikian2026upath]%)' — surowe wskaźniki, poprawnie: 'o około 2,11× \\cite{ananikian2026upath} przy koszcie bliskim optymalnemu (101,1%)'; (9) 'pełnego spectra' — zniemanniany biernik, poprawnie: 'pełnego spektrum'; (10) 'uczenymi heurystykami' (w sekcji 5.4) — brak polskich znaków, poprawnie: 'uczenymi' → 'uczenymi' nie istnieje, powinno być 'uczonymi heurystykami'. — Skorygować wszystkie wymienione błędy: (1) 'przecinania' → 'przecinaniu'; (2) dodać przecinek po 'WA*' i przed 'osiągnięta', reformulując na 'Redukcja zakresu przeszukiwania w WA*, osiągnięta kosztem nieoptymalności — w zależności od dobranej wagi i charakteru siatki — potwierdza…'; (3) usunąć '[holte2019error]' z miejsc, gdzie przerywają zdanie lub oderwane od liczby, zastąpić spójnymi odniesieniami z \\cite{} na końcu zdania lub klauzuli; (4) 'Whereas' → 'podczas czym'; (5) 'ORAZ' → 'oraz'; (6–8) usunąć wszystkie surowe wskaźniki [key] z treści — używać wyłącznie \\cite{key} jako poprawnych odwołań; (9) 'spectra' → 'spektrum'; (10) 'uczenymi' → 'uczonymi' w sekcji 5.4."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.1 twierdzi: 'WA* z wagą większą od jedności rozwija mniej węzłów niż Dijkstra w zdecydowanej większości badanych warunków.' Sprawdzenie results.csv pokazuje, że przy grid_size=200 i density=0.4 WA* (wszystkie wagi) rozwija więcej węzłów niż Dijkstra (23712). Przy grid_size=200, density=0.3, W=1.0: WA*=11160 < Dijkstra=27560 — OK. Łącznie w 72 z 720 powtórzeń (density=0.4) WA* ma success_rate < 1.0 i w tych przypadkach średnia liczba węzłów może być zawyżona. Twierdzenie 'zdecytowanej większości' wymaga precyzyjnego wsparcia liczbowego — z 24 kombinacji (3 rozmiary × 4 gęstości × 6 wag, minus W=1.0 → 20 kombinacji WA* vs Dijkstra) w 6 konfiguracjach (grid_size=200, density=0.4, wszystkie W) WA* rozwija więcej węzłów — to 6/20 = 30% odrzuceń, nie 'zdecytowana większość'. — Zastąpić 'w zdecydowanej większości badanych warunków' precyzyjnym stwierdzeniem: 'w 14 z 20 badanych kombinacji rozmiaru, gęstości i wagi (W>1)' lub podać dokładne liczby z results.csv, z jasnym wskazaniem, że w najtrudniejszych konfiguracjach (siatka 200×200, gęstość 0.4) WA* jest mniej efektywny od Dijkstry."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "§5.1 states 'WA* z heurystyką dopuszczalną powinno znajdować ścieżkę tam, gdzie Dijkstra ją znajduje' and attributes the WA* success-rate drop to 'mechanizm wyznaczania punktów startu i celu'. The code contradicts this: Dijkstra (core.search_grid) permits diagonal movement whenever both the destination cell is free, but Weighted A* (weighted_astar.py, lines in the neighbor loop) additionally blocks a diagonal step when either cardinal neighbour is an obstacle (corner-cutting rule). On grids where Dijkstra finds a narrow corridor reachable only via a corner-cut diagonal, WA* correctly fails to find a path. This asymmetry — not the endpoint-placement mechanism — is the likely cause of the success-rate gap (e.g. grid 200 / density 0.4: Dijkstra 1.0 vs WA* 0.6). The same false premise about identical neighbourhood rules is repeated in §5.3. — Remove or correct the claim that both algorithms share identical neighbourhood rules. Describe the corner-cutting asymmetry between core.search_grid and weighted_astar.py and discuss its effect on the success-rate comparison. Investigate whether the Dijkstra baseline should enforce the same corner-cutting rule for a fair comparison (see the corresponding code_bug finding)."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "§5.1 and §5.2 discuss per-configuration cost_ratio values that 'przekraczają wartość najwyższej badanej wagi' (exceed the highest tested weight). No row in results.csv supports this: the maximum per-configuration mean cost_ratio is 1.918 (grid 100, density 0.4, weight 5.0), and all 648 individual (grid_size, density, weight, seed) cost_ratio values used in the aggregate are ≤ W by construction (WA* suboptimality bound g ≤ W·C* implies C/C* ≤ W when g is the Dijkstra optimum). The aggregate std_dev of 0.246 does not represent any single value exceeding W. — Remove the claim that per-configuration cost ratios exceed the highest weight. The aggregate mean and std_dev spanning across configurations must not be presented as evidence of individual bound violations. If individual-run data (before averaging) were inspected and did show violations, that data must be presented explicitly and the theoretical bound discussion must account for it; otherwise correct the theoretical analysis."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Ograniczenia i kierunki dalszych badań — Ograniczenia: zakres rozmiarów i gęstości, brak heurystyk uczenych, statyczne przeszkody; pomysły na przyszłość (JPS, wielopoziomowe A*, adaptacyjne wagi).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Wiele błędów językowych w rozdziale 5. Sekcja 5.1: (1) 'reguły zapobiegania przecinania rogów' — brak końcówki odmiany, poprawnie: 'reguły zapobiegania przecinaniu rogów'; (2) 'zakresu przeszukiwania w WA* osiągnięta kosztem nieoptymalności' — brak orzeczenia i niezgodnia, poprawnie: 'Redukcja zakresu przeszukiwania w WA*, osiągnięta kosztem nieoptymalności'. Sekcja 5.2: (3) 'mediana stosunku kosztów C/C* dla WA* wynosi w praktyce 1.0 [holte2019error], a co najmniej 25% [holte2019error] problemów' — surowe wskaźniki \\cite w treści zamiast poprawnej gramatycznie referencji, poprawnie: '…wynosi w praktyce 1.0 \\cite{holte2019error}, a co najmniej 25% problemów …'; (4) 'wysoko informacyjnych oszacowań, Whereas geometryczna heurystyka' — angielskie 'Whereas' zamiast polskiego 'podczas czym', poprawnie: 'wysoko informacyjnych oszacowań, podczas gdy geometryczna heurystyka'; (5) 'sukces ORAZ znacznie krótszy czas' — wielkie litery w połowie zdania, poprawnie: 'sukces oraz znacznie krótszy czas'; (6) 'redukuje liczbę rozwinięć do 36.98 ±21.18 [kirilenko2022transpath]% wartości A* … (85.40 [kirilenko2022transpath]%)' — surowe wskaźniki przerywają zdanie, poprawnie: 'redukuje liczbę rozwinięć do 36,98 ± 21,18% wartości A* \\cite{kirilenko2022transpath} … (85,40%)'; (7) 'Wyniki \\cite{ananikian2026upath} potwierdzają' — \\cite jako podmiot zdania, poprawnie: 'Wyniki \\cite{ananikian2026upath} potwierdzają' → 'Wyniki autorów \\cite{ananikian2026upath} potwierdzają'; (8) 'o około 2.11 [ananikian2026upath]× przy koszcie bliskim optymalnemu (101.1 [ananikian2026upath]%)' — surowe wskaźniki, poprawnie: 'o około 2,11× \\cite{ananikian2026upath} przy koszcie bliskim optymalnemu (101,1%)'; (9) 'pełnego spectra' — zniemanniany biernik, poprawnie: 'pełnego spektrum'; (10) 'uczenymi heurystykami' (w sekcji 5.4) — brak polskich znaków, poprawnie: 'uczenymi' → 'uczenymi' nie istnieje, powinno być 'uczonymi heurystykami'. — Skorygować wszystkie wymienione błędy: (1) 'przecinania' → 'przecinaniu'; (2) dodać przecinek po 'WA*' i przed 'osiągnięta', reformulując na 'Redukcja zakresu przeszukiwania w WA*, osiągnięta kosztem nieoptymalności — w zależności od dobranej wagi i charakteru siatki — potwierdza…'; (3) usunąć '[holte2019error]' z miejsc, gdzie przerywają zdanie lub oderwane od liczby, zastąpić spójnymi odniesieniami z \\cite{} na końcu zdania lub klauzuli; (4) 'Whereas' → 'podczas czym'; (5) 'ORAZ' → 'oraz'; (6–8) usunąć wszystkie surowe wskaźniki [key] z treści — używać wyłącznie \\cite{key} jako poprawnych odwołań; (9) 'spectra' → 'spektrum'; (10) 'uczenymi' → 'uczonymi' w sekcji 5.4."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.2: zdanie 'Autorzy \\cite{holte2019error} sami odnotowują, że wyniki spoza domen IPC — w szczególności dla układów geometrycznych — wykazują rozkłady C/C* istotnie odbiegające od jedynki' jest niepopartą nadinterpretacją. state_of_the_art holte2019error mówi o rozkładach C/C* > 1.0 wyłącznie dla domen 15-puzzle, 100-pancake puzzle i vehicle routing — nie o 'układach geometrycznych'. Autorky nie badały układów geometrycznych ani siatek. — Usunąć lub poprawić frazę 'w szczególności dla układów geometrycznych' na 'w szczególności dla układów o strukturze odbiegającej od abstrakcyjnych domen planowania' — zgodnie z tym, co autorzy faktycznie raportowali (trzy proste domeny spoza IPC, nie geometria). Bez tej korekty zdanie sugeruje, że holte2019error badał siatki, co jest nieprawdą."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "§5.1 and §5.2 discuss per-configuration cost_ratio values that 'przekraczają wartość najwyższej badanej wagi' (exceed the highest tested weight). No row in results.csv supports this: the maximum per-configuration mean cost_ratio is 1.918 (grid 100, density 0.4, weight 5.0), and all 648 individual (grid_size, density, weight, seed) cost_ratio values used in the aggregate are ≤ W by construction (WA* suboptimality bound g ≤ W·C* implies C/C* ≤ W when g is the Dijkstra optimum). The aggregate std_dev of 0.246 does not represent any single value exceeding W. — Remove the claim that per-configuration cost ratios exceed the highest weight. The aggregate mean and std_dev spanning across configurations must not be presented as evidence of individual bound violations. If individual-run data (before averaging) were inspected and did show violations, that data must be presented explicitly and the theoretical bound discussion must account for it; otherwise correct the theoretical analysis."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Implikacje praktyczne i rozważania wdrożeniowe — Kiedy i gdzie wdrażać wA* w robotyce lub sztucznej inteligencji gier; operacyjne kompromisy doboru wagi; integracja z istniejącymi stosami nawigacyjnymi.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.3 ma zaledwie 165 słów przy wytycznej 400–600. Temat (ograniczenia metodologii) wymaga rozwinięcia: brak omówienia wpływu diagonalnego układu punktów start–cel (otwarte znalezisko R24) na interpretowalność wyników, braku wystarczającej liczby powtórzeń przy gęstości 0.4 (5–6 zamiast 10), wpływu błędu _find_free_cell (otwarte znalezisko R20) na wskaźnik sukcesu, oraz braku porównania czasowego z literaturą (shperberg2025bidirectiona notuje 'similar performance on grids'). — Rozszerzyć sekcję 5.3 o: (1) ograniczenie diagonalnego układu punktów i jego wpływ na koszt ścieżki; (2) niską liczbę udanych powtórzeń przy gęstości 0.4; (3) wpływ implementacyjnego fallbacku punktu docelowego; (4) kontekst literaturowy — porównanie z obserwacjami shperberg2025bidirectiona o zbliżonej wydajności algorytmów na siatkach."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "§5.1 states 'WA* z heurystyką dopuszczalną powinno znajdować ścieżkę tam, gdzie Dijkstra ją znajduje' and attributes the WA* success-rate drop to 'mechanizm wyznaczania punktów startu i celu'. The code contradicts this: Dijkstra (core.search_grid) permits diagonal movement whenever both the destination cell is free, but Weighted A* (weighted_astar.py, lines in the neighbor loop) additionally blocks a diagonal step when either cardinal neighbour is an obstacle (corner-cutting rule). On grids where Dijkstra finds a narrow corridor reachable only via a corner-cut diagonal, WA* correctly fails to find a path. This asymmetry — not the endpoint-placement mechanism — is the likely cause of the success-rate gap (e.g. grid 200 / density 0.4: Dijkstra 1.0 vs WA* 0.6). The same false premise about identical neighbourhood rules is repeated in §5.3. — Remove or correct the claim that both algorithms share identical neighbourhood rules. Describe the corner-cutting asymmetry between core.search_grid and weighted_astar.py and discuss its effect on the success-rate comparison. Investigate whether the Dijkstra baseline should enforce the same corner-cutting rule for a fair comparison (see the corresponding code_bug finding)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "config.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/pareto.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/nodes_expanded.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/success_rate.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/cost_ratio.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "experiment_runner.py": "C",
+        "figures.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "GRID_SIZES": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "DENSITY_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "WEIGHT_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "N_REPEATS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "START_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "GOAL_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, Any]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          },
+          "RESULTS_FILENAME": {
+            "kind": "const",
+            "type": "str"
+          },
+          "FIGURES_DIR": {
+            "kind": "const",
+            "type": "str"
+          },
+          "SMOKE_RESULTS_FILENAME": {
+            "kind": "const",
+            "type": "str"
+          }
+        },
+        "uses": {},
+        "packages": [
+          "typing"
+        ],
+        "interface": "\"\"\"Hold every research parameter — grid sizes, obstacle densities, weight levels, repetitions, seeds, metric labels, smoke overrides and human-readable table/chart labels — as named constants imported by all other modules.\"\"\"\n\n\nfrom typing import Any, Dict, List\n\n\nGRID_SIZES: list[int] = [50, 100, 200]\nDENSITY_LEVELS: list[float] = [0.1, 0.2, 0.3, 0.4]\nWEIGHT_LEVELS: list[float] = [1.0, 1.2, 1.5, 2.0, 3.0, 5.0]\nN_REPEATS: int = 10\nSEEDS: list[int] = [42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\nSTART_FRACTION: float = 0.1\nGOAL_FRACTION: float = 0.9\nSMOKE_OVERRIDES: dict[str, Any] = {'GRID_SIZES': [20], 'N_REPEATS': 2, 'SEEDS': [42]}\nLABELS: dict[str, str] = {'dijkstra': 'Dijkstra', 'weighted_astar': 'WA*', 'nodes_expanded': 'Liczba rozwiniętych węzłów', 'cost_ratio': 'Stosunek kosztów C/C*', 'path_length': 'Długość ścieżki', 'success_rate': 'Wskaźnik sukcesu'}\nRESULTS_FILENAME: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nSMOKE_RESULTS_FILENAME: str = 'results_smoke.csv'\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:octile.py": {
+      "type": "I",
+      "members": {
+        "octile.py": "P",
+        "weighted_astar.py": "C",
+        "tests/test_octile.py": "T"
+      },
+      "spec": {
+        "import": "octile",
+        "symbols": {
+          "octile_distance": {
+            "kind": "func",
+            "params": [
+              "r1",
+              "c1",
+              "r2",
+              "c2"
+            ],
+            "required": [
+              "r1",
+              "c1",
+              "r2",
+              "c2"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "math"
+        ],
+        "interface": "\"\"\"Provide the octile-distance heuristic function used as the admissible estimate by the Weighted A* algorithm.\"\"\"\n\n\nimport math\n\n\ndef octile_distance(r1: int, c1: int, r2: int, c2: int) -> float:\n    \"\"\"Return the octile distance between two grid coordinates (r1, c1) and (r2, c2) as a float in [0, inf). Octile distance is the optimal cost on an 8-connected grid where a cardinal step costs 1 and a diagonal step costs sqrt(2). It is computed as (dx + dy) + (sqrt(2) - 2) * min(dx, dy), where dx = abs(r1 - r2) and dy = abs(c1 - c2). When one coordinate is identical (dx == 0 or dy == 0) the result is the Manhattan distance. When the two points are the same the result is 0.0. The function is symmetric: octile_distance(r1, c1, r2, c2) == octile_distance(r2, c2, r1, c1). Coordinates are integer row/column indices; no validation is performed on bounds. The function is deterministic: two calls with the same arguments always return the same float. This heuristic is admissible and consistent on grids with cardinal cost 1 and diagonal cost sqrt(2), making it suitable for A* and Weighted A*.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:baseline_dijkstra.py": {
+      "type": "I",
+      "members": {
+        "baseline_dijkstra.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_baseline_dijkstra.py": "T"
+      },
+      "spec": {
+        "import": "baseline_dijkstra",
+        "symbols": {
+          "run": {
+            "kind": "func",
+            "params": [
+              "grid",
+              "start",
+              "goal"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal"
+            ]
+          }
+        },
+        "uses": {
+          "core.py": []
+        },
+        "packages": [],
+        "interface": "\"\"\"Wrap core.search_grid (Dijkstra on 8-connected grids) and return a structured result dict comparable to the Weighted A* result, adding success detection for blocked endpoints.\"\"\"\n\n\nimport core\n\n\ndef run(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> dict[str, object]:\n    \"\"\"Run Dijkstra's algorithm on an 8-connected grid (cardinal step cost 1, diagonal step cost sqrt(2)) via core.search_grid and return a result dict with the same keys as Weighted A*, enabling direct comparison.\n\n    Before delegating, check whether start or goal is an obstacle cell (grid value 1). If either is blocked, return early with: cost = math.inf, path_cost = math.inf, nodes_expanded = 0, success = False.\n\n    If both endpoints are free (grid value 0), delegate to core.search_grid(grid, start, goal) which returns (path_cost, nodes_expanded). If path_cost is math.inf the goal is unreachable: success = False. Otherwise success = True.\n\n    Returns a dict with exactly these keys:\n    - \"cost\" (float): total path cost; the movement-cost sum (cardinal = 1, diagonal = sqrt(2)), which for a grid equals the path_length metric. math.inf when unreachable or blocked.\n    - \"path_cost\" (float): identical to \"cost\". math.inf when unreachable or blocked.\n    - \"nodes_expanded\" (int): non-negative number of grid cells expanded by Dijkstra. 0 when the search was not run due to blocked endpoints.\n    - \"success\" (bool): True when a finite-cost path from start to goal was found; False otherwise.\n\n    Edge cases: if start == goal and both are free, core.search_grid returns (0.0, 1). An empty grid raises IndexError (propagated). grid is never mutated. No randomness: deterministic for a given (grid, start, goal).\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:weighted_astar.py": {
+      "type": "I",
+      "members": {
+        "weighted_astar.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_weighted_astar.py": "T"
+      },
+      "spec": {
+        "import": "weighted_astar",
+        "symbols": {
+          "CARDINAL_COST": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DIAGONAL_COST": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_WEIGHT": {
+            "kind": "const",
+            "type": "float"
+          },
+          "run": {
+            "kind": "func",
+            "params": [
+              "grid",
+              "start",
+              "goal",
+              "weight"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal",
+              "weight"
+            ]
+          }
+        },
+        "uses": {
+          "octile.py": [
+            "octile_distance"
+          ]
+        },
+        "packages": [
+          "heapq",
+          "math"
+        ],
+        "interface": "\"\"\"Implement Weighted A* with priority function f(n) = g(n) + W * octile(n, goal) on 8-connected grids with cardinal cost 1 and diagonal cost sqrt(2), returning a structured result comparable to the Dijkstra baseline.\"\"\"\n\n\nimport math\nimport heapq\nfrom octile import octile_distance\n\n\nCARDINAL_COST: float = 1.0\nDIAGONAL_COST: float = 1.4142135623730951\nDEFAULT_WEIGHT: float = 1.0\n\n\ndef run(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> dict:\n    \"\"\"Run Weighted A* on an 8-connected grid from start to goal with the given weight factor W. The priority function is f(n) = g(n) + W * octile_distance(n, goal), where g(n) is the cost so far (cardinal step costs CARDINAL_COST, diagonal step costs DIAGONAL_COST) and octile_distance is the admissible heuristic from octile.py. The algorithm uses a min-heap priority queue and a closed set; when a node is re-reached with a lower g-value it is re-opened (updated in the open set). The grid is a list of lists of int where 0 means free and 1 means obstacle; diagonal movement between two cells is allowed only if both cardinal neighbours of the diagonal (the cell sharing the row and the cell sharing the column) are free, preventing corner-cutting. Coordinates are (row, col) tuples with row in [0, len(grid)) and col in [0, len(grid[0])). Returns a dict with exactly the following keys: 'nodes_expanded' (int, the number of nodes popped from the open set and expanded), 'path' (list[tuple[int, int]] or None, the sequence of (row, col) coordinates from start to goal inclusive, or None if no path was found), 'path_cost' (float or None, the sum of movement costs along the path, or None if no path was found), 'success' (bool, True if a path was found, False otherwise). The nodes_expanded count includes the start node and the goal node when reached. When weight == 1.0 the algorithm is standard A* and guarantees an optimal path; when weight > 1.0 the returned path_cost may exceed the optimal cost C*, with the theoretical bound path_cost <= weight * C*. If start or goal is an obstacle cell the function returns {'nodes_expanded': 0, 'path': None, 'path_cost': None, 'success': False}. If start == goal and that cell is free the function returns {'nodes_expanded': 1, 'path': [start], 'path_cost': 0.0, 'success': True}. The function is deterministic: two calls with the same grid, start, goal and weight always return the same result. No randomness or seed is involved.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment_runner.py": {
+      "type": "I",
+      "members": {
+        "experiment_runner.py": "P"
+      },
+      "spec": {
+        "import": "experiment_runner",
+        "symbols": {
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "core.py": [],
+          "baseline_dijkstra.py": [],
+          "weighted_astar.py": [],
+          "parameters.py": [
+            "DENSITY_LEVELS",
+            "GOAL_FRACTION",
+            "GRID_SIZES",
+            "N_REPEATS",
+            "RESULTS_FILENAME",
+            "SEEDS",
+            "SMOKE_OVERRIDES",
+            "SMOKE_RESULTS_FILENAME",
+            "START_FRACTION",
+            "WEIGHT_LEVELS"
+          ]
+        },
+        "packages": [
+          "itertools",
+          "math",
+          "os",
+          "pandas",
+          "random"
+        ],
+        "interface": "\"\"\"Orchestrate the full experiment: iterate over all grid sizes, densities, weights and seeds, generate grids via core.generate_obstacle_grid, run Dijkstra (baseline) and Weighted A* on each grid, aggregate metrics into results.csv (tidy format: method, metric, value, std_dev, n_runs, setting), writing results_smoke.csv when results_smoke.csv exists (smoke mode).\"\"\"\n\n\nimport math\nimport itertools\nimport os\nimport random\nimport pandas as pd\nimport core\nimport baseline_dijkstra\nimport weighted_astar\nfrom parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPEATS, SEEDS, START_FRACTION, GOAL_FRACTION, SMOKE_OVERRIDES, RESULTS_FILENAME, SMOKE_RESULTS_FILENAME\n\n\ndef run_experiment() -> None:\n    \"\"\"Run the full experiment and write the results file.\n\n    Detects smoke mode: if the file named by SMOKE_RESULTS_FILENAME ('results_smoke.csv') exists in the working directory, run in smoke mode; otherwise run in full mode. In smoke mode, override GRID_SIZES, N_REPEATS and SEEDS with the corresponding values from SMOKE_OVERRIDES; leave DENSITY_LEVELS and WEIGHT_LEVELS at their full values. In full mode, use every parameter as declared in parameters.py.\n\n    For each (seed in seeds), generate a fresh grid via core.generate_obstacle_grid(size=grid_size, density=density, seed=seed), which produces a size×size grid with random obstacles (0 = free, 1 = obstacle). Choose start and goal deterministically: start = (int(START_FRACTION * size), int(START_FRACTION * size)) and goal = (int(GOAL_FRACTION * size), int(GOAL_FRACTION * size)), clipped to [0, size - 1]. If start or goal falls on an obstacle, scan in expanding row-major order (starting from the intended coordinate, moving row by row left-to-right and top-to-bottom across the entire grid) until a free cell is found; if no free cell exists, record this combination as a failure for all methods and skip to the next repetition.\n\n    For each combination (grid_size × density × seed), run the baseline Dijkstra via baseline_dijkstra.run(grid, start, goal) exactly once and record per-repetition: nodes_expanded (int from result['nodes_expanded']), cost_ratio = 1.0, path_length = float(result['path_cost']) if success else math.nan, success_rate = 1.0 if result['success'] else 0.0. The method name is 'dijkstra'. The baseline has no weight parameter so it is run once per grid, not once per weight level.\n\n    For each combination (grid_size × density × weight × seed), run Weighted A* via weighted_astar.run(grid, start, goal, weight=weight) and record per-repetition: nodes_expanded (int from result['nodes_expanded']), cost_ratio = float(result['path_cost']) / optimal_path_cost if result['success'] and the baseline was successful with finite path cost else math.nan, path_length = float(result['path_cost']) if result['success'] else math.nan, success_rate = 1.0 if result['success'] else 0.0. The method name is 'weighted_astar'. The optimal_path_cost is the baseline Dijkstra's path_cost for the same grid (same seed, grid_size, density).\n\n    Aggregate across seeds for each (method, metric, setting): compute the mean (as value) and sample standard deviation (ddof=1, as std_dev; 0.0 if fewer than 2 observations) across per-repetition values, skipping NaN entries. n_runs is the number of non-NaN observations for that metric in that setting.\n\n    For each method and metric, also compute an overall aggregate row across all settings (all grid sizes, densities, weights combined): value = mean, std_dev = sample std dev, n_runs = total count.\n\n    Write results.csv in the working directory (or SMOKE_RESULTS_FILENAME in smoke mode) using pandas with columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). One row per method, metric and setting combination, plus one aggregate row per method and metric with an empty setting string. The setting encodes every condition that is varied for that method as a semicolon-joined key=value string, for example 'grid_size=100;density=0.2;weight=1.5' for weighted_astar or 'grid_size=100;density=0.2' for dijkstra. The baseline (dijkstra) never has weight in its setting. The numeric value of each key is formatted via repr().\n\n    Conditions varied and setting keys: grid_size (int, from GRID_SIZES), density (float, from DENSITY_LEVELS), weight (float, from WEIGHT_LEVELS, only for weighted_astar). The method values written to the method column are 'dijkstra' and 'weighted_astar', matching the baseline and method of the outline hypothesis. The metric values are 'nodes_expanded', 'cost_ratio', 'path_length', 'success_rate', matching the outline metrics.\n\n    No plots are produced by this function; figures are handled by the separate plots module. No randomness is introduced beyond core.generate_obstacle_grid seeded by the seed parameter. Two invocations with the same parameters and grids produce identical results.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/pareto.png": "O",
+        "figures/nodes_expanded.png": "O",
+        "figures/success_rate.png": "O",
+        "figures/cost_ratio.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "create_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "DENSITY_LEVELS",
+            "FIGURES_DIR",
+            "LABELS",
+            "RESULTS_FILENAME",
+            "WEIGHT_LEVELS"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Read results.csv after the experiment and produce publication-ready figures into figures/ with error bars across repetitions.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nfrom parameters import DENSITY_LEVELS, WEIGHT_LEVELS, LABELS, RESULTS_FILENAME, FIGURES_DIR\n\n\ndef create_figures() -> None:\n    \"\"\"Read results.csv (the tidy CSV written by experiment_runner.py with columns method, metric, value, std_dev, n_runs, setting) and produce exactly four publication-ready figures into FIGURES_DIR ('figures'), creating the directory if it does not exist. The four figures are: (1) nodes_expanded.png — a grouped bar chart of mean nodes_expanded by obstacle density for each weight level (weighted_astar method only, grouped by weight), with error bars representing one standard deviation across repetitions; (2) cost_ratio.png — a grouped bar chart of mean cost_ratio (C/C*) by weight level for each obstacle density (weighted_astar method only), with error bars; (3) pareto.png — a scatter plot of mean nodes_expanded (y-axis) vs. mean cost_ratio (y-axis or x-axis per density) for weighted_astar, coloured and grouped by weight level, showing the Pareto trade-off between node expansions and sub-optimality; (4) success_rate.png — a grouped bar chart of success_rate by density for each weight level, with error bars. Each figure uses the human-readable label from LABELS for axes and legends (e.g. LABELS['nodes_expanded'] for the y-axis of figure 1, LABELS['cost_ratio'] for figure 2, LABELS['success_rate'] for figure 4). Methods in legends use LABELS values ('Dijkstra', 'WA*'). Setting keys parsed from the 'setting' column include 'density' and 'weight' (semicolon-separated key=value pairs). For figure 1 the x-axis is density, bars are grouped by weight. For figure 2 the x-axis is weight, bars are grouped by density. For figure 3 each point is one (density, weight) combination for weighted_astar; x-axis is cost_ratio, y-axis is nodes_expanded, colour or marker encodes weight. For figure 4 the x-axis is density, bars are grouped by weight. Figures are saved as PNG at 300 dpi inside FIGURES_DIR. If results.csv does not exist, raises FileNotFoundError. If results.csv is empty (no data rows), raises ValueError with a descriptive message. The function takes no arguments; it is the harness-callable plots entrypoint.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:core.py": {
+      "type": "I",
+      "members": {
+        "core.py": "P",
+        "baseline_dijkstra.py": "C",
+        "experiment_runner.py": "C"
+      },
+      "spec": {
+        "import": "core",
+        "symbols": {
+          "generate_obstacle_grid": {
+            "kind": "func",
+            "params": [
+              "size",
+              "density",
+              "seed"
+            ],
+            "required": []
+          },
+          "search_grid": {
+            "kind": "func",
+            "params": [
+              "grid",
+              "start",
+              "goal"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "config",
+          "heapq",
+          "math",
+          "random"
+        ],
+        "existing": true
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment_runner.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "baseline_dijkstra.py": "C",
+        "core.py": "C",
+        "octile.py": "C",
+        "parameters.py": "C",
+        "weighted_astar.py": "C"
+      },
+      "spec": {
+        "entry": "experiment_runner.py:run_experiment",
+        "metrics": [
+          "nodes_expanded",
+          "cost_ratio",
+          "path_length",
+          "success_rate"
+        ],
+        "plots": "figures.py:create_figures",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "91248a93a766e46440dd91fe8954004e38ffe0d05e50f27bceb65957612398ef",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S",
+        "parameters.py": "C",
+        "results.csv": "C"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu wyszukiwania ścieżek na siatkach z przeszkodami, sformułowanie celu badawczego i tezy, zakres pracy oraz krótki przegląd wybranych prac z literatury przedmiotu.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Problem wyszukiwania ścieżek na siatkach przestrzennych",
+            "focus": "Definicja problemu: siatka 8-połączona z przeszkodami, koszt ruchu, poszukiwanie ścieżki od punktu startu do celu; znaczenie w robotyce, grach i planowaniu tras."
+          },
+          {
+            "title": "Cel, teza i zakres pracy",
+            "focus": "Sformułowanie tezy o kompromisie między wydajnością a optymalnością wA*, kryterium sukcesu, zakres eksperymentu (rozmiary siatek, gęstości, wagi) i granice badania."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd sekcji artykułu i streszczenie wkładu: implementacja wA*, protokół eksperymentalny i analiza kompromisu wydajność–optymalność."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:WEIGHT_LEVELS}\": \"[1.0, 1.2, 1.5, 2.0, 3.0, 5.0]\", \"\\\\ref_csv{results.csv:weighted_astar+success_rate:value:pct}\": null}",
+      "observed": [
+        "parameters.py",
+        "results.csv"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S",
+        "thesis.md#ch2.5": "S"
+      },
+      "spec": {
+        "title": "Przegląd literatury",
+        "focus": "Charakterystyka algorytmów Dijkstry i A*, metryki oktylowej, ważonego A* i granic nieoptymalności; analiza istniejących prac empiricalnych (holte2019error, kirilenko2022transpath, ananikian2026upath) i identyfikacja luki badawczej w domenie siatek przestrzennych.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i jego zastosowanie w planowaniu ścieżek",
+            "focus": "Zasada działania algorytmu Dijkstry na grafach ważonych, złożoność, brak heurystyki, gwarancja optymalności; rola jako metoda odniesienia."
+          },
+          {
+            "title": "Algorytm A* i metryka oktylowa",
+            "focus": "Funkcja priorytetowa A*, pojęcie heurystyki dopuszczalnej i spójnej, wzór metryki oktylowej na siatkach 8-połączonych, dowód dopuszczalności."
+          },
+          {
+            "title": "Ważony algorytm A* i granica nieoptymalności",
+            "focus": "Warianta f(n) = g(n) + W·h(n), teoretyczna granica C/C* ≤ W, wyniki holte2019error o luźności tej granicy, kontekst pracy na siatkach."
+          },
+          {
+            "title": "Nowoczesne podejścia do heurystycznego planowania na siatkach",
+            "focus": "Uczenie heurystyk (TransPath, UPath, SLOPE), wielorozdzielczość (MRA*), poszukiwanie dwukierunkowe — uzasadnienie wyboru prostego wA* jako badania fundamentalnego."
+          },
+          {
+            "title": "Benchmarki empiryczne i metodologia porównawcza w planowaniu ścieżek",
+            "focus": "Jak prace TransPath, UPath i SLOPE konfigurowują eksperymenty: wybór metryk, liczebność prób, sposób raportowania odstępstw; uzasadnienie adoptowanych w niniejszej pracy procedur pomiarowych i doboru parametrów eksperymentalnych."
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "weighted_astar.py": "C",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Metoda badawcza",
+        "focus": "Opis architektury projektu, implementacji obu algorytmów (Dijkstra i wA*), generatora siatek, protokołu eksperymentu, metryk i sposobu agregacji wyników.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura implementacji i istniejący projekt",
+            "focus": "Moduły projektu (config.py, core.py), generator siatek z przeszkodami, bazowa implementacja Dijkstry; rola nowych modułów (octile.py, weighted_astar.py, experiment_runner.py)."
+          },
+          {
+            "title": "Implementacja ważonego algorytmu A*",
+            "focus": "Funkcja priorytetowa, kolejka priorytetowa, obsługa zbioru zamkniętego, re-otwieranie węzłów, rekonstrukcja ścieżki; różnice względem Dijkstry."
+          },
+          {
+            "title": "Protokół eksperymentu i metryki",
+            "focus": "Parametry: rozmiary siatek {50,100,200}, gęstości {0.1–0.4}, wagi W {1.0–5.0}, 10 powtórzeń; metryki: liczba rozwiniętych węzłów, C/C*, długość ścieżki, wskaźnik sukcesu; powtarzalność ziaren losowości."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DENSITY_LEVELS}\": \"[0.1, 0.2, 0.3, 0.4]\", \"\\\\ref_ast{parameters.py:GOAL_FRACTION}\": \"0.9\", \"\\\\ref_ast{parameters.py:GRID_SIZES}\": \"[50, 100, 200]\", \"\\\\ref_ast{parameters.py:N_REPEATS}\": \"10\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\", \"\\\\ref_ast{parameters.py:SMOKE_OVERRIDES}\": \"{'GRID_SIZES': [20], 'N_REPEATS': 2, 'SEEDS': [42]}\", \"\\\\ref_ast{parameters.py:START_FRACTION}\": \"0.1\", \"\\\\ref_ast{parameters.py:WEIGHT_LEVELS}\": \"[1.0, 1.2, 1.5, 2.0, 3.0, 5.0]\", \"\\\\ref_ast{weighted_astar.py:CARDINAL_COST}\": \"1.0\", \"\\\\ref_ast{weighted_astar.py:DIAGONAL_COST}\": \"1.4142135623730951\"}",
+      "observed": [
+        "parameters.py",
+        "weighted_astar.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "figures/nodes_expanded.png": "C",
+        "parameters.py": "C",
+        "figures/cost_ratio.png": "C",
+        "figures/success_rate.png": "C",
+        "figures/pareto.png": "C"
+      },
+      "spec": {
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników liczbowych oraz wykresów: wpływ wagi i gęstości na liczbę węzłów i stosunek kosztów, potwierdzenie lub obalenie tezy.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki liczby rozwiniętych węzłów",
+            "focus": "Porównanie rozkładów i średnich liczby węzłów dla obu algorytmów w zależności od rozmiaru siatki, gęstości przeszkód i wagi W; analiza wykresów."
+          },
+          {
+            "title": "Wyniki stosunku kosztów C/C* i długości ścieżek",
+            "focus": "Rozkład stosunku kosztów ścieżki wA* do Dijkstry; wpływ wagi i gęstości na nieoptymalność; porównanie z teoretyczną granicą W."
+          },
+          {
+            "title": "Kompromis między wydajnością a optymalnością",
+            "focus": "Analiza wykresu Pareto (węzły vs C/C*), wybór wag akceptowalnych, dyskusja praktycznych implikacji doboru W."
+          },
+          {
+            "title": "Analiza wskaźnika sukcesu",
+            "focus": "Wskaźniki sukcesu obu algorytmów w zależności od gęstości, rozmiaru siatki i wagi; identyfikacja progów, przy których planowanie staje się niewykonalne."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DENSITY_LEVELS}\": \"[0.1, 0.2, 0.3, 0.4]\", \"\\\\ref_ast{parameters.py:GRID_SIZES}\": \"[50, 100, 200]\", \"\\\\ref_ast{parameters.py:WEIGHT_LEVELS}\": \"[1.0, 1.2, 1.5, 2.0, 3.0, 5.0]\", \"\\\\ref_csv{results.csv:dijkstra+cost_ratio:n_runs}\": \"120\", \"\\\\ref_csv{results.csv:dijkstra+cost_ratio:value}\": \"1.0\", \"\\\\ref_csv{results.csv:dijkstra+nodes_expanded:n_runs}\": \"120\", \"\\\\ref_csv{results.csv:dijkstra+nodes_expanded:std_dev}\": \"12232.5033396759\", \"\\\\ref_csv{results.csv:dijkstra+nodes_expanded:value}\": \"12895.333333333334\", \"\\\\ref_csv{results.csv:dijkstra+success_rate:n_runs}\": \"120\", \"\\\\ref_csv{results.csv:dijkstra+success_rate:value}\": \"1.0\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:n_runs}\": \"648\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}\": \"0.2459349115204532\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:value:pct}\": null, \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:value}\": \"1.251136710629987\", \"\\\\ref_csv{results.csv:weighted_astar+nodes_expanded:n_runs}\": \"720\", \"\\\\ref_csv{results.csv:weighted_astar+nodes_expanded:std_dev}\": \"48229.05088611824\", \"\\\\ref_csv{results.csv:weighted_astar+nodes_expanded:value}\": \"4356.104166666667\", \"\\\\ref_csv{results.csv:weighted_astar+path_length:n_runs}\": \"648\", \"\\\\ref_csv{results.csv:weighted_astar+path_length:value:pct}\": null, \"\\\\ref_csv{results.csv:weighted_astar+success_rate:std_dev}\": \"0.30020855059870133\", \"\\\\ref_csv{results.csv:weighted_astar+success_rate:value}\": \"0.9\", \"\\\\ref_csv{results.csv:weighted_astar+success_rate@density=0.3;grid_size=50;weight=1.0:value}\": \"0.9\"}",
+      "observed": [
+        "figures/cost_ratio.png",
+        "figures/nodes_expanded.png",
+        "figures/pareto.png",
+        "figures/success_rate.png",
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski",
+        "focus": "Podsumowanie tego, czy teza została potwierdzona, ograniczenia badania, porównanie z literaturą i kierunki dalszych prac.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze: czy wA* oszczędza węzły kosztem akceptowalnej nieoptymalności; status hipotezy (potwierdzona/obalona/nierozstrzygnięta)."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia: zakres rozmiarów i gęstości, brak heurystyk uczenych, statyczne przeszkody; pomysły na przyszłość (JPS, wielopoziomowe A*, adaptacyjne wagi)."
+          },
+          {
+            "title": "Implikacje praktyczne i rozważania wdrożeniowe",
+            "focus": "Kiedy i gdzie wdrażać wA* w robotyce lub sztucznej inteligencji gier; operacyjne kompromisy doboru wagi; integracja z istniejącymi stosami nawigacyjnymi."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DENSITY_LEVELS}\": \"[0.1, 0.2, 0.3, 0.4]\", \"\\\\ref_ast{parameters.py:GRID_SIZES}\": \"[50, 100, 200]\", \"\\\\ref_ast{parameters.py:WEIGHT_LEVELS}\": \"[1.0, 1.2, 1.5, 2.0, 3.0, 5.0]\", \"\\\\ref_csv{results.csv:dijkstra+nodes_expanded:std_dev}\": \"12232.5033396759\", \"\\\\ref_csv{results.csv:dijkstra+nodes_expanded:value}\": \"12895.333333333334\", \"\\\\ref_csv{results.csv:dijkstra+success_rate:value}\": \"1.0\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}\": \"0.2459349115204532\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:value}\": \"1.251136710629987\", \"\\\\ref_csv{results.csv:weighted_astar+nodes_expanded:std_dev}\": \"48229.05088611824\", \"\\\\ref_csv{results.csv:weighted_astar+nodes_expanded:value}\": \"4356.104166666667\", \"\\\\ref_csv{results.csv:weighted_astar+success_rate:value}\": \"0.9\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "I:config.py": {
+      "type": "I",
+      "members": {
+        "config.py": "P"
+      },
+      "spec": {
+        "import": "config",
+        "symbols": {
+          "SEED": {
+            "kind": "const",
+            "type": null
+          },
+          "GRID_SIZE": {
+            "kind": "const",
+            "type": null
+          },
+          "OBSTACLE_DENSITY": {
+            "kind": "const",
+            "type": null
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "existing": true
+      },
+      "fingerprint": null,
+      "observed": []
+    }
+  },
+  "order": [
+    [
+      "I:baseline_dijkstra.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:baseline_dijkstra.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:baseline_dijkstra.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:baseline_dijkstra.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:baseline_dijkstra.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:baseline_dijkstra.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:baseline_dijkstra.py",
+      "R:run"
+    ],
+    [
+      "I:core.py",
+      "I:baseline_dijkstra.py"
+    ],
+    [
+      "I:core.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:core.py",
+      "R:run"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment_runner.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:octile.py",
+      "I:weighted_astar.py"
+    ],
+    [
+      "I:octile.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:octile.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:octile.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:octile.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:octile.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:octile.py",
+      "R:run"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:figures.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:weighted_astar.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:weighted_astar.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

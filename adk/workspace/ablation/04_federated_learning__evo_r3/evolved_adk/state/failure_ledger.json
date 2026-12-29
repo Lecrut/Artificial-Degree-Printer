@@ -1,0 +1,691 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fedavg.py\", \"model.py\"], \"examples\": [\"PLAN_CRITIC [model.py:LogisticRegression.forward]: All model methods (forward, predict, loss, gradient, accuracy) accept Dict[str, np.ndarray] with nested X[k]['X'] / y[k] access, but every caller (fedavg.py, fedprox.py, server.py:evaluate_global, experiment.py) passes plain numpy arrays (minibatch X, y from data.py; test X, y from server.evaluate_global). FedAvg docstring explicitly says 'computes the cross-entropy loss gradient via global_model.gradient() on the current minibatch'. A Dict[str, np.ndarray] signature cannot accept a (n_samples, n_features) ndarray, making local training impossible. Fix: Change forward, predict, loss, gradient, and accuracy to accept plain numpy arrays: forward(self, X: np.ndarray, y: np.ndarray | None = None) -> np.ndarray (raw logits, shape (n, n_classes)); predict(self, X: np.ndarray) -> np.ndarray; loss(self, X: np.ndarray, y: np.ndarray) -> float; gradient(self, X: np.ndarray, y: np.ndarray) -> dict; accuracy(self, X: np.ndarray, y: np.ndarray) -> float. Remove the per-key dict iteration and 'mean of per-split means' logic; operate directly on the single 2-D X and 1-D y. Change together: [server.py:evaluate_global] Pass test_data['X'] and test_data['y'] directly to model.loss() and model.predict() instead of wrapping them in a dict (the docstring already describes test_data with keys 'X' and 'y', so the data layout is fine; only the call to model methods needs the flat-array signature).; [fedavg.py:train_fedavg] Call global_model.gradient\", \"PLAN_CRITIC [fedavg.py:train_fedavg]: train_fedavg performs in-place aggregation inside each round, making it impossible to simulate per-round client dropout. The experiment docstring promises 'select active clients per round accounting for straggler_fraction', but with no hook between rounds the experiment cannot call server.select_active_clients with a fresh rng state per round. The active_clients parameter is fixed for all rounds, so the straggler_fraction condition is never varied per round. Fix: Remove the aggregation step from train_fedavg (keep only local SGD and per-round accuracy recording). Return the dict {client_id: {'W': W_i, 'b': b_i, 'n_samples': n_i}} for each active client after each round (add key 'round_client_params' mapping to a list of per-round client parameter dicts). The experiment then calls server.aggregate_models after each round and feeds the result back into global_model. Update the return-docstring accordingly and remove the TRAIN_RETURN_KEYS constant. Change together: [experiment.py:_run_single_config] After each round, call server.aggregate_models with the returned per-client parameters and update global_model in-place. Call server.select_active_clients per round with a fresh rng to vary active clients. Use the updated active_clients list for the next round's local training.; [fedprox.py:train_fedprox] Apply the same separation: remove in-place aggregation from the training loop, return per-round client parameters for the experiment to aggrega\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a method's signature accepts data that other modules will pass to it, check the calling modules' docstrings and dependency interfaces for the actual data shape they send (plain arrays, flat tuples, dicts), and type the parameter to match what callers provide rather than an internal or abstract data structure, because a signature mismatch between a callee and its callers makes the interface uncallable and every downstream module fails."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fedavg.py\", \"model.py\"], \"examples\": [\"PLAN_CRITIC [model.py:LogisticRegression]: The source imports `N_FEATURES` and `NUM_CLASSES` from `parameters.py`, but neither constant is declared in `parameters.py`'s provided interface (`DIRICHLET_LEVELS, STRAGGLER_FRACTIONS, NUM_CLIENTS, NUM_ROUNDS, NUM_REPS, SEEDS, LEARNING_RATE, MU_LEVELS, LOCAL_EPOCHS, LOCAL_BATCH_SIZE, SMOKE_OVERRIDES, LABELS, METRICS`). The harness-verified import will fail at runtime. Fix: Remove the `from parameters import N_FEATURES, NUM_CLASSES` line. Replace with hardcoded defaults or use only parameter values that are declared in `parameters.py`'s provides list (e.g., derive n_classes from the data at construction time). Change together: [model.py:LogisticRegression.__init__] Change default argument values from `N_FEATURES` / `NUM_CLASSES` to plain int literals (e.g., 10, 3) or remove defaults so callers always supply them explicitly..\", \"PLAN_CRITIC [fedavg.py:train_fedavg]: The docstring instructs saving global_model's pre-round state once, performing in-place SGD updates on global_model.W/b for each client, snapshotting each client's parameters, then restoring global_model.W/b \\\"before each client's training\\\" — but only one pre-round save exists. After client_0 trains, global_model.W/b is restored to the pre-round state; after client_1 trains, the same pre-round values are restored again. However, the phrase \\\"restore it before each client's training\\\" is ambiguous and contradictory with \\\"save the pre-round global state once\\\": if the restore happens BEFORE (not AFTER) each client's local training, the first client would start from the pre-round state (correct) but after client_0 finishes and client_1 begins, global_model.W/b still holds client_0's final parameters (not pre-round), causing client_1 to train from client_0's endpoint rather than the shared global parameters. This breaks the FedAvg contract that every client starts from the same global model each round. Fix: Clarify the docstring so that the restore happens AFTER each client's local training and snapshot (not before): save global_model.W/b once at the start of the round, then for each client train → snapshot → restore saved values. Alternatively, create a fresh LogisticRegression instance per client initialized with the global parameters. The correct FedAvg algorithm requires each client to train from the same global parameters, so the restore mus\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module imports names from a dependency, use only names that appear in that dependency's `provides` list, and when a module's algorithm restores shared state across iterations, the docstring must specify the exact timing of the save and restore relative to each iteration step (e.g., \"after each client's training, restore the saved global parameters so the next client starts from the same state\") — never leave the ordering of state mutations ambiguous — because an import of an undeclared name fails at runtime and an ambiguous state-restoration docstring leads to an implementation that violates the algorithm's correctness invariant."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fedavg.py\", \"fedprox.py\"], \"examples\": [\"PLAN_CRITIC [fedavg.py:train_fedavg]: train_fedavg returns per-round client parameters but never updates global_model's W and b, and never returns aggregated parameters. The experiment must call this function each round for per-round straggler selection, yet has no way to obtain the aggregated model from its return value. FedProx does its own aggregation and modifies global_model in-place, creating a fundamentally different control flow that makes the two methods incomparable within the same experiment loop. Fix: After local SGD, compute the sample-weighted average of all active clients' parameters inside train_fedavg, update global_model.W and global_model.b in-place, and return a dict with keys 'round_test_accuracies' (list[float] of length num_rounds, recorded after each round's aggregation via an evaluate callback or passed-in test data) and 'round_client_params' (the per-round client snapshots for diagnostics). Also add a test_data parameter (dict with 'X' and 'y' keys) so the function can compute per-round global test accuracy internally, mirroring how fedprox records its histories. Change together: [experiment.py:_run_single_config] Pass test_data to both train_fedavg and train_fedprox. For FedAvg, call train_fedavg once per configuration with all 10 clients as active (or pass a straggler_schedule callback). For FedProx, similarly call train_fedprox once. Extract per-round test accuracies from the return dicts for convergence analysis. No per-round loop is needed in th\", \"PLAN_CRITIC [fedprox.py:train_fedprox]: train_fedprox records 'global_accuracies' and 'global_losses' on each client's train split rather than on the held-out test set, so convergence_round reported by FedProx reflects train-set performance while the experiment declares it measures global test accuracy reaching CONVERGENCE_THRESHOLD. FedAvg (after fix) and FedProx would report fundamentally different convergence metrics. Fix: Add a test_data: dict[str, np.ndarray] parameter (keys 'X' and 'y'). Change the return dict: replace 'global_accuracies' with 'round_test_accuracies' (computed via global_model.accuracy(test_data['X'], test_data['y']) after each round's aggregation), replace 'global_losses' with 'round_test_losses' (via global_model.loss(test_data['X'], test_data['y'])), and compute convergence_round as the first round where mean round_test_accuracy >= 0.75. Remove client_accuracies and mu_history and drift_history from the return (keep them as internal state for the adaptive mu logic but do not return them). Add a straggler_schedule: list[list[int]] | None parameter mirroring the FedAvg fix. Change together: [experiment.py:_run_single_config] Extract convergence_round from train_fedprox's return dict (same key, new semantics). Pass test_data to train_fedprox.; [experiment.py:run_experiment] Ensure convergence_round is read from both methods' return dicts as the first round where global test accuracy >= CONVERGENCE_THRESHOLD..\", \"PLAN_CRITIC [fedprox.py:train_fedprox]: The client_data parameter is typed as dict[str, dict[str, np.ndarray]] and active_clients as list[str], but data.generate_data produces client_data with integer keys and server.select_active_clients returns list[int]. FedAvg correctly types client_data as dict[int, ...] and active_clients as list[int]. This type mismatch means the two methods expect incompatible data structures. Fix: Change train_fedprox's client_data type to dict[int, dict[str, np.ndarray]] and active_clients to list[int], matching fedavg.py and the actual output of data.generate_data and server.select_active_clients.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing the public interface of a module that offers several alternative algorithms or methods performing the same kind of computation, give them the same return-dict structure (identical keys, identical value types), the same evaluation semantics (all methods compute their reported metrics on the same held-out data split, passed in as a parameter), and the same data-shape conventions (identical key types for any shared data parameter, matched to what the upstream data-producing module actually returns), because methods that a consumer or experiment compares must be callable interchangeably and their results must be measured on identical terms to be comparable."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T1\", \"T11\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [parameters.py > get_param]: The function uses `getattr(_mod, name, None)` and then checks `value if value is not None else None`. When a module-level constant has the integer value `0` (e.g., a zero-valued parameter), `getattr` returns `0`, which is falsy in Python but not `None`, so the function returns `0` correctly. However, the real issue is that the docstrin\", \"CODE_AUDIT not_the_planned_method [server.py > aggregate_models]: At the line `total_samples = sum(...)`, `total_samples` is computed over `contributing` clients (those passing the `MIN_SAMPLE_WEIGHT` threshold), whereas the planned interface explicitly states \\\"total_samples is the sum of n_samples across all clients present in client_data\\\". This makes the aggregation weights differ from FedAvg-st\"], \"roles\": {\"T1\": \"module\", \"T11\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"server.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [server.py > aggregate_models]: At the line `total_samples = sum(...)`, `total_samples` is computed over `contributing` clients (those passing the `MIN_SAMPLE_WEIGHT` threshold), whereas the planned interface explicitly states \\\"total_samples is the sum of n_samples across all clients present in client_data\\\". This makes the aggregation weights differ from FedAvg-style weighted averaging when any client has `n_samples < MIN_SAMPLE_WEIGHT`. Fix: Compute `total_samples` over all clients present in `client_data` (not just `contributing`), while still excluding low-sample clients from the numerator of the weighted average, or adjust the planned specification to match the implementation if the intent is to renormalize weights over contributing clients only. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 2, \"cycle_index\": 4, \"task_id\": \"T11\", \"target_node\": \"server.py\"}",
+      "injected_rule": "When a planned interface specifies that a value is computed over a defined scope (e.g., \"all clients\"), compute it over exactly that scope before applying any additional filters or thresholds, because filters applied for one purpose (e.g., excluding low-weight clients from the numerator) must not silently narrow the scope of a separate computation that the plan declared over the full set."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"R1_2\", \"T16\"], \"examples\": [\"\\\\ref_lit{hedjam2026firma:12}: no such claim of the paper 'hedjam2026firma' (its claims: 1=1, 2=2, 3=3, 4=2, 5=28, 6=12, 7=20.7, 8=1, 9=17, 10=28).\", \"\\\\ref_lit{reguieg2026fedemadistill:1}: no such claim of the paper 'reguieg2026fedemadistill' (its claims: none).\"], \"roles\": {\"T16\": \"literature\", \"R1_2\": \"literature\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"literature\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}, \"method\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"experiments\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"\\\\ref_lit{reguieg2026fedemadistill:1}: no such claim of the paper 'reguieg2026fedemadistill' (its claims: none).\", \"\\\\ref_lit{reguieg2026fedemadistill:2}: no such claim of the paper 'reguieg2026fedemadistill' (its claims: none).\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 2]: these numbers are values of the project typed into the text: 100 (= \\\\ref_ast{parameters.py:SAMPLES_PER_CLASS}) in “ef_lit{bankawat2026mix:2} badanych konfiguracji; przy surowej niejednorodności na CIFAR-100 z ResNet-18 przewaga nad najsilniejszą bazową metodą statystyczną wy”; 100 (= \\\\ref_ast{parameters.py:SAMPLES_PER_CLASS}) in “na CIFAR-100 | |”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 10, \"cycle_index\": 21, \"task_id\": \"R1_2\", \"target_node\": \"thesis.md#ch2\"}",
+      "injected_rule": "When a paper card lists its claims (or has none), use only \\ref_lit pointers whose target number appears among those listed claims, and never emit \\ref_lit for a paper whose claim list is empty, because fabricating a claim reference attributes a statement to a source that does not make it."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fedprox.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py:MU_LEVELS]: MU_LEVELS = [0.0, 0.01, 0.1] is defined as a parameter but never consumed by experiment.py (which does not import it) or by fedprox.py (which uses adaptive mu with DRIFT_THRESHOLD and MU_ADJUSTMENT_FACTOR). The user prompt asks that 'parameters, number of rounds, repetitions and randomness seeds ... should be chosen and justified independently,' but this unused constant serves no purpose and creates confusion about whether mu is fixed or adaptive. Fix: Remove MU_LEVELS from parameters.py. The adaptive mu in fedprox.py is already controlled by DRIFT_THRESHOLD, MU_ADJUSTMENT_FACTOR, and MU_MAX, which are the relevant tunable constants. Change together: [outline.modules[0].provides] Remove 'MU_LEVELS' from the provides list of parameters.py.; [experiment.py] Remove MU_LEVELS from the import statement (it is already not used in run_experiment or _run_single_config per the current interface)..\", \"PLAN_CRITIC [fedprox.py:train_fedprox]: The docstring declares client_data as 'a dict keyed by client name (string)' and active_clients as 'a list of client name strings', and reads sample counts via len(client_data[c]['train']['y']). But data.generate_data produces integer-keyed client sub-dicts with flat 'X','y' keys (no 'train' wrapper), and experiment._run_single_config declares 'Client IDs are integer keys (0..num_clients-1) in all client_data dicts passed to both methods'. A caller passing integer-keyed flat dicts will cause train_fedprox to fail on client_data[c]['train']['y']. Fix: Rewrite the fedprox.py docstring so client_data maps integer client indices (int) to flat sub-dicts with keys 'X', 'y' (and optionally 'n_samples'), matching the output of data.generate_data and the convention in fedavg.py; active_clients is a list of ints; sample counts are read via len(client_data[c]['y']). Change together: [experiment.py:_run_single_config] Remove the 'separate client_data dict' construction with 'train'/'test' wrappers; pass the generate_data 'clients' sub-dict (integer-keyed, flat X/y) directly to both train_fedavg and train_fedprox.; [outline.modules[5].purpose (server.py)] Clarify that aggregate_models is an internal helper used by train_fedavg and train_fedprox rather than a function called separately by the experiment orchestration..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 8, \"cycle_index\": 9, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module is a parameter or constants module, declare only those constants that are actually consumed by at least one other module's interface in this project (check every consumer's imports and the outline's provides lists), because a constant no module imports is dead weight that contradicts the design's intent and confuses consumers about which values are truly tunable."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"D1_3\"], \"examples\": [\"Pytest failure: ..............................F...................................................................................................                                                                                                                                                                   [100%]\\n====================================================================================\", \"Pytest failure: ..............................F...................................................................................................                                                                                                                                                                   [100%]\\n====================================================================================\"], \"roles\": {\"D1_2\": \"test\", \"D1_3\": \"experiment\"}, \"role_record\": {\"test\": {\"first_try\": 4, \"after_repair\": 2, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_fedprox.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ..............................F...................................................................................................                                                                                                                                                                   [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________________ TestMuClamping.test_mu_decreases_when_drift_low ______________________________________________________________________________________________________________________________\\ntests/test_fedprox.py:598: in test_mu_decreases_when_drift_low\\n    assert max(result[\\\"drift_history\\\"]) < DRIFT_THRESHOLD, (\\nE   AssertionError: Expected all drifts < DRIFT_THRESHOLD for identical clients, max=0.08382711201771609\\nE   assert 0.08382711201771609 < 0.05\\nE    +  where 0.08382711201771609 = max([0.08382711201771609, 0.07880543626687594, 0.07350249325389023, 0.06814013929669198, 0.06362287303165823])\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_fedprox.py::TestMuClamping::test_mu_decreases_when_drift_low - AssertionError: Expected all drifts < DRIFT_THRESHOLD for identical clients, max=0.08382711201771609\\n1 failed, 129 passed in 0.96s\", \"The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them.\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 4, \"cycle_index\": 38, \"task_id\": \"D1_3\", \"target_node\": \"experiment.py\"}",
+      "injected_rule": "When asserting that a computed quantity falls below a threshold in a test, choose the threshold or the input conditions so that the assertion holds across all feasible states of the implementation, because a test that passes only under one lucky initial state is not a reliable contract check — verify that the threshold is achievable from the module's default or initial state, or use inputs that are explicitly identical or maximally similar so the quantity under measurement is guaranteed to be near zero."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"R6_1\"], \"examples\": [\"Pytest failure: ..............................F..F................................................................................................                                                                                                                                                                   [100%]\\n====================================================================================\", \"Pytest failure: ..........................F...F..F................................................................................................                                                                                                                                                                   [100%]\\n====================================================================================\"], \"roles\": {\"D1_2\": \"test\", \"R6_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 2, \"failed\": 6}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 3}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"fedprox.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ..........................F...F..F................................................................................................                                                                                                                                                                   [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n__________________________________________________________________________________________________________________ TestEmptyActiveClients.test_empty_active_clients_does_not_change_model __________________________________________________________________________________________________________________\\ntests/test_fedprox.py:205: in test_empty_active_clients_does_not_change_model\\n    assert np.array_equal(model.W, W_before)\\nE   assert False\\nE    +  where False = <function array_equal at 0x7b55131663b0>(array([[ 0.03351125, -0.00677491,  0.00258064,  0.03246135],\\\\n       [ 0.00482576, -0.01335347,  0.00283052, -0.00085215],\\\\n       [-0.01099031, -0.0022018 ,  0.01414562,  0.03307529]]), array([[ 0.01764052,  0.00400157,  0.00978738,  0.02240893],\\\\n       [ 0.01867558, -0.00977278,  0.00950088, -0.00151357],\\\\n       [-0.00103219,  0.00410599,  0.00144044,  0.01454274]]))\\nE    +    where <function array_equal at 0x7b55131663b0> = np.array_equal\\nE    +    and   array([[ 0.03351125, -0.00677491,  0.00258064,  0.03246135],\\\\n       [ 0.00482576, -0.01335347,  0.00283052, -0.00085215],\\\\n       [-0.01099031, -0.0022018 ,  0.01414562,  0.03307529]]) = <model.LogisticRegression object at 0x7b551eef64a0>.W\\n_____________________________________________________________________________________________________________________________ TestMuClamping.test_mu_decreases_when_drift_low ______________________________________________________________________________________________________________________________\\ntests/test_fedprox.py:264: in test_mu_decreases_when_drift_low\\n    assert all((d == 0.0 for d in result['drift_history'])), f\\\"All drift values should be exactly 0.0 with a single client, got {result['drift_history']}\\\"\\nE   AssertionError: All drift values should be exactly 0.0 with a single client, got [0.08440672638515526, 0.07858146273934657, 0.07325239352520338, 0.06857631301962612, 0.06352191685903266]\\nE   assert False\\nE    +  where False = all(<generator object TestMuClamping.test_mu_decreases_when_drift_low.<locals>.<genexpr> at 0x7b5512bbde50>)\\n____________________________________________________________________________________________________________________________ TestSingleClient.test_single_client_drift_is_zero _____________________________________________________________________________________________________________________________\\ntests/test_fedprox.py:307: in test_single_client_drift_is_zero\\n    assert d == pytest.approx(0.0, abs=1e-09), f'Drift should be ~0 with single client, got {d}'\\nE   AssertionError: Drift should be ~0 with single client, got 0.1138849320751104\\nE   assert 0.1138849320751104 == 0.0 ± 1.0e-09\\nE     \\nE     comparison failed\\nE     Obtained: 0.1138849320751104\\nE     Expected: 0.0 ± 1.0e-09\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_fedprox.py::TestEmptyActiveClients::test_empty_active_clients_does_not_change_model - assert False\\nFAILED tests/test_fedprox.py::TestMuClamping::test_mu_decreases_when_drift_low - AssertionError: All drift values should be exactly 0.0 with a single client, got [0.08440672638515526, 0.07858146273934657, 0.07325239352520338, 0.06857631301962612, 0.06352191685903266]\\nFAILED tests/test_fedprox.py::TestSingleClient::test_single_client_drift_is_zero - AssertionError: Drift should be ~0 with single client, got 0.1138849320751104\\n3 failed, 127 passed in 1.06s\", \"Metric 'accuracy_std' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 28, \"cycle_index\": 65, \"task_id\": \"R6_1\", \"target_node\": \"fedprox.py\"}",
+      "injected_rule": "When repairing an algorithmic module whose tests assert numerical properties (e.g. edge-case invariants like unchanged models, expected drift magnitudes, or non-zero metric variability), first derive the exact mathematical condition from the specification and tests and verify the formula satisfies it before coding, because a plausible but slightly off formula will pass most tests and silently fail the specific edge-case assertions."
+    },
+    {
+      "agent": "seed_coder_figures_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R7_2\", \"R8_2\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [figures.py > create_figures]: The figure output resolution of 300 DPI is hard-coded as _DPI = 300 (line 13) and applied in every fig.savefig() call, while the planned interface specifies 300 DPI; if the experiment plan changes the target resolution, this value will not follow because it is not read from parameters.py. Fix: Read the DPI value from parameters.p\", \"CODE_AUDIT setting_outside_parameters [figures.py > create_figures]: The figure dimensions _FIG_WIDTH = 8.0, _FIG_HEIGHT = 5.0 and bar width _BAR_WIDTH = 0.35 are defined as module-level constants rather than read from parameters.py; the planned interface specifies producing figures at particular dimensions and these local constants bypass the central settings module, so changes in the thesis plan\"], \"roles\": {\"R7_2\": \"figures\", \"R8_2\": \"figures\"}, \"role_record\": {\"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder_figures_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [figures.py > create_figures]: The figure dimensions _FIG_WIDTH = 8.0, _FIG_HEIGHT = 5.0 and bar width _BAR_WIDTH = 0.35 are defined as module-level constants rather than read from parameters.py; the planned interface specifies producing figures at particular dimensions and these local constants bypass the central settings module, so changes in the thesis plan do not propagate to figure output. Fix: Move figure width, height and bar width into parameters.py and read them there (or via a helper similar to _get_figure_dpi) instead of hard-coding them as module-level constants. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder_figures_coder\", \"agent_failure_count\": 4, \"cycle_index\": 82, \"task_id\": \"R8_2\", \"target_node\": \"figures.py\"}",
+      "injected_rule": "When the planned interface specifies configurable values such as figure dimensions, resolution, or styling constants, define them in the central parameters module and read them at runtime rather than hard-coding them as module-level constants, because only values in the central settings propagate when the thesis plan changes."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "model.py"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedavg.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "model.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedavg.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedavg.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedprox.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 8,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:7"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_tester",
+      "category": "pytest:ValueError",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T17"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T18"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T18"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T19"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 9,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedprox.py"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "pytest:KeyError",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "run:KeyError",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_2"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_2"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_2"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_3"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_3"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_2"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_2"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 10,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 11,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 12,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_coder",
+      "category": "run:KeyError",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_coder_figures_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_coder_figures_coder",
+      "category": "run:ImportError",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_coder_figures_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_coder_module_coder",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_coder_module_coder",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_coder_module_coder",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_coder_figures_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R8_2"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When a method's signature accepts data that other modules will pass to it, check the calling modules' docstrings and dependency interfaces for the actual data shape they send (plain arrays, flat tuples, dicts), and type the parameter to match what callers provide rather than an internal or abstract data structure, because a signature mismatch between a callee and its callers makes the interface uncallable and every downstream module fails.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module imports names from a dependency, use only names that appear in that dependency's `provides` list, and when a module's algorithm restores shared state across iterations, the docstring must specify the exact timing of the save and restore relative to each iteration step (e.g., \"after each client's training, restore the saved global parameters so the next client starts from the same state\") — never leave the ordering of state mutations ambiguous — because an import of an undeclared name fails at runtime and an ambiguous state-restoration docstring leads to an implementation that violates the algorithm's correctness invariant.",
+      "category": "critic",
+      "cycle": 4
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When designing the public interface of a module that offers several alternative algorithms or methods performing the same kind of computation, give them the same return-dict structure (identical keys, identical value types), the same evaluation semantics (all methods compute their reported metrics on the same held-out data split, passed in as a parameter), and the same data-shape conventions (identical key types for any shared data parameter, matched to what the upstream data-producing module actually returns), because methods that a consumer or experiment compares must be callable interchangeably and their results must be measured on identical terms to be comparable.",
+      "category": "critic",
+      "cycle": 6
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a planned interface specifies that a value is computed over a defined scope (e.g., \"all clients\"), compute it over exactly that scope before applying any additional filters or thresholds, because filters applied for one purpose (e.g., excluding low-weight clients from the numerator) must not silently narrow the scope of a separate computation that the plan declared over the full set.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 4
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When a paper card lists its claims (or has none), use only \\ref_lit pointers whose target number appears among those listed claims, and never emit \\ref_lit for a paper whose claim list is empty, because fabricating a claim reference attributes a statement to a source that does not make it.",
+      "category": "document",
+      "cycle": 21
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module is a parameter or constants module, declare only those constants that are actually consumed by at least one other module's interface in this project (check every consumer's imports and the outline's provides lists), because a constant no module imports is dead weight that contradicts the design's intent and confuses consumers about which values are truly tunable.",
+      "category": "critic",
+      "cycle": 9
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When asserting that a computed quantity falls below a threshold in a test, choose the threshold or the input conditions so that the assertion holds across all feasible states of the implementation, because a test that passes only under one lucky initial state is not a reliable contract check — verify that the threshold is achievable from the module's default or initial state, or use inputs that are explicitly identical or maximally similar so the quantity under measurement is guaranteed to be near zero.",
+      "category": "pytest:AssertionError",
+      "cycle": 38
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When repairing an algorithmic module whose tests assert numerical properties (e.g. edge-case invariants like unchanged models, expected drift magnitudes, or non-zero metric variability), first derive the exact mathematical condition from the specification and tests and verify the formula satisfies it before coding, because a plausible but slightly off formula will pass most tests and silently fail the specific edge-case assertions.",
+      "category": "pytest:AssertionError",
+      "cycle": 65
+    },
+    {
+      "agent": "seed_coder_figures_coder",
+      "rule": "When the planned interface specifies configurable values such as figure dimensions, resolution, or styling constants, define them in the central parameters module and read them at runtime rather than hard-coding them as module-level constants, because only values in the central settings propagate when the thesis plan changes.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 82
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "plan_module",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a method's signature accepts data that other modules will pass to it, check the calling modules' docstrings and dependency interfaces for the actual data shape they send (plain arrays, flat tuples, dicts), and type the parameter to match what callers provide rather than an internal or abstract data structure, because a signature mismatch between a callee and its callers makes the interface uncallable and every downstream module fails.",
+        "When a module imports names from a dependency, use only names that appear in that dependency's `provides` list, and when a module's algorithm restores shared state across iterations, the docstring must specify the exact timing of the save and restore relative to each iteration step (e.g., \"after each client's training, restore the saved global parameters so the next client starts from the same state\") — never leave the ordering of state mutations ambiguous — because an import of an undeclared name fails at runtime and an ambiguous state-restoration docstring leads to an implementation that violates the algorithm's correctness invariant.",
+        "When designing the public interface of a module that offers several alternative algorithms or methods performing the same kind of computation, give them the same return-dict structure (identical keys, identical value types), the same evaluation semantics (all methods compute their reported metrics on the same held-out data split, passed in as a parameter), and the same data-shape conventions (identical key types for any shared data parameter, matched to what the upstream data-producing module actually returns), because methods that a consumer or experiment compares must be callable interchangeably and their results must be measured on identical terms to be comparable.",
+        "When a module is a parameter or constants module, declare only those constants that are actually consumed by at least one other module's interface in this project (check every consumer's imports and the outline's provides lists), because a constant no module imports is dead weight that contradicts the design's intent and confuses consumers about which values are truly tunable."
+      ],
+      "dropped_ineffective": [],
+      "invariants": [
+        "When a method accepts data from another module, type the parameter to match the shape that caller actually sends (check consumer docstrings and dependency interfaces), because a shape mismatch makes the interface uncallable and cascades failure to every downstream module.",
+        "When a module offers several alternative algorithms performing the same computation, give them identical return-dict keys, identical value types, identical evaluation semantics (same held-out data split), and identical data-shape conventions for shared parameters, because methods compared in an experiment must be interchangeable and their results must be measured on identical terms.",
+        "When a module's algorithm restores shared state across iterations, the docstring must specify the exact timing of save and restore relative to each iteration boundary, because an ambiguous state-restoration contract leads to an implementation that silently violates the algorithm's correctness invariant.",
+        "When a module declares constants, include only those actually imported by at least one consumer's interface, because an unimported constant is dead weight that misleads consumers about which values are truly part of the public contract."
+      ]
+    }
+  ]
+}

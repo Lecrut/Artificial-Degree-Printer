@@ -1,0 +1,216 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds every research parameter as a named constant: client count, Dirichlet levels, straggler fractions, rounds, repetitions, seeds, FedProx mu values, learning rate, local epochs, batch size, total samples, train fraction, smoke overrides with per-factor smoke levels, factor level lists and display labels.",
+      "depends_on": [],
+      "provides": [
+        "N_FEATURES",
+        "N_CLASSES",
+        "N_CLIENTS",
+        "N_ROUNDS",
+        "N_SEEDS",
+        "LOCAL_EPOCHS",
+        "LEARNING_RATE",
+        "BATCH_SIZE",
+        "TOTAL_SAMPLES",
+        "TRAIN_FRACTION",
+        "MU_VALUE",
+        "MU_LEVELS",
+        "ALPHA_LEVELS",
+        "STRAGGLER_FRACTION",
+        "STRAGGLER_LEVELS",
+        "SMOKE_OVERRIDES",
+        "SMOKE_ALPHA_LEVELS",
+        "SMOKE_MU_LEVELS",
+        "SMOKE_STRAGGLER_LEVELS",
+        "SMOKE_TOTAL_SAMPLES",
+        "SMOKE_N_SEEDS",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Creates synthetic multinomial logistic-regression data (features, labels) and partitions it across clients using a Dirichlet(α) distribution to control non-IID heterogeneity.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_dataset(n_samples, n_features, n_classes, seed) -> tuple",
+        "partition_noniid(data, labels, n_clients, alpha, seed) -> list"
+      ]
+    },
+    {
+      "file": "client.py",
+      "purpose": "Implements local training on a single client: performs multiple local epochs of mini-batch SGD on multinomial logistic regression with an optional proximal regularization term μ/2·‖w − w_global‖².",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "train_local(data, labels, w_global, local_epochs, lr, mu, batch_size, seed) -> dict"
+      ]
+    },
+    {
+      "file": "server.py",
+      "purpose": "Orchestrates federated learning rounds: selects clients, assigns straggler roles, invokes local training, aggregates updates via weighted averaging, and tracks evaluation metrics per round.",
+      "depends_on": [
+        "parameters.py",
+        "client.py"
+      ],
+      "provides": [
+        "run_federation(client_data, n_rounds, n_clients, mu, straggler_fraction, lr, local_epochs, batch_size, seed) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that sweeps all factor levels (Dirichlet α × straggler fraction × μ for FedProx; α × straggler fraction for FedAvg), runs repetitions for each condition, applies SMOKE_OVERRIDES when non-empty to shrink the workload, and writes tidy results.csv with method, metric, value, std_dev, n_runs and setting columns; FedAvg rows use setting with alpha and straggler_fraction only, FedProx rows also include mu. Every level declared in the parameters module for each factor (ALPHA_LEVELS, STRAGGLER_LEVELS, MU_LEVELS, SMOKE_ALPHA_LEVELS, SMOKE_MU_LEVELS, SMOKE_STRAGGLER_LEVELS) must appear as a distinct setting value in results.csv. Uses TOTAL_SAMPLES, TRAIN_FRACTION, N_CLIENTS, N_ROUNDS, N_SEEDS, SMOKE_TOTAL_SAMPLES, SMOKE_N_SEEDS and SMOKE_OVERRIDES from parameters. When straggler_fraction is 1.0, at least one non-straggler client is retained per round so that training does not degenerate.",
+      "depends_on": [
+        "parameters.py",
+        "data_generator.py",
+        "server.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "plots.py",
+      "purpose": "Reads results.csv and generates publication-quality figures (convergence curves, accuracy-vs-heterogeneity bar charts) saved into figures/.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "create_plots() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "plots.py:create_plots",
+  "academic_blueprint": {
+    "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx",
+    "thesis_statement": "FedProx z dostronym parametrem μ osiąga wyższą dokładność testową i niższą wariancję między powtórzeniami niż FedAvg przy niejednorodnym podziale danych (małe α Dirichleta); przewaga ta utrzymuje, choć osłabiona, przy dużym odsetku odpadających klientów (stragglers).",
+    "baseline_comparison": "FedAvg (agaardaż ważonej średniej lokalnych aktualizacji SGD) przy tym samym zestawie danych, hyperparametrów i scenariuszy stragglerów.",
+    "baseline_source": "li2018federated",
+    "parameters": "parameters.py",
+    "metrics": [
+      "test_accuracy",
+      "convergence_variance"
+    ],
+    "hypothesis": {
+      "method": "fedprox",
+      "baseline": "fedavg",
+      "metric": "test_accuracy",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem optymalizacji sfederowanej pod niejednorodnością danych i odpadaniem klientów; cel artykułu, teza i kryterium sukcesu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Federacyjne uczenie maszynowe: definicja i architektura",
+            "focus": "Paradygmat FL, topologia klient–serwer, kompromis komunikacja–obliczenia, różnice względem uczenia scentralizowanego i zdecentralizowanego."
+          },
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Problem niejednorodności danych (non-IID) i stragglerów w praktycznych systemach federacyjnych — przykłady wdrożeń medycznych, mobilnych i przemysłowych."
+          },
+          {
+            "title": "Cel, teza i zakres badań",
+            "focus": "Formuła tezy, kryterium sukcesu, zakres eksperymentu (model, dane syntetyczne, symulacja jednoprocesowa) i struktura artykułu."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z lat 2018–2026: FedAvg, FedProx, SCAFFOLD, MOON, FedSkip, FedPeWS i inne metody radzenia sobie z niejednorodnością.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Podstawy uczenia sfederowanego",
+            "focus": "FedAvg jako punkt odniesienia, sformułowanie problemu optymalizacyjnego, podział na systemową i statystyczną niejednorodność."
+          },
+          {
+            "title": "Metody adaptacyjne i proksymalne",
+            "focus": "FedProx, SCAFFOLD, MOON, FedPBS — mechanizmy redukcji dryfu klienta i gwarancje zbieżności."
+          },
+          {
+            "title": "Standardy niejednorodności i miary",
+            "focus": "Podział Dirichleta, label skew, miary niejednorodności (principal angles z morafah2022rethinking), wpływ poziomu α na trudność problemu."
+          },
+          {
+            "title": "Luki badawcze i kierunek badań",
+            "focus": "Brak wieloziarnistych porównań FedProx vs FedAvg przy kontrolowanych poziomach niejednorodności i odpadania klientów; luki z suleiman2024optimisation i li2018federated."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis algorytmów FedAvg i FedProx, symulacji federacji, generowania danych non-IID i symulacji stragglerów.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Algorytm FedAvg i FedProx",
+            "focus": "Formuła matematyczna obu metod, rola parametru proksymalnego μ, warunki zbieżności z li2018federated."
+          },
+          {
+            "title": "Symulacja środowiska federacyjnego",
+            "focus": "Generowanie syntetycznych danych, podział Dirichleta, symulacja odpadania klientów i agregacja na serwerze."
+          },
+          {
+            "title": "Implementacja symulacji",
+            "focus": "Architektura jednoprocesowa, odpowiedzialność modułów (parameters, data_generator, client, server), strategia parametryzacji i realizacja symulacji stragglerów bez rzeczywistego systemu rozproszonego."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Czynniki (α, ułamek stragglerów, μ), powtórzenia, ziarna losowości, metryki (test_accuracy, convergence_variance) i kryterium porównania."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja wyników eksperymentu: krzywe zbieżności, dokładność końcowa, wariancja między powtórzeniami.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wpływ niejednorodności na dokładność",
+            "focus": "Porównanie FedAvg i FedProx przy różnych poziomach α Dirichleta, wykresy dokładności vs runda."
+          },
+          {
+            "title": "Wpływ stragglerów i stabilności",
+            "focus": "Analiza odporności obu metod na odpadanie klientów, wariancja między powtórzeniami (convergence_variance)."
+          },
+          {
+            "title": "Analiza wrażliwości na parametr μ",
+            "focus": "Zależność dokładności i wariancji od wartości μ w poszczególnych poziomach niejednorodności, uzasadnienie doboru μ."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę badawczą, ograniczenia badania i kierunki dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy FedProx potwierdza przewagę nad FedAvg w zdefiniowanych warunkach; interpretacja wyników w kontekście tezy."
+          },
+          {
+            "title": "Porównanie z literaturą przedmiotu",
+            "focus": "Konfrontacja uzyskanych wyników z wynikami li2018federated, abounassar2026fedpbs i suleiman2024optimisation; spójność i rozbieżności."
+          },
+          {
+            "title": "Ograniczenia i dalsze badania",
+            "focus": "Ograniczenia symulacji (jednoprocesowej, prostego modelu, danych syntetycznych), kierunki rozszerzeń (modele głębsze, rzeczywiste dane, asynchroniczność, adaptacyjne μ)."
+          }
+        ]
+      }
+    ]
+  }
+}

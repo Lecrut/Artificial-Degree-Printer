@@ -1,0 +1,793 @@
+{
+  "failed": [
+    "experiment.py",
+    "tests/test_adaptive_prox.py",
+    "thesis.md#ch2",
+    "thesis.md#ch2.1",
+    "thesis.md#ch2.2",
+    "thesis.md#ch2.3",
+    "thesis.md#ch2.4"
+  ],
+  "files": {
+    "fl_parameters.py": {
+      "file": "fl_parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "adaptive_prox.py",
+        "experiment.py",
+        "figures.py",
+        "local_model.py",
+        "synthetic_data.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 46,
+      "fingerprint": "fac9fb598b7cf21b6d1a77d98217f14966b1bf4375c1f69427733471f3a7b8c1",
+      "imports": [],
+      "constants": [
+        "N_ROUNDS",
+        "N_REPETITIONS",
+        "SEEDS",
+        "N_CLIENTS",
+        "CLIENT_FRACTION",
+        "LOCAL_EPOCHS",
+        "LOCAL_LR",
+        "N_FEATURES",
+        "N_CLASSES",
+        "N_SAMPLES_TOTAL",
+        "STRAGGLER_FRACTION",
+        "ALPHA_LEVELS",
+        "MU_LEVELS",
+        "MU_MIN",
+        "MU_MAX",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "METHOD_NAMES"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "synthetic_data.py": {
+      "file": "synthetic_data.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "fl_parameters.py": [
+          "N_CLASSES",
+          "N_FEATURES",
+          "N_SAMPLES_TOTAL"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_synthetic_data.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 42,
+      "fingerprint": "7ec8df18be8ee814c4304913271dae1f630d16b38d9c5cd3b61db795e102efd1",
+      "imports": [
+        "import numpy as np",
+        "from random import Random",
+        "from fl_parameters import N_CLASSES, N_FEATURES, N_SAMPLES_TOTAL"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_data",
+          "signature": "generate_data(n_features: int, n_classes: int, n_samples: int) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Generates a synthetic multi-class classification dataset whose class-conditional distributions are Gaussian with distinct class centers, mak",
+          "calls": [
+            "Random",
+            "int",
+            "list",
+            "mask.sum",
+            "np.array",
+            "np.array([rng.gauss(0.0, 1.0) for _ in range(n_c * n_feature",
+            "np.array([rng.gauss(0.0, 1.0) for _ in range(n_features * n_",
+            "np.empty",
+            "range",
+            "rng.gauss",
+            "rng.randint",
+            "rng.shuffle"
+          ],
+          "raises": []
+        },
+        {
+          "name": "partition_dirichlet",
+          "signature": "partition_dirichlet(X: np.ndarray, y: np.ndarray, n_clients: int, alpha: float) -> list[tuple[np.ndarray, np.ndarray]]",
+          "docstring": "Partitions a dataset across n_clients clients using a Dirichlet distribution with concentration parameter alpha to control statistical heter",
+          "calls": [
+            "(boundaries * len(class_indices)).astype",
+            "client_indices[k].extend",
+            "int",
+            "len",
+            "np.array",
+            "np.cumsum",
+            "np.random.dirichlet",
+            "np.random.permutation",
+            "np.split",
+            "np.where",
+            "range",
+            "result.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_data": "Takes n_features, n_classes, n_samples and returns a tuple (X, y) where X is float64 of shape (n_samples, n_features) and y is int64 of shape (n_samples,). Class centers are drawn from a Random(n_classes)-seeded PRNG and reshaped to (n_classes, n_features); labels are assigned uniformly at random using the same PRNG; feature vectors for each class are the class center plus Gaussian noise. The full",
+          "partition_dirichlet": "Takes X, y, n_clients, alpha and returns a list of n_clients (X_i, y_i) tuples partitioning the data across clients. For each class present in y, it permutes the class indices, draws a Dirichlet([alpha]*n_clients) proportion vector, and splits the indices into contiguous blocks according to the cumulative proportions. Each client accumulates samples from every class's blocks. The returned subsets "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_data: The same Random(n_classes) PRNG instance is used for generating centers, labels, noise, and shuffling, so the order and number of PRNG calls for centers depends on n_classes, coupling reproducibility of labels and features to n_classes in a non-obvious way.",
+          "generate_data: The docstring says features are drawn from N(center_c, I) but the implementation uses rng.gauss(0,1) per element, which produces standard normal noise (identity covariance) — correct in effect but drawn element-by-element via Python loops rather than a vectorized multivariate normal, ",
+          "generate_data: If n_samples < n_classes and some classes get zero samples, those rows of X remain as uninitialized zeros (from np.empty), not truly empty — a caller might not expect zero-valued feature rows.",
+          "partition_dirichlet: Uses np.random globally (np.random.permutation, np.random.dirichlet) rather than a seeded or local generator, so results are only deterministic if the caller controls the global numpy random state; the docstring's claim of determinism is conditional on external state management.",
+          "partition_dirichlet: The split_points derived from int-truncation of cumulative Dirichlet proportions can cause adjacent blocks to have zero samples (when proportions are very small), meaning a client may receive zero samples for that class; the total coverage is maintained but individual clients ca"
+        ]
+      }
+    },
+    "local_model.py": {
+      "file": "local_model.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {
+        "fl_parameters.py": [
+          "N_CLASSES",
+          "N_FEATURES"
+        ]
+      },
+      "used_by": [
+        "adaptive_prox.py",
+        "experiment.py",
+        "fl_engine.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_local_model.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 74,
+      "fingerprint": "da08811bf1b0c098cfe9b8bd34379f24598c9fcc7d3bb96cf38092339f38fb5d",
+      "imports": [
+        "import numpy as np",
+        "from fl_parameters import N_FEATURES, N_CLASSES"
+      ],
+      "constants": [
+        "DEFAULT_LOCAL_EPOCHS",
+        "DEFAULT_LOCAL_LR",
+        "WEIGHTS_ROWS",
+        "WEIGHTS_COLS"
+      ],
+      "classes": [
+        {
+          "name": "LogisticModel",
+          "bases": [],
+          "attributes": [
+            "weights: np.ndarray"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "train_local",
+          "signature": "train_local(model: LogisticModel, X: np.ndarray, y: np.ndarray, local_epochs: int=DEFAULT_LOCAL_EPOCHS, lr: float=DEFAULT_LOCAL_LR, global_weights: np.ndarray=None, mu: float=0.0) -> np.ndarray",
+          "docstring": "Trains the model on local data (X, y) using full-batch gradient descent for the given number of local epochs at the specified learning rate.",
+          "calls": [
+            "np.arange",
+            "np.exp",
+            "np.hstack",
+            "np.max",
+            "np.ones",
+            "np.sum",
+            "np.zeros_like",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.__init__",
+          "signature": "__init__(self, weights: np.ndarray=None)",
+          "docstring": "Initialises the logistic model. If weights is provided (shape (n_features+1, n_classes)), it is used directly and stored as a float64 copy. ",
+          "calls": [
+            "np.array",
+            "np.zeros"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.forward",
+          "signature": "forward(self, X: np.ndarray) -> np.ndarray",
+          "docstring": "Computes the raw logits (no softmax) for input data X of shape (n_samples, n_features). Returns an array of shape (n_samples, n_classes). Th",
+          "calls": [
+            "np.empty",
+            "np.hstack",
+            "np.ones"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.predict",
+          "signature": "predict(self, X: np.ndarray) -> np.ndarray",
+          "docstring": "Predicts class labels for input data X by taking the argmax of the logits returned by forward. Returns an integer array of shape (n_samples,",
+          "calls": [
+            "np.argmax",
+            "self.forward"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.loss",
+          "signature": "loss(self, X: np.ndarray, y: np.ndarray, weights: np.ndarray=None) -> float",
+          "docstring": "Computes the mean cross-entropy loss over all samples. If weights is provided (shape (n_features+1, n_classes)), uses those weights; otherwi",
+          "calls": [
+            "float",
+            "np.arange",
+            "np.array",
+            "np.exp",
+            "np.hstack",
+            "np.log",
+            "np.max",
+            "np.mean",
+            "np.ones",
+            "np.sum"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "LogisticModel.__init__": "Accepts an optional weight matrix of shape (N_FEATURES+1, N_CLASSES); if provided, stores a float64 copy, otherwise initialises to a zero matrix of the same shape. The last row encodes the bias term. No randomness is involved.",
+          "LogisticModel.forward": "Takes input X of shape (n_samples, n_features) and computes raw logits by augmenting X with a bias column (if not already present) and multiplying by the weight matrix. Returns logits of shape (n_samples, n_classes); for empty input returns shape (0, n_classes). If X already has WEIGHTS_ROWS columns it skips augmentation.",
+          "LogisticModel.predict": "Calls forward to get logits, then returns the argmax along axis=1 as an integer array of shape (n_samples,) with values in [0, n_classes). Ties are broken by lowest index (numpy default).",
+          "LogisticModel.loss": "Computes the mean cross-entropy loss over all samples using numerically stable log-sum-exp (subtracts the row-wise max before exponentiating, adds a 1e-12 epsilon inside the log). If a separate weight matrix is provided it uses those instead of self.weights. Returns a float in [0, +inf); returns 0.0 for empty inputs.",
+          "train_local": "Trains the model via full-batch gradient descent for `local_epochs` iterations at learning rate `lr`. Each step computes the softmax gradient (softmax - one_hot) averaged over samples; if both `global_weights` is not None and `mu > 0`, a FedProx proximal term mu*(w - w_global) is added to the gradient. The model's weights are updated in place and the final weight matrix (shape (n_features+1, n_cla"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "train_local: docstring says 'full-batch gradient descent' and 'standard local SGD (FedAvg)', but the implementation is deterministic full-batch gradient descent with no mini-batching or stochastic sampling; FedAvg typically implies SGD over random mini-batches.",
+          "train_local: the returned weight matrix is the same object assigned to model.weights, so a caller mutating the return value will also mutate the model's internal state (shared reference, not a copy).",
+          "LogisticModel.forward: when X.shape[1] == WEIGHTS_ROWS the bias column is not appended, which silently interprets the last feature column as the bias if the caller forgets to augment—a dimensional coincidence that could cause incorrect predictions without any error.",
+          "LogisticModel.loss: does not check whether X.shape[1] matches the expected feature count or WEIGHTS_ROWS-1, so passing an already-augmented matrix would silently produce wrong logits without warning."
+        ]
+      }
+    },
+    "server.py": {
+      "file": "server.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 5,
+      "uses": {},
+      "used_by": [
+        "adaptive_prox.py",
+        "fl_engine.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_server.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 55,
+      "fingerprint": "528e468d26c46cbcb3cad288d20c5ae43760f54db1ca38172c79d8d86a03e0eb",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "select_clients",
+          "signature": "select_clients(n_clients: int, fraction: float, rng: np.random.Generator) -> list[int]",
+          "docstring": "Samples a subset of client indices without replacement, simulating partial participation in a communication round. Returns a sorted list of ",
+          "calls": [
+            "ValueError",
+            "indices.tolist",
+            "list",
+            "range",
+            "rng.choice",
+            "round",
+            "sorted"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "select_stragglers",
+          "signature": "select_stragglers(active_clients: list[int], fraction: float, rng: np.random.Generator) -> list[int]",
+          "docstring": "Selects a random subset of the given active clients that become stragglers (fail to complete local training) in the current round. Returns a",
+          "calls": [
+            "ValueError",
+            "int",
+            "len",
+            "rng.choice"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "aggregate",
+          "signature": "aggregate(client_weights: list[np.ndarray], client_sizes: list[int]) -> np.ndarray",
+          "docstring": "Computes the size-weighted average of client weight matrices (FedAvg).",
+          "calls": [
+            "(sizes_arr[:, np.newaxis] * flat).sum",
+            "ValueError",
+            "len",
+            "np.array",
+            "np.asarray",
+            "np.stack",
+            "np.zeros",
+            "result.reshape",
+            "sizes_arr.sum",
+            "weights_arr.reshape"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "select_clients": "Takes n_clients (int), fraction (float in (0,1]), and an rng (np.random.Generator), returning a sorted list of round(fraction * n_clients) distinct client indices sampled without replacement from [0, n_clients). Raises ValueError if fraction is outside (0,1]. Uses an early-return shortcut for n_clients==0 and fraction==1.0 to avoid unnecessary RNG consumption; otherwise calls rng.choice with repla",
+          "select_stragglers": "Takes active_clients (list of client indices), fraction (float in [0,1)), and rng, returning an unsorted list of int(fraction * len(active_clients)) client indices drawn from active_clients without replacement. Uses int() truncation (floor) to compute the straggler count, then samples positional offsets via rng.choice over the active_clients list length and maps them back to client IDs. Raises Val",
+          "aggregate": "Takes a list of 2-D weight matrices and a list of corresponding integer client sizes, returning a single np.ndarray of the same shape computed as the size-weighted FedAvg average. Internally stacks all matrices into a 3-D array, flattens each matrix into a row, multiplies each flattened row element-wise by its scalar size, sums along the client axis, divides by the total size, and reshapes back. W"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "aggregate: returns float64 unconditionally; if a caller passes integer arrays and expects integer output, the dtype will silently differ.",
+          "select_clients: n_sampled = round(fraction * n_clients) uses banker's rounding; e.g. round(0.5*3)=2 but round(1.5)=2 (not 3), which may surprise callers expecting standard rounding-up for the 0.5 case."
+        ]
+      }
+    },
+    "fl_engine.py": {
+      "file": "fl_engine.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "local_model.py": [
+          "LogisticModel",
+          "train_local"
+        ],
+        "server.py": [
+          "aggregate",
+          "select_clients",
+          "select_stragglers"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_fl_engine.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 38,
+      "fingerprint": "1cfa698a95f801d725fa46d6829e35ef4858aa3b6e2edec9d536ee93cbced58a",
+      "imports": [
+        "import numpy as np",
+        "from local_model import LogisticModel, train_local",
+        "from server import select_clients, select_stragglers, aggregate"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_federation",
+          "signature": "run_federation(mu_value: float, client_data: list[tuple[np.ndarray, np.ndarray]], X_test: np.ndarray, y_test: np.ndarray, seed: int) -> dict[str, list[float] | np.ndarray]",
+          "docstring": "Runs one complete federated learning simulation for N_ROUNDS communication rounds using either FedAvg (mu_value=0) or FedProx with a fixed m",
+          "calls": [
+            "LogisticModel",
+            "accuracies.append",
+            "aggregate",
+            "client_sizes.append",
+            "client_weights_flat.append",
+            "float",
+            "global_model.predict",
+            "global_model.weights.copy",
+            "len",
+            "np.array",
+            "np.array(aggregated_flat, dtype=np.float64).reshape",
+            "np.mean"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_federation": "Takes a FedProx mu_value, a list of (X, y) client datasets, a test set (X_test, y_test), and a random seed, and returns a dict with two keys: 'accuracies' (a list of per-round test accuracy floats in [0,1]) and 'final_weights' (a numpy array copy of the final global model weights). It initialises a LogisticModel with zero weights and a numpy Generator from the seed, then iterates over N_ROUNDS rou"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_federation: The number of communication rounds (N_ROUNDS), client fraction, straggler fraction, local epochs, and local learning rate are all read from fl_parameters at runtime via a late import rather than passed as arguments; changing these parameters silently affects behaviour and is invisibl",
+          "run_federation: The planned interface specifies a fixed m (or mu_value) as the FedProx proximal parameter, but the code passes it directly to train_local without validating that mu_value=0 corresponds to pure FedAvg; if train_local interprets mu_value=0 differently (e.g., adds a zero-valued proximal",
+          "run_federation: If all selected clients are stragglers in a round, no aggregation occurs and the global model weights remain unchanged, which is handled, but accuracies still records the same value as the previous round—a duplicate accuracy entry that a downstream averaging or convergence check migh",
+          "run_federation: The global model is initialized with LogisticModel() (zero weights); if the test set is imbalanced, the initial accuracy at round 0 may be near 0 or degenerate, and the first few rounds' accuracies may not be comparable to runs initialized differently.",
+          "run_federation: The final_weights returned is a copy, but the accuracies list is a plain Python list of floats; if N_ROUNDS is very large this is fine, but the return type annotation uses a union (list[float] | np.ndarray) in the dict values, which callers must discriminate on."
+        ]
+      }
+    },
+    "adaptive_prox.py": {
+      "file": "adaptive_prox.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "fl_parameters.py": [
+          "CLIENT_FRACTION",
+          "LOCAL_EPOCHS",
+          "LOCAL_LR",
+          "MU_MAX",
+          "MU_MIN",
+          "N_ROUNDS",
+          "STRAGGLER_FRACTION"
+        ],
+        "local_model.py": [
+          "LogisticModel",
+          "train_local"
+        ],
+        "server.py": [
+          "aggregate",
+          "select_clients",
+          "select_stragglers"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_adaptive_prox.py",
+          "state": "failed"
+        }
+      ],
+      "errors": [
+        "adaptive_prox.py -- TYPE_ERROR: line 21: \"list[ndarray[tuple[Any, ...], dtype[Any]]]\" has no attribute \"size\" (attr-defined)",
+        "adaptive_prox.py -- TYPE_ERROR: line 74: Argument 2 to \"compute_mu_adaptive\" has incompatible type \"ndarray[tuple[Any, ...], dtype[Any]]\"; expected \"list[ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)",
+        "adaptive_prox.py -- TYPE_ERROR: line 74: Argument 3 to \"compute_mu_adaptive\" has incompatible type \"ndarray[tuple[Any, ...], dtype[Any]]\"; expected \"list[int]\" (arg-type)"
+      ],
+      "parses": true,
+      "lines": 76,
+      "fingerprint": "6a3103f9cda6320317fa76172bd262f90b0c58886645d70eeb02a3d739b113cc",
+      "imports": [
+        "import numpy as np",
+        "from fl_parameters import N_ROUNDS, CLIENT_FRACTION, LOCAL_EPOCHS, LOCAL_LR, STRAGGLER_FRACTION, MU_MIN, MU_MAX",
+        "from local_model import LogisticModel, train_local",
+        "from server import select_clients, select_stragglers, aggregate"
+      ],
+      "constants": [
+        "_MU_SCALE_FACTOR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_mu_adaptive",
+          "signature": "compute_mu_adaptive(global_weights: np.ndarray, client_weights: list[np.ndarray], client_sizes: list[int]) -> float",
+          "docstring": "Computes the adaptive proximal parameter mu_t using a client-weight divergence metric.",
+          "calls": [
+            "all",
+            "cw_i.flatten",
+            "distances.append",
+            "float",
+            "global_weights.flatten",
+            "len",
+            "np.clip",
+            "np.linalg.norm",
+            "np.median"
+          ],
+          "raises": []
+        },
+        {
+          "name": "train_local_adaptive",
+          "signature": "train_local_adaptive(model: LogisticModel, X: np.ndarray, y: np.ndarray, global_weights: np.ndarray, mu_t: float, local_epochs: int=LOCAL_EPOCHS, lr: float=LOCAL_LR) -> np.ndarray",
+          "docstring": "Trains the model on local data (X, y) using full-batch gradient descent with a time-varying proximal regularization term mu_t / 2 * ||w - w_",
+          "calls": [
+            "train_local"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_adaptive_federation",
+          "signature": "run_adaptive_federation(alpha: float, seed: int, client_data: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]], X_test: np.ndarray, y_test: np.ndarray) -> dict",
+          "docstring": "Orchestrates a full Adaptive FedProx federated learning simulation. Each element of client_data is a 4-tuple (train_X, train_y, test_X, test",
+          "calls": [
+            "LogisticModel",
+            "LogisticModel(weights=global_weights).predict",
+            "aggregate",
+            "client_post_weights.append",
+            "client_sizes.append",
+            "compute_mu_adaptive",
+            "eval_model.predict",
+            "float",
+            "global_model.weights.copy",
+            "global_weights.copy",
+            "len",
+            "np.mean"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_mu_adaptive": "Takes a global weight vector and a list of per-client weight arrays along with client sample sizes; returns a scalar mu_t in [MU_MIN, MU_MAX]. Flattens global weights, computes the Euclidean distance from each client's flattened weights to the global weights, takes the median of those distances, multiplies by _MU_SCALE_FACTOR (10.0), and clips the result to [MU_MIN, MU_MAX]. Returns MU_MIN when cl",
+          "train_local_adaptive": "Takes a LogisticModel, local data (X, y), global weights, and a proximal parameter mu_t, and returns the updated weight matrix of shape (n_features+1, n_classes). If X or y is empty, returns the model's current weights unchanged; otherwise delegates entirely to train_local from local_model, passing mu_t as the proximal parameter. The model's internal weights are mutated in place as a side effect.",
+          "run_adaptive_federation": "Orchestrates N_ROUNDS rounds of adaptive FedProx: initializes global weights to zeros, then each round selects clients via select_clients, removes stragglers, trains each participating client locally via train_local_adaptive with the current mu_t, recomputes mu_t via compute_mu_adaptive on the post-training weights, aggregates with aggregate, and evaluates accuracy on the pooled test set. Returns "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_mu_adaptive: The parameter client_sizes is checked for all-zeros but otherwise has no effect on the returned value—the planned interface implies it should normalize or weight the distances, but the function ignores it entirely beyond the zero-guard.",
+          "train_local_adaptive: The docstring says 'full-batch gradient descent' but the actual training logic is entirely delegated to train_local from local_model, whose behavior (batch type, loss, optimizer) is not visible here; the proximal term description may not match what train_local actually does.",
+          "run_adaptive_federation: When all selected clients are stragglers (participating is empty), the loop evaluates and appends accuracy but skips mu_t recomputation and aggregation, so mu_t and global_weights carry stale values from the previous round for all subsequent rounds.",
+          "compute_mu_adaptive: The type errors reported by the harness (lines 21 and 74) suggest callers pass single ndarrays where lists are expected, indicating a type-mismatch contract violation between this function and its callers in the broader codebase."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 5,
+      "failures": 6,
+      "uses": {
+        "fl_parameters.py": [
+          "ALPHA_LEVELS",
+          "CLIENT_FRACTION",
+          "LOCAL_EPOCHS",
+          "LOCAL_LR",
+          "METHOD_NAMES",
+          "MU_LEVELS",
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES",
+          "N_REPETITIONS",
+          "N_ROUNDS",
+          "N_SAMPLES_TOTAL",
+          "SEEDS",
+          "STRAGGLER_FRACTION"
+        ],
+        "synthetic_data.py": [
+          "generate_data",
+          "partition_dirichlet"
+        ],
+        "local_model.py": [
+          "LogisticModel"
+        ],
+        "fl_engine.py": [
+          "run_federation"
+        ],
+        "adaptive_prox.py": [
+          "run_adaptive_federation"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The experiment did not measure every planned level (`mu` = 0.0, 0.01, 0.1, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+      ],
+      "parses": true,
+      "lines": 160,
+      "fingerprint": "14fb31edccd8feb313af9b0f74ddfe54765f082921aea4ab460f23f3fe7037e1",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "from random import Random",
+        "from fl_parameters import N_ROUNDS, N_REPETITIONS, SEEDS, N_CLIENTS, CLIENT_FRACTION, LOCAL_EPOCHS, LOCAL_LR, N_FEATURES, N_CLASSES, N_SAMPLES_TOTAL, STRAGGLER_FRACTION, ALPHA_LEVELS, MU_LEVELS, METHOD_NAMES",
+        "from synthetic_data import generate_data, partition_dirichlet",
+        "from local_model import LogisticModel",
+        "from fl_engine import run_federation",
+        "from adaptive_prox import run_adaptive_federation"
+      ],
+      "constants": [
+        "_TRAIN_FRACTION",
+        "_BEST_MU_WINDOW"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "main",
+          "signature": "main() -> None",
+          "docstring": "Entrypoint that runs the full federated learning experiment and writes results.csv to the workspace root.",
+          "calls": [
+            "Random",
+            "Xi[test_idx].astype",
+            "Xi[train_idx].astype",
+            "adaptive_accs.append",
+            "adaptive_settings.append",
+            "all_rows.append",
+            "client_data_full.append",
+            "df.to_csv",
+            "fedavg_accs.append",
+            "fedavg_settings.append",
+            "fedprox_accs.append",
+            "fedprox_settings.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "main": "Generates a synthetic dataset once, then loops over each alpha in ALPHA_LEVELS and each repetition (seeded), partitions data Dirichlet-style across N_CLIENTS, splits each client's data 80/20 train/test, builds a pooled test set, and runs three methods: FedAvg (mu=0.0), FedProx fixed (searches over MU_LEVELS[1:] for the best mu by final-round accuracy), and Adaptive FedProx. Per-repetition rows and"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "main: The planned interface specifies that adaptive_fedprox should receive client_data as a list of 2-tuples (train_X, train_y), but the code passes client_data_full (4-tuples including test sets), violating the planned contract and likely causing run_adaptive_federation to malfunction or double-eva",
+          "main: The planned interface says the setting for per-repetition fedprox_fixed rows includes 'mu=<best_mu_for_this_rep>', and the code does include mu in the setting string, but the verification error states that not every planned level of mu (0.0, 0.01, 0.1, 1.0) appears as a `setting=name=level` ro",
+          "main: The `_BEST_MU_WINDOW` constant is defined but never used anywhere in the function, suggesting an incomplete or abandoned selection strategy.",
+          "main: The global aggregate rows at the bottom filter `r['setting'] != ''` to collect per-repetition and per-alpha rows, which means the global mean mixes different granularities (per-repetition rows with seed-level settings and per-alpha aggregate rows), producing a misleading global statistic.",
+          "main: The `continue` when test_X_list is empty silently skips an entire repetition without logging or error, which could reduce N_REPETITIONS without any visible indication in results.csv."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "fl_parameters.py": [
+          "ALPHA_LEVELS",
+          "LABELS",
+          "METHOD_NAMES"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 178,
+      "fingerprint": "cd80eba7e4acc9bd214fa56be9c44e754b4155a15388587d33d5c614b7b6e4f6",
+      "imports": [
+        "import os",
+        "import pandas as pd",
+        "import numpy as np",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "from fl_parameters import LABELS, METHOD_NAMES, ALPHA_LEVELS"
+      ],
+      "constants": [
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_BAR_WIDTH",
+        "_VALUE_OFFSET",
+        "_DPI"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_label",
+          "signature": "_label(name: str) -> str",
+          "docstring": "Return a human-readable label, falling back to underscore replacement.",
+          "calls": [
+            "LABELS.get",
+            "name.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_bar_chart_final_accuracy",
+          "signature": "_bar_chart_final_accuracy(df: pd.DataFrame, figures_dir: str) -> None",
+          "docstring": "Grouped bar chart of final test accuracy per method per alpha level, with error bars representing standard deviation across heterogeneity (a",
+          "calls": [
+            "_label",
+            "_safe_std",
+            "acc_df.groupby",
+            "acc_df.groupby(['method', 'metric'], observed=True).agg",
+            "acc_df.groupby(['method', 'metric'], observed=True).agg(valu",
+            "acc_df['method'].unique",
+            "acc_df['setting'].notna",
+            "acc_df[has_setting].copy",
+            "agg_df['method'].unique",
+            "all_vals.std",
+            "ax.bar",
+            "ax.legend"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_comparison_figures",
+          "signature": "_comparison_figures(df: pd.DataFrame, alphas: list[float], figures_dir: str) -> None",
+          "docstring": "Side-by-side bar charts comparing all methods for each alpha level.",
+          "calls": [
+            "_label",
+            "acc_df.dropna",
+            "acc_df['method'].unique",
+            "acc_df['setting'].apply",
+            "acc_df['setting'].notna",
+            "any",
+            "ax.bar",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.text"
+          ],
+          "raises": []
+        },
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read results.csv and produce publication-quality figures into figures/.",
+          "calls": [
+            "FileNotFoundError",
+            "_bar_chart_final_accuracy",
+            "_comparison_figures",
+            "os.makedirs",
+            "os.path.exists",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_label": "Takes a string `name` and looks it up in the LABELS dictionary imported from fl_parameters; if found returns the mapped human-readable label, otherwise returns the name with underscores replaced by spaces. Returns a plain string.",
+          "_bar_chart_final_accuracy": "Takes a tidy DataFrame and an output directory string, filters to rows where metric equals 'test_accuracy', then branches on whether a non-empty 'setting' column exists with parseable alpha values. When per-alpha data is available it produces a grouped bar chart (one group per alpha, one colored bar per method) with error bars computed as the standard deviation of each method's values across all a",
+          "_comparison_figures": "Takes a tidy DataFrame, a list of alpha floats, and an output directory string. It filters to test_accuracy rows with a parseable alpha in the setting column, then for each alpha in the provided list produces a side-by-side bar chart comparing all methods (filtered by METHOD_NAMES) for that alpha, with error bars from the std_dev column averaged per method, and text annotations above each bar. Sav",
+          "create_figures": "Checks that results.csv exists in the current working directory (raising FileNotFoundError if not), reads it with pd.read_csv, creates a 'figures/' directory if needed, then delegates to _bar_chart_final_accuracy with the full DataFrame and to _comparison_figures with ALPHA_LEVELS from fl_parameters. Returns None."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_bar_chart_final_accuracy: The error bars use the standard deviation of each method's values across ALL alpha levels (a single scalar repeated for every bar), not the per-group within-alpha variation, which may mislead readers about per-alpha variability.",
+          "_bar_chart_final_accuracy: In the no-per-alpha fallback branch, the agg_mask logic is convoluted (~acc_df['setting'].notna() | (acc_df['setting'] == '') is equivalent to just acc_df['setting'].isna()) and the legend() call has no labeled bars, producing an empty legend box.",
+          "_comparison_figures: Skips an alpha entirely when all method means are zero (the `any((v > 0 for v in means))` guard), which could silently omit a legitimately zero-accuracy comparison figure.",
+          "_comparison_figures: Does not call ax.legend(), so the resulting comparison figures have no method-color legend, reducing readability when method labels are abbreviated."
+        ]
+      }
+    }
+  }
+}

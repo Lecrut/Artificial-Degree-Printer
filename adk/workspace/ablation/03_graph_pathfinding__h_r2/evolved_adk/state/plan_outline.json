@@ -1,0 +1,195 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Hold all research parameters: weight levels, grid sizes, densities, repetitions, seeds, smoke overrides, metric labels, and technical constants used across the experiment",
+      "depends_on": [],
+      "provides": [
+        "WEIGHT_LEVELS",
+        "GRID_SIZES",
+        "DENSITY_LEVELS",
+        "REPETITIONS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "CARDINAL_COST",
+        "DIAGONAL_COST",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT",
+        "NO_SOLUTION_SENTINEL"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implement Weighted A* with octile distance heuristic (f = g + w × h_octile) operating on a grid, returning path cost and expanded node count",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "octile_distance(x1, y1, x2, y2) -> float",
+        "weighted_astar(grid, start, goal, weight) -> tuple[list, int]"
+      ]
+    },
+    {
+      "file": "baseline.py",
+      "purpose": "Wrap the author's existing search_grid from core.py, counting expanded nodes by instrumenting the grid, and returning path cost and expansion count",
+      "depends_on": [
+        "core.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "count_expanding_search_grid(grid, start, goal) -> tuple[list, int]"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Run the full experiment sweep over weight, grid size and density factors, measure expansions and path cost for each method, aggregate results across repetitions and seeds, and write results.csv",
+      "depends_on": [
+        "parameters.py",
+        "weighted_astar.py",
+        "baseline.py",
+        "core.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and generate publication-quality figures: expansions ratio heatmap, cost ratio vs weight curve, and trade-off scatter plots, saving them into figures/",
+      "depends_on": [],
+      "provides": [
+        "plot() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:plot",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Ważony algorytm A* z metryką oktylową (h_octile) redukuje liczbę rozszerzonych węzłów o co najmniej 30% w porównaniu z algorytmem Dijkstry przy jednoczesnym wzroście kosztu ścieżki nieprzekraczającym 10%, a kształt tej relacji zależy od gęstości przeszkód i rozmiaru siatki.",
+    "parameters": "parameters.py",
+    "baseline_comparison": "Algorytm Dijkstry zaimplementowany w module core.py (search_grid), służący jako odniesienie optymalnego kosztu ścieżki",
+    "baseline_source": "none: the baseline is the existing Dijkstra implementation in the author's project (8-connected grid search), which serves as the optimal-cost reference",
+    "metrics": [
+      "expansions",
+      "path_cost"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expansions",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie i cel pracy",
+        "focus": "Postawienie problemu wyszukiwania ścieżek na siatkach z przeszkodami, sformułowanie celu artykułu, tezy i kryterium sukcesu, zakres pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i uzasadnienie problemu",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w robotyce i grach, trudność przy dużej gęstości przeszkód, cel porównania WA* z Dijkstry"
+          },
+          {
+            "title": "Cel, teza i zakres pracy",
+            "focus": "Sformułowanie tezy o redukcji rozszerzeń WA* kosztem optymalności, kryterium sukcesu, granice eksperymentu"
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przeglądem struktury artykułu: przegląd literatury, metodyka, wyniki, wnioski"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Algorytmy Dijkstry i A*, metryka oktylowa, ważony A* w literaturze, istniejące podejścia uczące (TransPath, UPath), luka badawcza",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i jego zastosowanie w wyszukiwaniu ścieżek",
+            "focus": "Zasada działania Dijkstry na siatkach 8-kierunkowych, koszty ruchów, gwarancja optymalności"
+          },
+          {
+            "title": "Algorytm A* i metryka oktylowa",
+            "focus": "Funkcja ewaluacyjna f=g+h, warunek dopuszczalności heurystyki, wzór na odległość oktylową i jej wyprowadzenie"
+          },
+          {
+            "title": "Ważony algorytm A* i stan badań",
+            "focus": "WA* z wagą w≥1, kompromis optymalność-wydajność, wyniki WA* w literaturze (UPath, TransPath, Hansen 2011), luka: brak systematycznego badania przestrzeni parametrów na siatkach o zmiennej gęstości"
+          },
+          {
+            "title": "Porównanie istniejących podejść heurystycznych",
+            "focus": "Zestawienie ilościowe metod z literatury (TransPath, UPath, SLOPE, A-MHA*) pod względem liczby rozszerzeń, jakości rozwiązania i narzutu obliczeniowego, identyfikacja luki dla prostych badań przestrzeni parametrów na siatkach o różnej gęstości"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka eksperymentu",
+        "focus": "Architektura kodu, implementacja WA* z metryką oktylową, generator siatek, parametry eksperymentu, metryki, protokół pomiaru",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja ważonego algorytmu A*",
+            "focus": "Moduł weighted_astar.py, funkcja heurystyki oktylowej, pętla główna WA*, obsługa braku rozwiązania, istniejący moduł Dijkstry jako baseline"
+          },
+          {
+            "title": "Generator siatek i parametry eksperymentu",
+            "focus": "Moduł core.py generate_obstacle_grid, konfiguracja parametrów w parameters.py: wagi, rozmiary, gęstości, powtórzenia, ziarna losowości"
+          },
+          {
+            "title": "Analiza złożoności i oczekiwany efekt heurystyki",
+            "focus": "Wyprowadzenie teoretycznej złożoności czasowej i pamięciowej Dijkstry vs WA* na siatkach, analiza oczekiwanego redukcji rozszerzeń w zależności od dopuszczalności heurystyki oktylowej i parametru wagi"
+          },
+          {
+            "title": "Metryki i protokół pomiaru",
+            "focus": "Definicja metryk: liczba rozszerzeń (expansions), koszt ścieżki (path_cost), ich interpretacja, sposób agregacji wyników across repetitions and seeds"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników: wykresy zależności od wagi, rozmiaru siatki i gęstości, porównanie WA*不同 wag z Dijkstry",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki liczby rozszerzeń węzłów",
+            "focus": "Wykresy zależności expansions ratio od wagi, rozmiaru siatki i gęstości przeszkód, analiza efektu wag"
+          },
+          {
+            "title": "Wyniki kosztu znalezionej ścieżki",
+            "focus": "Wykresy cost ratio (path_cost/optimal_cost) vs waga, analiza inflacji kosztu przy różnych gęstościach"
+          },
+          {
+            "title": "Kompromis optymalność-wydajność",
+            "focus": "Łączna analiza trade-off, wskazanie recommendowanych zakresów wag dla różnych warunków siatek"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Konkluzje względem tezy, ograniczenia badania, kierunki dalszych prac (heurystyki uczące, anytime WA*)",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Wnioski i weryfikacja tezy",
+            "focus": "Czy WA* redukuje rozszerzenia o ≥30% przy inflacji kosztu ≤10%, jakie wagi są rekomendowane"
+          },
+          {
+            "title": "Rekomendacje praktyczne",
+            "focus": "Praktyczne wytyczne doboru wagi WA* dla praktyków na podstawie uzyskanych wyników eksperymentalnych"
+          },
+          {
+            "title": "Ograniczenia i dalsze badania",
+            "focus": "Ograniczenia: proste topologie siatek, brak adaptacyjnych wag; kierunki: heurystyki sieciowe, anytime WA*, siatki 3D"
+          }
+        ]
+      }
+    ]
+  }
+}

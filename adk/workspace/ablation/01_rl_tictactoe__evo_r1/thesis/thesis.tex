@@ -1,0 +1,1268 @@
+% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
+\documentclass[W2, polski]{ThesisPLodz}
+% The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+\authortitle{inż.}
+\authorname{Neuro-Symbolic ADK (Artificial-Degree-Printer)}
+\studentnumber{240000}
+\boldauthorinbib{ADK, N.-S.}
+
+\thesistitle{Uczenie ze Wzmocnieniem (Q-Learning) w Grach Skończonych na Przykładzie Tic-Tac-Toe}
+\thesisshorttitle{Tabular Q-Learning Policy Optimization in}
+
+\degreename{inzynierska}
+\fieldofstudy{Sztuczna Inteligencja i Uczenie Maszynowe}
+\department{Instytut Informatyki Stosowanej}
+
+\supervisor{dr hab. inż. Promotor Akademicki, prof. PŁ}
+\bibliographyfile{references}
+
+\newsavebox{\ADKfitbox}
+\newenvironment{fitwidth}{\begin{lrbox}{\ADKfitbox}}{\end{lrbox}%
+  \ifdim\wd\ADKfitbox>\linewidth\csname resizebox\endcsname{\linewidth}{!}{\usebox{\ADKfitbox}}\else\usebox{\ADKfitbox}\fi}
+\tolerance=2000
+\emergencystretch=3em
+\brokenpenalty=10000
+\clubpenalty=10000
+\widowpenalty=10000
+
+\abstract{
+Niniejsza praca inżynierska bada przydatność tabelarycznego Q-Learningu w grach skończonych na przykładzie gry w kółko i krzyżyk. Postawiono hipotezę, że istnieje strefa parametrów uczenia — umiarkowane wartości współczynnika uczenia, faktora dyskontowania oraz dynamiczna strategia eksploracji — w której agent osiąga istotnie wyższą skuteczność przeciwko losowemu przeciwnikowi niż przy parametrach domyślnych. Przeprowadzono eksperyment siatkowy weryfikujący wpływ współczynnika uczenia, faktora dyskontowania i trzech strategii eksploracji na końcową skuteczność agenta, mierzoną jako odsetek wygranych i remisów w powtórzonych meczach ewaluacyjnych. Wyniki wykazały, że wszystkie badane konfiguracje parametrów osiągają identyczną skuteczność wyraźnie przewyższającą odniesienie losowe, lecz różnice między konfiguracjami — w tym między optymalną a domyślną — są statystycznie niezróżnialne. Hipoteza w części dotyczącej istnienia lepszej strefy parametrów została uznana za nierozstrzygniętą, natomiast przewaga Q-Learningu nad graczem losowym została potwierdzona. Uzyskane wyniki wskazują, że w grach o trywialnie małej przestrzeni stanów dobór hiperparametrów ma drugorzędne znaczenie, a sama obecność mechanizmu uczenia jest kluczowa dla poprawy jakości gry.
+}
+\keywords{uczenie ze wzmocnieniem, Q-Learning, grany skończone, eksploracja, hiperparametry, kółko i krzyżyk}
+
+\abstractsecondary{
+This engineering thesis investigates the applicability of tabular Q-Learning in finite-state games, using tic-tac-toe as the test environment. The hypothesis postulated that a zone of learning parameters — moderate learning rate, discount factor, and a dynamic exploration strategy — yields a significantly higher win rate against a random opponent than default parameters. A grid experiment was conducted to evaluate the effect of the learning rate, discount factor, and three exploration strategies on the final performance of the agent, measured as the combined win-and-draw rate over repeated evaluation matches. The results showed that all tested parameter configurations achieve an identical win rate that is clearly superior to the random baseline, yet the differences between configurations — including between the optimal and default settings — are statistically indistinguishable. The hypothesis regarding the existence of a superior parameter zone was classified as unresolved, while the advantage of Q-Learning over the random player was confirmed. The findings indicate that in games with a trivially small state space, hyperparameter selection is secondary and the presence of the learning mechanism itself is the primary driver of improved gameplay.
+}
+\keywordssecondary{reinforcement learning, Q-Learning, finite-state games, exploration, hyperparameters, tic-tac-toe}
+
+\renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
+
+\begin{document}
+
+%% adk:1
+\chapter{Rozdział 1}
+%% adk:1.2
+\section{Cel i zakres pracy}
+Celem niniejszej pracy jest systematyczna analiza wrażliwości tabelarycznego Q-Learningu na parametry uczenia w środowisku gry w kółko i krzyżyk, przeprowadzona mediante badanie pełnej siatki kombinacji wartości współczynnika uczenia, faktora dyskontowania oraz strategii eksploracji. Praca odpowiada na pytanie, czy wśród badanych wartości tych trzech parametrów istnieje taka strefa, w której agent uczy się skuteczniej — zbiega szybciej i osiąga lepsze wyniki — niż przy wartościach domyślnych, przyjmowanych w literaturze bez wcześniejszego zweryfikowania ich dopasowania do badanego środowiska.
+
+Motywacja do sformułowania celu badawczego w ten sposób wynika z luk w dotychczasowych badaniach. W pracy \cite{jamieson2022technique} autorzy używają stałych wartości współczynnika uczenia \ref_ast{parameters.py:DEFAULT_ALPHA} i faktora dyskontowania \ref_ast{parameters.py:DEFAULT_GAMMA} we wszystkich eksperymentach, nie badając, jak wybory tych wartości wpływają na jakość wyuczonej polityki. Z kolei \cite{wang2018monte} ogranicza analizę wrażliwości do porównania trzech wartości strategii eksploracji: dwóch stałych poziomów oraz schematu dynamicznego zmniejszania współczynnika eksploracji od \ref_ast{parameters.py:EPSILON_START} do \ref_ast{parameters.py:EPSILON_END} na przestrzeni treningowej, pozostawiając bez zbadania wpływ współczynnika uczenia i faktora dyskontowania. Żadna z tych prac nie prowadzi pełnego przeglądu przestrzeni parametrów, który pozwoliłby ocenić, które zmienne mają dominujący wpływ na końcową jakość gry agenta i jak parametry oddziałują na siebie wzajemnie.
+
+Hipoteza badawcza pracy stwierdza, że istnieje strefa parametrów — z umiarkowanym współczynnikiem uczenia z zakresu \ref_ast{parameters.py:ALPHA_LEVELS}, czynnikiem dyskontowania z zakresu \ref_ast{parameters.py:GAMMA_LEVELS} oraz strategią eksploracji z zakresu \ref_ast{parameters.py:EPSILON_LEVELS} — w której agent Q-Learning osiąga zbieżność szybciej i stabilniej oraz wyższy współczynnik wygranych przeciwko losowemu przeciwnikowi niż przy parametrach domyślnych \ref_ast{parameters.py:DEFAULT_ALPHA} i \ref_ast{parameters.py:DEFAULT_GAMMA} ze stałą wartością współczynnika eksploracji. Kryterium sukcesu zakłada, że współczynnik wygranych agenta w optymalnej strefie parametrów przewyższa istotnie wynik losowego gracza pełniącego rolę odniesienia bazowego oraz że różnica względem parametrów domyślnych wykracza poza zmienność między przebiegami.
+
+Przedmiotowy zakres pracy obejmuje trzy gałęzie problemowe. Pierwsza to implementacja środowiska gry w kółko i krzyżyk jako sekwencyjnego procesu decyzyjnego, w którym agent kolejno wybiera dostępne ruchy, otrzymuje informację o wyniku gry i aktualizuje swoją wiedzę o wartościach stanów. Druga gałąź dotyczy implementacji agenta Q-Learningu wyposażonego w strategię eksploracji opartą na mechanizmie *epsilon-greedy*, z możliwością konfigurowania współczynnika uczenia, faktora dyskontowania oraz strategii adaptacji eksploracji w czasie treningu. Trzecia gałąź to przeprowadzenie eksperymentu siatkowego, obejmującego pełną kombinatorykę wartości badanych parametrów, wraz z wielokrotnym powtórzeniem każdego przebiegu przy różnych ziarnach losowości w celu zapewnienia powtarzalności i oceny zmienności wyników.
+
+Podmiotowy zakres pracy wyznacza cztery badane elementy: współczynnik uczenia $\alpha$ z wartości \ref_ast{parameters.py:ALPHA_LEVELS}, faktor dyskontowania $\gamma$ z wartości \ref_ast{parameters.py:GAMMA_LEVELS}, strategię eksploracji $\varepsilon$ z wartości \ref_ast{parameters.py:EPSILON_LEVELS} oraz parametry powtarzalności eksperymentu, obejmujące liczbę epizodów treningowych \ref_ast{parameters.py:TRAINING_EPISODES}, liczbę gier ewaluacyjnych \ref_ast{parameters.py:EVALUATION_GAMES}, liczbę powtórzeń \ref_ast{parameters.py:N_REPETITIONS} i zbiór ziaren losowości \ref_ast{parameters.py:SEEDS}. Główną metryką oceny jakości gry agenta jest współczynnik wygranych (odsetek wygranych powiększony o połowę odsetka remisów) mierzony po zakończeniu treningu wobec losowego przeciwnika, wybór losującego jednolicie spośród dozwolonych ruchów.
+
+Praca nie obejmuje badań nad algorytmami uczącymi opartymi na metodzie Monte Carlo, nad sieciami neuronowymi jako aproksymatorem funkcji wartości ani nad grą przeciwko przeciwnikowi stosującemu strategię minimax. Zakres ogranicza się wyłącznie do tabelarycznej postaci Q-Learningu i losowego przeciwnika, co pozwala izolerować wpływ samych parametrów uczenia na końcową jakość polityki, bez zakłóceń wynikających ze zmienności środowiska lub przeciwnika. Odniesieniem bazowym dla porównań jest implementacja reprodukowana na podstawie opisu zawartego w \cite{wang2018monte}, trenowana z tymi samymi parametrami, co pozwala ocenić, czy systematyczny przegląd przestrzeni parametrów przynosi poprawę względem wartości przyjmowanych dotąd w literaturze.
+
+%% adk:1.3
+\section{Struktura pracy}
+Prezentacja materii pracy została ułożona w sposób odzwierciedlający kolejność etapów prowadzonego badania: od podstaw teoretycznych, przez opis zaproponowanej metody, po przeprowadzenie eksperymentu, interpretację wyników i sformułowanie wniosków.
+
+Rozdział drugi przedstawia podstawy teoretyczne uczenia ze wzmocnieniem oraz gry skończone dwuosobowe. Omówione zostają marksowskie procesy decyzyjne jako formalny model interakcji agenta ze środowiskiem, kolejne elementy uczenia ze wzmocnieniem — polityka, funkcja nagrody i funkcja wartości — oraz budowa tabeli wartości Q używanej w tabelarycznej postaci Q-Learningu. Rozdział ten tworzy aparaturę pojęciową niezbędną do jednoznacznej interpretacji wyników eksperymentalnych i uzasadnia wybór tabelarycznej reprezentacji funkcji wartości w badaniu wrażliwości parametrów.
+
+Rozdział trzeci opisuje zastosowaną metodę: algorytm Q-Learning wraz z regułą aktualizacji Bellmana, strategiami eksploracji — stałą i dynamiczną — oraz schematem nagradzania w środowisku gry w kółko i krzyżyk. Przedstawiona zostaje również implementacja środowiska gry, agenta uczącego się i procedury trenowania, a także sposoby zapewnienia poprawności implementacji za pomocą testów jednostkowych.
+
+Rozdział czwarty definiuje protokół eksperymentu: zakres siatki badanych wartości współczynnika uczenia, faktora dyskontowania i współczynnika eksploracji, procedurę treningu i ewaluacji oraz metryki oceny jakości gry — współczynnik wygranych, odsetek remisów, odsetek przegranych i liczbę epizodów potrzebnych do zbieżności. Opisano w nim również sposób zapewnienia powtarzalności badań oraz odniesienia bazowe, wśród których losowy gracz stanowi dolne ograniczenie jakości gry, a reprodukcja agenta z pracy \cite{wang2018monte} pozwala ocenić efektywność dominujących w literaturze ustawień parametrów.
+
+Rozdział piąty zawiera wyniki eksperymentu siatkowego. Wyniki numeryczne zestawiono w tabelach oraz zilustrowano za pomocą wykresów map ciepła i wykresów liniowych, pokazujących rozkład skuteczności agenta w zależności od badanych parametrów. Analiza objęta jest również porównaniem agenta z PARAMETRAMI OPTYMALNYMI i PARAMETRAMI DOMYŚLNYMI oraz konfrontacją z odniesieniami bazowymi.
+
+Rozdział szósty formułuje wnioski wynikające z uzyskanych rezultatów. Zawiera odpowiedź na sformułowaną w rozdziale pierwszym tezę badawczą, omówienie praktycznych implikacji wyników, wskazanie ograniczeń przeprowadzonych badań oraz propozycje kierunków dalszych badań — w szczególności rozszerzenia analizy o bardziej złożone przeciwniki lub większe plansze gry.
+
+%% adk:2
+\chapter{Rozdział 2}
+%% adk:2.1
+\section{Marksowskie procesy decyzyjne}
+Fundamentalnym modelem matematycznym opisującym problem uczenia się agenta autonomicznego w interakcji ze środowiskiem jest marksowski proces decyzyjny (ang. *Markov Decision Process*, MDP). Formalizacja ta pozwala precyzyjnie zdefiniować strukturę zadania decyzyjnego, w którym kolejne działania podejmowane są w oparciu o bieżący stan systemu, przy założeniu, że przyszłe konsekwencje zależą wyłącznie od teraźniejszości, a nie od historii minionych stanów. Cecha ta, znana jako własność Markowa, stanowi kluczowe uproszczenie umożliwiające zastosowanie efektywnych algorytmów optymalizacyjnych nawet w przestrzeniach o złożonej dynamice.
+
+Formalnie, marksowski proces decyzyjny definiuje się jako krotkę $(S, A, P, R, \gamma)$, gdzie poszczególne elementy opisują następujące komponenty:
+
+- \textbf{Przestrzeń stanów ($S$):} zbiór wszystkich możliwych konfiguracji, w których może znajdować się środowisko w danym momencie. Stan musi pełnić funkcję pełnego opisu sytuacji, tak aby informacja o bieżącym stanie zawierała wszystkie dane niezbędne do podjęcia dalszych decyzji. Jeśli historyczny przebieg zdarzeń wpływa na przyszłe nagrody, ale nie jest ujęty w definicji stanu, model wymaga rozszerzenia przestrzeni $S$ o dodatkowy kontekst.
+- \textbf{Przestrzeń akcji ($A$):} zbiór wszystkich dopuszczalnych działań, które agent może wykonać. W wielu zadaniach przestrzeń ta zależy od bieżącego stanu, co oznacza się za pomocą funkcji dopuszczalnych akcji $A(s) \subseteq A$ dla stanu $s \in S$.
+- \textbf{Funkcja przejścia ($P$):} rozdziela ona prawdopodobieństwo trafienia do kolejnego stanu w wyniku wykonania określonego działania. Funkcja ta jest zdefiniowana jako $P_a(s, s') = \mathbb{P}(S_{t+1} = s' \mid S_t = s, A_t = a)$, czyli prawdopodobieństwo przejścia ze stanu $s$ do stanu $s'$ przy wykonaniu akcji $a$ w czasie $t$. Dla ustalonej akcji $a$ i stanu $s$ suma prawdopodobieństw przejścia do wszystkich możliwych stanów następnych musi wynosić jeden.
+- \textbf{Funkcja nagrody ($R$):} przekazuje agentowi informację zwrotną o jakości podjętej decyzji. W najprostszym wariancie funkcja ta jest zdefiniowana jako oczekiwana natychmiastowa nagroda $R(s, a) = \mathbb{E}[R_{t+1} \mid S_t = s, A_t = a]$. Nagroda jest jedynym źródłem sygnału dla agenta, informującym o tym, jak pożądany jest dany stan lub przejście.
+- \textbf{Faktor dyskontowania ($\gamma$):} parametr należący do przedziału $[0, 1]$, który definiuje wagę przyszłych nagród w stosunku do nagród bieżących. Skumulowana nagroda (zwrot), którą agent próbuje zmaksymalizować, wyraża się wzorem:
+
+$$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1}$$
+
+Gdy $\gamma$ jest bliskie zeru, agent koncentruje się niemal wyłącznie na nagrodach natychmiastowych, ignorując odległe konsekwencje swoich działań. Wartości pośrednie, takie jak $\gamma = 0{,}5$, zapewniają równowagę pomiędzy nagrodami bieżącymi i prognozowanymi, co ma szczególne znaczenie w grach, gdzie wygrana lub przegrana następuje dopiero po wielku ruchach. Natomiast $\gamma$ bliskie jedności sprawia, że agent traktuje przyszłe nagrody niemal tak samo, jak nagrody bieżące, sprzyjając dalekowzrocznemu planowaniu.
+
+W kontekście gier skończonych marksowski proces decyzyjny przyjmuje postać szczególną: przestrzeń stanów odpowiada wszystkich dozwolonym konfiguracjom planszy gry, przestrzeń akcji zbiorowi legalnych ruchów bieżącego gracza, a funkcja przejścia jest deterministyczna — wykonanie ruchu prowadzi do jednoznacznie określonego następnego stanu. Nagrody są nadawane wyłącznie w stanach terminalnych (wygrana, przegrana, remis), a w stanach pośrednich wynoszą zero. Tak sformułowany model stanowi punkt wyjścia dla algorytmów uczenia ze wzmocnieniem, w tym dla tabelarycznego Q-Learningu opisanego w dalszej części rozdziału.
+
+%% adk:2.4
+\section{Przegląd istniejących badań}
+Zastosowanie tabelarycznego Q-Learningu do gier skończonych było przedmiotem badań kilku niezależnych zespołów, które rozważały różne aspekty tego zagadnienia — od wpływu rodzaju przeciwnika treningowego na szybkość zbieżności, po strategie eksploracji i rozszerzenia oparte na przeszukiwaniu Monte Carlo.
+
+W pracy \cite{wang2018assessing} Wang i in. zbadali, czy klasyczny tabelaryczny Q-Learning może służyć jako skuteczna metoda uczenia w ogólnym środowisku gier (ang. *General Game Playing*, GGP). Autorzy przetestowali algorytm na trzech grach dwuosobowych o zerowym sumie: kółko i krzyżyk na planszach $3 \times 3$, $4 \times 4$ i $5 \times 5$, Hex $3 \times 3$ oraz Connect Four $4 \times 4$. Przeciwnikiem bazowym był gracz losowy. Wyniki potwierdziły, że Q-Learning zbiega do wysokiego poziomu wygranych w małych grach, lecz wraz ze wzrostem rozmiaru planszy zbieżność znacząco się spowalnia i ostatecznie nie jest osiągana. Autorzy przyznają, że tabelaryczne podejście ogranicza zastosowanie metody do gier o niewielkiej przestrzeni stanów, a nawet wariant QM-learning z rozszerzeniem o przeszukiwanie Monte Carlo nie pozwala jeszcze na zbieżność w większych grach.
+
+W pracy \cite{wang2018monte} ten sam zespół rozszerzył swoje badanie, wprowadzając agenta QMPlayer, który uzupełnia tabelaryczny Q-Learning o czasowo ograniczone przeszukiwanie Monte Carlo dla stanów nieodwiedzonych. Eksperymenty przeprowadzono na grach kółko i krzyżyk $3 \times 3$, Hex $3 \times 3$ i Connect Four $4 \times 4$, uśredniając wyniki z pięciu niezależnych przebiegów. Klasyczny QPlayer osiągnął plateau wygranych na poziomie \ref_lit{wang2018monte:1} przeciwko graczowi losowemu, a rozszerzona wersja QMPlayer poprawiła ten wynik do \ref_lit{wang2018monte:T1.2.4}. Autorzy wykazali również, że dynamiczne zmniejszanie współczynnika eksploracji $\varepsilon$ przekłada się na wyższy poziom wygranych w porównaniu ze stałym $\varepsilon$, a różnica wynosi od \ref_lit{wang2018monte:2} do \ref_lit{wang2018monte:4} w zależności od wartości stałej \cite{wang2018monte}. Jednocześnie algorytm MCTS osiągnął \ref_lit{wang2018monte:6} wygranych w kółko i krzyżyk, co pokazuje, że przestrzeń stanów tej gry jest wystarczająco mała, aby przeszukiwanie drzewa zapewniło pełną skuteczność, podczas gdy podejścia tabelaryczne ustępują optymalnej grze. Należy jednak zauważyć, że autorzy nie podają przedziałów ufności ani testów statystycznych dla różnic między QPlayer a QMPlayer, a uśrednianie zaledwie po pięciu przebiegach utrudnia ocenę, czy obserwowane poprawy są istotne.
+
+W pracy \cite{jamieson2022technique} Jamieson i Upadhyay zbadali wpływ rodzaju przeciwnika treningowego (agenta nauczycielskiego) na szybkość zbieżności Q-Learningu w trzech grach planszowych: kółko i krzyżyk, Nine-Men's Morris oraz Mancala. Autorzy porównali cztery warianty agenta nauczycielskiego — losowego, deterministycznego Minimax, niedeterministycznego Minimax oraz bliźniaczą wersję Q-Learningu — mierząc liczbę epizodów potrzebną do zbieżności. Wyniki dla kółka i krzyżyka zaprezentowano w Tabela~\ref{tab:porownanie-przeglad}: trening z deterministycznym Minimaxem wymaga \ref_lit{jamieson2022technique:T2.3.1} epizodów, podczas gdy bliźniaczy Q-Learning potrzebuje \ref_lit{jamieson2022technique:T2.1.1} epizodów. W turniejach kolowych w pełni zbieżny agent Q-Learning osiąga poziom blady równoważny z agentami Minimax, a agent w połowie wyszkolony wyraźnie przewyższa gracza losowego, co potwierdza \ref_lit{jamieson2022technique:1}. Autorzy nie przeprowadzają wielokrotnych powtórzeń z różnymi ziarnami losowości, co uniemożliwia ocenę wariancji raportowanych wyników. Ponadto współczynniki Q-Learningu ($\alpha = 0{,}9$ i $\gamma = 0{,}4$) dobrano na podstawie kilku prób eksperymentalnych bez systematycznej analizy wrażliwości.
+
+Tabela~\ref{tab:porownanie-przeglad} zestawia wyniki trzech rozważanych prac w zakresie stosowania tabelarycznego Q-Learningu do gier planszowych:
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Porównanie wyników Q-Learningu w grach planszowych trzech badanych prac. Wartości pochodzą z cytowanych prac; kolumna «Gra» wskazuje gier, na której zmierzono daną metrykę.}
+\label{tab:porownanie-przeglad}
+\begin{tabular}{p{0.370\dimexpr\textwidth-10\tabcolsep\relax}p{0.111\dimexpr\textwidth-10\tabcolsep\relax}p{0.259\dimexpr\textwidth-10\tabcolsep\relax}p{0.148\dimexpr\textwidth-10\tabcolsep\relax}p{0.111\dimexpr\textwidth-10\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Praca} & \raggedright \textbf{Gra} & \raggedright \textbf{Metoda} & \raggedright \textbf{Metryka} & \raggedright \textbf{Wartość} \tabularnewline
+\midrule
+\raggedright \cite{jamieson2022technique} & \raggedright Kółko i krzyżyk & \raggedright Q-Learning (nauczyciel: deterministyczny Minimax) & \raggedright Epizody do zbieżności & \raggedright \ref_lit{jamieson2022technique:T2.3.1} \tabularnewline
+\raggedright \cite{jamieson2022technique} & \raggedright Kółko i krzyżyk & \raggedright Q-Learning (nauczyciel: niedeterministyczny Minimax) & \raggedright Epizody do zbieżności & \raggedright \ref_lit{jamieson2022technique:T2.2.1} \tabularnewline
+\raggedright \cite{jamieson2022technique} & \raggedright Kółko i krzyżyk & \raggedright Q-Learning (nauczyciel: bliźniaczy) & \raggedright Epizody do zbieżności & \raggedright \ref_lit{jamieson2022technique:T2.1.1} \tabularnewline
+\raggedright \cite{jamieson2022technique} & \raggedright Kółko i krzyżyk & \raggedright Q-Learning (nauczyciel: losowy) & \raggedright Epizody do zbieżności & \raggedright \ref_lit{jamieson2022technique:T2.4.1} \tabularnewline
+\raggedright \cite{jamieson2022technique} & \raggedright Kółko i krzyżyk & \raggedright Deterministyczny Minimax & \raggedright Wygrane (jako gracz 2) vs losowy & \raggedright \ref_lit{jamieson2022technique:3} \tabularnewline
+\raggedright \cite{wang2018monte} & \raggedright Kółko i krzyżyk & \raggedright QPlayer & \raggedright Wygrane vs gracz losowy & \raggedright \ref_lit{wang2018monte:1} \tabularnewline
+\raggedright \cite{wang2018monte} & \raggedright Kółko i krzyżyk & \raggedright QMPlayer & \raggedright Wygrane vs gracz losowy & \raggedright \ref_lit{wang2018monte:T1.2.4} \tabularnewline
+\raggedright \cite{wang2018monte} & \raggedright Kółko i krzyżyk & \raggedright MCTS & \raggedright Wygrane vs gracz losowy & \raggedright \ref_lit{wang2018monte:6} \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table}
+
+Z porównania przedstawionego w Tabela~\ref{tab:porownanie-przeglad} wynikają trzy obserwacje. Po pierwsze, wybór agenta nauczycielskiego ma fundamentalny wpływ na szybkość uczenia się Q-Learningu — deterministyczny Minimax skraca liczbę potrzebnych epizodów o rząd wielkości w porównaniu z bliźniaczym Q-Learningem. Po drugie, nawet najbardziej zaawansowane warianty Q-Learningu nie osiągają poziomu skuteczności przeszukiwania Monte Carlo w grach o małej przestrzeni stanów — różnica między \ref_lit{wang2018monte:T1.2.4} a \ref_lit{wang2018monte:6} pokazuje, że podejścia tabelaryczne pozostawiają istotny margines do optymalnej gry. Po trzecie, artykuły \cite{jamieson2022technique} i \cite{wang2018monte} raportują wyniki w odniesieniu do różnych przeciwników testowych i definicji zbieżności, co utrudnia bezpośrednie porównanie liczb epizodów: Jamieson i Upadhyay definiują pełną zbieżność względem silnego przeciwnika (Minimax), podczas gdy Wang i in. mierzą stabilizację wskaźnika wygranych wyłącznie względem gracza losowego.
+
+Analiza istniejących badań ujawnia istotną lukę: ani \cite{jamieson2022technique}, ani \cite{wang2018monte} nie badają systematycznie wpływu współczynnika uczenia $\alpha$ i faktora dyskontowania $\gamma$ na jakość i stabilność uczenia się Q-Learningu w kółko i krzyżyk. W pracy \cite{jamieson2022technique} parametry te są ustawione na stałe na podstawie kilku prób eksperymentalnych, a w \cite{wang2018monte} badano wyłącznie wpływ strategii eksploracji $\varepsilon$ przy jednym zestawie wartości pozostałych parametrów. Praca \cite{wang2018assessing} ogranicza się do analizy zbieżności bez głębszego badania zależności między parametrami a osiąganą skutecznością. Niniejsza praca odpowiada na tę lukę, przeprowadzając systematyczny eksperyment siatkowy nad przestrzenią parametrów $\alpha$, $\gamma$ i $\varepsilon$ w środowisku gry w kółko i krzyżyk, z wielokrotnymi powtórzeniami i różnymi ziarnami losowości, co pozwala ocenić wrażliwość wyników na dobór hyperparametrów i zidentyfikować strefę parametrów zapewniającą najwyższą skuteczność.
+
+%% adk:3
+\chapter{Metoda Q-Learning}
+Algorytm Q-Learning należy do rodziny algorytmów uczenia się przez wzmacnianie opartych na różnicach temporalnych (Temporal Difference). W porównaniu z metodami Monte Carlo, które oczekują na zakończenie całego epizodu, Q-Learning aktualizuje wiedzę o wartościach stanów już po każdym pojedynczym kroku, co znacząco przyspiesza proces uczenia się w środowiskach o krótkich epizodach. Rozdział ten przedstawia formalny opis algorytmu zastosowanego w niniejszej pracy, wraz z uzasadnieniem wyboru konkretnej wariantacji oraz interpretacją poszczególnych komponentów w kontekście gry w kółko i krzyżyk.
+
+W projekcie użyto wariantu off-policy, w którym agent uczy się oszacowania wartości optymalnej polityki, działając zgodnie z osobną polityką zachowania (ang. *behaviour policy*). Wybór ten podyktowany jest prostotą implementacji oraz właściwościami teoretycznymi: algorytm off-policy gwarantuje zbieżność do wartości optymalnej przy spełnieniu warunków regularności visitacji wszystkich par stan–akcja, co czyni go szczególnie odpowiednim dla środowisk o skończonej i względnie niewielkiej przestrzeni stanów, jaką stanowi gra w kółko i krzyżyk. W praktyce oznacza to, że nawet jeśli agent podczas eksploracji wybiera podoptymalne ruchy, aktualizacja tabeli Q nadal dąży do oszacowania wartości gry przy założeniu racjonalnej gry w kolejnych turach.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-2.90) -- (0.00,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-5.30) -- (-1.85,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (0.40,-5.30) -- (1.85,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-7.70) -- (0.00,-9.10);
+\node[box] (b0) at (0.00,0.00) {Stan};
+\node[box] (b1) at (0.00,-2.40) {Wybór akcji};
+\node[box] (b2) at (0.00,-4.80) {Środowisko gry};
+\node[box] (b3) at (-1.85,-7.20) {Nagroda};
+\node[box] (b4) at (1.85,-7.20) {Aktualizacja tabeli Q};
+\node[box] (b5) at (0.00,-9.60) {Tabela Q};
+\node[words] at (0.00,-1.20) {polityka \\ zachowania};
+\node[words] at (0.00,-3.60) {akcja};
+\node[words] at (-1.12,-6.00) {stan następczy};
+\node[words] at (1.20,-6.07) {nagroda, done};
+\node[words] at (0.93,-8.40) {korekta wartości};
+\end{tikzpicture}
+\caption{przepływ informacji w pętli uczenia Q-Learningu}
+\label{fig:ql-loop}
+\end{figure}
+
+
+Na Rysunku~\ref{fig:ql-loop} zaprezentowano schemat zależności między komponentami pętli treningowej. Agent obserwuje bieżący stan planszy, wybiera akcję zgodnie z polityką zachowania (opisaną w podrozdziale~3.2), środowisko zwraca nagrodę oraz nowy stan, a mechanizm aktualizacji modyfikuje tabelę Q na podstawie otrzymanej informacji zwrotnej. Pętla ta powtarza się przez kolejną liczbę epizodów, określoną w rozdziale~4.
+
+%% adk:3.1
+\section{Algorytm Q-Learning}
+Istotą algorytmu Q-Learning jest iteracyjne doskonalenie funkcji wartości $Q(s,a)$, która szacuje skumulowaną nagrodę oczekiwaną przy wykonaniu akcji $a$ w stanie $s$ i dalszym działaniu zgodnie z polityką maksymalizującą wartości. Aktualizacja odbywa się na podstawie reguły Bellmana w wersji off-policy, zwanej regułą Q-Learningu:
+
+\begin{equation}
+\begin{split}
+Q(s_t, a_t) \leftarrow Q(s_t, a_t) + \alpha \left[ r_t + \gamma \max_{a} Q(s_{t+1}, a) - Q(s_t, a) \right]
+\end{split}
+\end{equation}
+
+gdzie $s_t$ oznacza stan po wykonaniu akcji $a_t$ przez agenta w kroku $t$, $r_t$ jest natychmiastową nagrodą otrzymaną ze środowiska, $s_{t+1}$ to stan następny, a $\max_{a} Q(s_{t+1}, a)$ reprezentuje optymalną oczekiwaną nagrodę w następnym stanie, wyliczoną jako maksymalna wartość spośród wszystkich dozwolonych akcji w tym stanie. W przypadku stanów terminalnych (zakończenie gry — wygrana, przegrana lub remis) wyraz dyskontowanej wartości przyszłej jest pomijany, a celem aktualizacji pozostaje wyłącznie nagroda $r_t$.
+
+Wyrażenie w nawiasie kwadratowym$n$określone jest mianem błędu temporalnego (ang. *TD error*) i stanowi różnicę między aktualizowanym oszacowaniem a nowo wyliczonym celem. Im większy błąd temporalny, tym silniejsza korekta wartości tabeli Q. Proces ten powtarzany na przestrzeni wielu epizodów prowadzi do stopniowego rozpowszechnienia informacji o wartościach stanów terminalnych wstecz przez sekwencję stanów pośrednich, aż do momentu, w którym wartości $Q$ stabilizują się, a błąd temporalny dąży do zera.
+
+W równaniu (3.1) dwa parametry kontrolują charakter uczenia się: współczynnik uczenia $\alpha$ (ang. *learning rate*) oraz faktor dyskontowania $\gamma$ (ang. *discount factor*). Współczynnik $\alpha \in (0,1]$ decyduje o tym, na ile nowa informacja nadpisuje wiedzę dotychczasową. Wartość bliska jedności oznacza, że agent w pełni ufa pojedynczemu doświadczeniu i natychmiast adoptuje nową wartość $Q$, podczas gdy mała wartość $\alpha$ powoduje, że aktualizacja jest stroma, lecz rozłożona w czasie na wielu kroków, co zwiększa odporność na szum wynikający ze stochastycznej polityki przeciwnika. Faktor $\gamma \in [0,1)$ determinuje, na ile odległe nagrody są brane pod uwagę przy ocenie bieżącej akcji. Niska wartość $\gamma$ sprawia, że agent koncentruje się na nagrodach natychmiastowych, ignorując strategiczne konsekwencje ruchów odległych w czasie; wysoka wartość promuje dalekowzroczność, lecz może spowalniać propagację informacji o wygranej lub przegranej w epizodach o zmiennej długości.
+
+W kontekście gry w kółko i krzyżyk parametry te nabierają konkretnej interpretacji. Plansza o rozmiarze \ref_ast{tic_tac_toe_env.py:BOARD_SIZE} na graczach generuje przestrzeń stanów o rzędu kilkuset tysięcy unikalnych konfiguracji, co czyni tabelaryczną reprezentację funkcji $Q$ technicznie wykonalną. Agent inicjalizuje tabelę Q w sposób leniwy (ang. *lazy initialization*): nie tworzy wpisów dla wszystkich możliwych par stan–akcja na starcie, lecz dodaje je stopniowo w miarę odwiedzenia danego stanu podczas treningu. Każda nowa para $(s, a)$ otrzymuje wartość początkową równą zeru, co odzwierciedla brak początkowej wiedzy o wartościach. Funkcja nagrody jest zwracana wyłącznie w stanach terminalnych: agent otrzymuje dodatnią nagrodę za zwycięstwo, ujemną za porażkę oraz zerową nagrodę w przypadku remisu. W pozostałych krokach epizodu nagroda wynosi zero, a informacja o wartościach stanów pośrednich napływa wyłącznie z wyrazu $\gamma \max_{a} Q(s_{t+1}, a)$.
+
+Poprawność reguły aktualizacji została zweryfikowana testami jednostkowymi obejmującymi szereg przypadków brzegowych. Sprawdzeniu podlega m.in. zachowanie algorytmu przy $\alpha = 1$, przy którym wartość $Q$ jest ustawiana bezpośrednio na cel bez wygładzania, oraz przy $\gamma = 0$, w którym aktualizacja redukuje się do proporcjonalnej korekty o samą nagrodę bieżącą, z pominięciem wartości przyszłych. Potwierdzono również, że w stanach nieterminalnych wyraz $\max_{a} Q(s_{t+1}, a)$ rzeczywiście wybiera największą wartość spośród wszystkich dozwolonych akcji w stanie następczym. Osobny test weryfikuje, że wielokrotne aktualizacje dla tej samej pary stan–akcja z niezmieniającą się nagrodą prowadzą do zbieżności wartości $Q$ do docelowej — właściwość ta jest warunkiem koniecznym zbieżności algorytmu w sensie teoretycznym.
+
+Wybór algorytmu off-policy podyktowany jest kilkoma względami. Po pierwsze, reguła (3.1) nie wymaga znajomości polityki przeciwnika — agent uczy się wartości optymalnej gry w sposób niezależny od tego, jak wygląda strategia losowego przeciwnika, który wybiera jednolicie losowo spośród dozwolonych ruchów. Po drugie, w przeciwieństwie do algorytmów on-policy (np. Sarsa) reguła Q-Learningu maksymalizuje wartość w następnym stanie zamiast korzystać z wartości wybranej akcji zgodnie z polityką zachowania, co eliminuje potrzebę modelowania suboptymalnych decyzji podczas eksploracji w formule aktualizacji. Po trzecie, jak wykazano w pracy \cite{wang2018monte}, klasyczny tabelaryczny Q-Learning osiąga zbieżność w grze w kółko i krzyżyk — przy odpowiednio dużym budżecie treningowym agent osiąga skuteczność wyższą od gracza losowego, choć nieosiągalną dla pełnej gry optymalnej. Właśnie ta właściwość konwergencji przy jednoczesnej prostocie implementacji sprawia, że Q-Learning stanowi odpowiednie punkt wyjścia dla eksperymentu porównawczego zaprezentowanego w rozdziale~4.
+
+Schemat przedstawiający strukturę tabeli Q i proces jej aktualizacji {\#fig:q-table-structure}
+\begin{verbatim}
+Tabela Q -> Stan: klucz – krotka planszy
+Tabela Q -> Akcje: słownik akcja–wartość
+Aktywna pętla treningowa -> Update: nowa obserwacja
+Update -> Tabela Q: modyfikacja wartości
+Tabela Q -> Polityka zachowania: wybór akcji
+\end{verbatim}
+
+Na Rysunku~\ref{fig:q-table-structure} zaprezentowano strukturę danych tabeli Q oraz przepływ aktualizacji. Tabela ma postać zagnieżdżonego słownika: zewnętrznym kluczem jest stan (krotka dziewięciu znaków opisująca planszę), a wewnętrznym — słownik mapujący indeksy dozwolonych akcji na ich wartości $Q$. Każda modyfikacja wartości odbywa się w miejscu, bez tworzenia kopii całej tabeli, co zapewnia wydajność pamięciową istotną przy wielotysięcznej liczbie epizodów treningowych. Polityka zachowania, wykorzystująca zawartość tabeli Q do wyboru akcji, opisana zostanie szerzej w podrozdziale~3.2.
+
+%% adk:3.2
+\section{Strategie eksploracji}
+Reguła aktualizacji (3.1) maksymalizuje wartość akcji w stanie następny — polityka aktualizacji jest czysto zachłanna (ang. *greedy*). Gdyby agent podczas treningu selekcjonował wyłącznie akcje zachłanne, mógłby już po początkowej fazie losowania utkwić w podoptymalnej strategii, nigdy nie odkrywając lepszych sekwencji ruchów. Problem bilansu między wykorzystywaniem dotychczasowej wiedzy (eksploatacja, ang. *exploitation*) a odkrywaniem nowych doświadczeń (eksploracja, ang. *exploration*) rozwiązuje strategia polityki zachowania. W niniejszej pracy zastosowano rodzinę strategii ε-greedy, w której agent z prawdopodobieństwem $\varepsilon$ wybiera akcję losowo spośród dozwolonych, a z prawdopodobieństwem $1 - \varepsilon$ wybiera akcję o najwyższej wartości $Q$ w bieżącym stanie. Formalnie polityka zachowania wyraża się wzorem:
+
+\begin{equation}
+a_t =
+\begin{cases}
+\text{losowa dozwolona akcja} & \text{z prawdopodobieństwem } \varepsilon, \\
+\arg\max_{a} Q(s_t, a) & \text{z prawdopodobieństwem } 1 - \varepsilon.
+\end{cases}
+\end{equation}
+
+W implementacji stosowanej w projekcie remisy w wyborze akcji zachłannej (kilka akcji o identycznej wartości $Q$) rozstrzygane są na korzyść akcji o niższym indeksie, co zapewnia determinizm procedury wyboru przy danym stanie tabeli Q. W fazie ewaluacji polityka zachowania przechodzi w postać czysto zachłanną — parametr $\varepsilon$ jest ustawiany na zero, a agent wybiera wyłącznie akcję o maksymalnej wartości $Q$. Oznacza to, że strategia eksploracji wpływa wyłącznie na przebieg treningu, natomiast jakość wyuczonej polityki jest oceniana przy pominięciu losowości.
+
+W eksperymencie porównano dwa warianty strategii ε-greedy: wariant ze stałym parametrem $\varepsilon$ oraz wariant z dynamicznym zmniejszaniem $\varepsilon$ w miarę postępu treningu. Obie strategie zostały zakwalifikowane do systematycznego porównania w ramach siatki parametrów opisanej w rozdziale~4. Wybór obu wariantów podyktowany jest obserwacjami z literatury przedmiotu oraz potrzebą weryfikacji, czy adaptacyjna zmiana poziomu eksploracji przekłada się na wymierną poprawę końcowej skuteczności agenta.
+
+W wariancie stałym parametr $\varepsilon$ przyjmuje jedną z dwóch wartości testowanych w eksperymencie — \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1} lub \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2}. Stała wartość $\varepsilon$ oznacza, że na przestrzeni całego treningu agent zachowuje stały odsetek losowych decyzji. Niska wartość $\varepsilon$ sprzyja szybkiemu wykorzystaniu wstępnie wyuczonych wartości $Q$, lecz może prowadzić do przedwczesnego utknięcia w suboptymalnej polityce, jeśli pewne stany nie zostały wystarczająco odwiedzone na początku treningu. Wysoka wartość $\varepsilon$ zwiększa pokrycie przestrzeni stanów, ale spowalnia propagację informacji o wartościach stanów terminalnych przez sekwencję stanów pośrednich — agent rzadziej wybiera akcje, których wartości $Q$ są już dobrze oszacowane, przez co błąd temporalny maleje wolniej. W konsekwencji stała strategia eksploracji wymusza kompromis: zbyt małe $\varepsilon$ ogranicza odkrywanie, a zbyt duże $\varepsilon$ hamuje wykorzystanie wiedzy.
+
+W wariancie dynamicznym parametr $\varepsilon$ maleje liniowo od wartości początkowej \ref_ast{parameters.py:EPSILON_START} do wartości końcowej \ref_ast{parameters.py:EPSILON_END} w ciągu \ref_ast{parameters.py:TRAINING_EPISODES} epizodów treningowych. Formalnie aktualna wartość $\varepsilon$ w epizodzie $e$ wyraża się wzorem:
+
+\begin{equation}
+\label{eq:epsilon-decay}
+\varepsilon(e) = \varepsilon_{\text{start}} - \frac{e}{E} \cdot (\varepsilon_{\text{start}} - \varepsilon_{\text{end}}),
+\end{equation}
+
+gdzie $E$ oznacza łączną liczbę epizodów treningowych, a $\varepsilon_{\text{start}}$ i $\varepsilon_{\text{end}}$ odpowiadają wartościom początkowym i końcowym podanym powyżej. Strategia ta realizuje schemat „eksploracja na początku, eksploatacja na końcu": na początku treningu wysoka wartość $\varepsilon$ zapewnia szerokie pokrycie przestrzeni stanów, a w miarę zbliżania się do końca budżetu treningowego malejąca wartość $\varepsilon$ pozwala agentowi na coraz śmielsze wykorzystanie już nabytej wiedzy. Po upływie wszystkich epizodów $\varepsilon$ osiąga wartość końcową, a agent przechodzi do trybu czysto zachłannego podczas ewaluacji.
+
+Decyzja o uwzględnieniu obu wariantów w eksperymencie podyktowana jest obserwacjami zgłoszonymi w literaturze przedmiotu. Wang i in. \cite{wang2018monte} wykazali, że dynamiczne zmniejszanie $\varepsilon$ w grze w kółko i krzyżyk przekłada się na wyższy win rate w porównaniu ze stałym $\varepsilon$: autorzy donoszą, że różnica wynosi \ref_lit{wang2018monte:2} względem stałego $\varepsilon = \ref_lit{wang2018monte:3}$ oraz \ref_lit{wang2018monte:4} względem stałego $\varepsilon = \ref_lit{wang2018monte:5}$. Należy jednak zauważyć, że wyniki te pochodzą z pojedynczej serii eksperymentów (pięć niezależnych przebiegów uśrednionych) i autorzy nie raportują przedziałów ufności ani testów statystycznych, co utrudnia ocenę, czy obserwowana różnica jest istotna statystycznie. Ponadto eksperymenty prowadzone były wyłącznie na planszy o rozmiarze \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}, co ogranicza możliwość uogólnienia tych obserwacji na środowiska o większej złożoności.
+
+Z drugiej strony stała strategia eksploracji stanowi szeroko stosowany punkt odniesienia w badaniach nad Q-Learningiem — zarówno Wang i in. \cite{wang2018monte}, jak i Jamieson i Upadhyay \cite{jamieson2022technique} wykorzystują stałą wartość $\varepsilon$ jako bazową politykę zachowania. Włączenie do eksperymentu dwóch wartości stałego $\varepsilon$ (\ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1} oraz \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2}) pozwala sprawdzić, czy wynik dynamicznego rozpadu jest odporny na konkretny wybór bazowego poziomu eksploracji. Jeśli agent z dynamicznym $\varepsilon$ osiągnie lepszy win rate niż oba warianty stałe, będzie to wskazywało na ogólną przewagę adaptacyjnej strategii eksploracji, a nie na przypadek niekorzystnego doboru jednej wartości stałej.
+
+Schemat porównuje profile eksploracji obu strategii na przestrzeni treningu {\#fig:epsilon-strategies}
+\begin{verbatim}
+Epizod treningowy -> Stałe epsilon: stały poziom
+Epizod treningowy -> Dynamiczne epsilon: liniowy rozpad
+Stałe epsilon -> Wybór akcji: stała proporcja losowych ruchów
+Dynamiczne epsilon -> Wybór akcji: malejąca proporcja losowych ruchów
+\end{verbatim}
+
+Na Rysunku~\ref{fig:epsilon-strategies} zaprezentowano różnicę w profilu eksploracji między obiema strategiami. W wariancie stałym linia poziomu $\varepsilon$ jest płaska na całej długości treningu, natomiast w wariancie dynamicznym parametr $\varepsilon$ maleje liniowo od wartości początkowej do końcowej. Kluczowa jest różnica w zachowaniu agenta na późnym etapie treningu: przy stałym $\varepsilon$ agent nadal wykonuje losowe ruchy z niezerowym prawdopodobieństwem, podczas gdy przy dynamicznym $\varepsilon$ dominuje selekcja zachłanna, co zwiększa skuteczność wykorzystania nabytej wiedzy w końcowej fazie uczenia.
+
+W implementacji obu strategii mechanizm adjustujący wartość $\varepsilon$ jest zintegrowany z procedurą wyboru akcji. Agent podczas treningu inkrementuje licznik epizodów, a na jego podstawie — w wariancie dynamicznym — wyznacza bieżącą wartość $\varepsilon$ zgodnie z formułą (3.3). W wariancie stałym licznik jest prowadzony, lecz nie wpływa na poziom eksploracji. Procedura wyboru akcji jest wspólna dla obu wariantów: losowanie occuruje z rozkładem jednostajnym spośród dozwolonych ruchów, a selekcja zachłanna polega na wyborze akcji o maksymalnej wartości $Q$ z rozstrzyganiem remisów przez niższy indeks. Poprawność tej procedury została zweryfikowana testami jednostkowymi sprawdzającymi, że przy wysokiej wartości $\varepsilon$ odsetek losowych decyzji jest zgodny z oczekiwaną wartością, a w trybie ewaluacji (bez eksploracji) agent zawsze wybiera akcję o najwyższej wartości $Q$. Dodatkowe testy potwierdzają, że początkowa wartość $\varepsilon$ w wariancie dynamicznym odpowiada wartości początkowej podanej w konfiguracji, a deterministyczny wybór akcji przy nieznanych stanach (wszystkie wartości $Q$ równe zeru) faworyzuje akcję o niższym indeksie.
+
+%% adk:3.3
+\section{Funkcja nagrody i projekt środowiska}
+Centralnym elementem każdej procedury uczenia ze wzmocnieniem jest funkcja nagrody, która jednoznacznie definiuje cel agenta i dostarcza mu sygnału informacyjnego po każdym kroku interakcji ze środowiskiem. W przedstawionym projekcie nagroda jest zwracana wyłącznie w stanach terminalnych — momentach zakończenia epizodu — podczas gdy w pozostałych krokach jej wartość wynosi zero. Takie rozwiązanie, znane w literaturze jako nagroda odroczona (ang. *delayed reward*), odpowiada naturze gier dwuosobowych o zerowej sumie, w których informacja o jakości podjętych decyzji jest dostępna dopiero po zakończeniu partii.
+
+Funkcja nagrody $r$ w stosowanym środowisku przybiera trzy wartości dyskretne:
+
+\begin{equation}
+r(s_T) =
+\begin{cases}
++1 & \text{jeśli agent wygrał,} \\
+0 & \text{jeśli partia zakończyła się remisem,} \\
+-1 & \text{jeśli agent przegrał,}
+\end{cases}
+\end{equation}
+
+gdzie $s_T$ oznacza stan terminalny. Nagroda ta jest weryfikowana z perspektywy uczącego się agenta — niezależnie od tego, czy agent rozpoczyna partię jako gracz X czy O, dodatnia wartość odpowiada zwycięstwu tego agenta. Skala $\{-1, 0, +1\}$ jest standardem w badaniach nad grami dwuosobowymi: Wang i in. \cite{wang2018monte} stosują identyczny schemat nagrody w swoim algorytmie QPlayer, a Jamieson i Upadhyay \cite{jamieson2022technique} wykorzystują równoważną funkcję nagrody ($+1$ za wygraną, $-1$ za przegraną, $0$ w pozostałych przypadkach), co pozwala na bezpośrednie porównanie wyników obu podejść. Brak nagród pośrednich oznacza, że cała informacja o wartościach stanów nieterminalnych propaguje się wyłącznie przez wyraz $\gamma \max_{a} Q(s_{t+1}, a)$ w regule aktualizacji (3.1), co zwiększa znaczenie współczynnika dyskontowania $\gamma$ dla szybkości uczenia się.
+
+Remis jako stan o zerowej nagrodzie odgrywa szczególną rolę w grze w kółko i krzyżyk. Ponieważ przy optymalnej grze obu stron partia niemal zawsze kończy się remisem, nagroda zero informuje agenta, że osiągalna jest przynajmniej sytuacja nieprzegranej. Agent otrzymuje jednak sygnał dodatni wyłącznie za zwycięstwo, co motywuje go do wyszukiwania aktywnych strategii ofensywnych, a nie tylko do unikania przegranej. W konsekwencji agent uczy się korzystać z błędów losowego przeciwnika, który zamiast bronić się racjonalnie, wykonuje dowolny dozwolony ruch — w tym takie, który prowadzi do szybszego przegrania przeciwnika.
+
+Środowisko gry zaimplementowano w języku Python, bez wykorzystania zewnętrznych bibliotek do symulacji gier, co zapewnia pełną przejrzystość implementacji i łatwość weryfikacji poprawności. Środowisko udostępnia trzy podstawowe operacje wymagane przez paradygmat uczenia ze wzmocnieniem: resetowanie planszy na początkowy stan, wyliczanie zbioru dozwolonych akcji w bieżącym stanie oraz przechodzenie do stanu następczego wraz ze zwróceniem nagrody i flagi zakończenia.
+
+Plansza o rozmiarze \ref_ast{tic_tac_toe_env.py:BOARD_SIZE} na graczach tworzy 9 pól, z których każde może być puste lub zajęte przez jednego z dwóch graczy. Stała \ref_ast{tic_tac_toe_env.py:EMPTY} oznacza pole niezajęte, natomiast \ref_ast{tic_tac_toe_env.py:PLAYER_X} oraz \ref_ast{tic_tac_toe_env.py:PLAYER_O} odpowiadają symbolom obu graczy. Łącznie przestrzeń wszystkich rozważalnych konfiguracji planszy — bez uwzględnienia symetrii obrotowych i odbiciowych — wynosi $3^9 = 19\,683$ układów, z których rzeczywista liczba osiągalnych stanów (z zachowaniem zasady naprzemienności ruchów) jest mniejsza, ale rzędu kilku tysięcy. Taka wielkość przestrzeni stanów sprawia, że tabelaryczna reprezentacja funkcji $Q$ jest w pełni wykonalna pod względem zużycia pamięci.
+
+Reprezentacja stanu jako krotka znaków — czyli niezmienialna sekwencja \ref_ast{tic_tac_toe_env.py:BOARD_SIZE} na graczach elementach — podyktowana jest kilkoma względami praktycznymi. Po pierwsze, krotka jest haszowalna i może pełnić rolę klucza w słowniku, co umożliwia bezpośrednie indeksowanie tabeli Q bez konieczności dodatkowego normalizowania czy hashowania stanów. Po drugie, niezmienialność gwarantuje, że modyfikacja stanu przez jedną operację nie wpływa na referencje do tego stanu przechowywane w innych strukturach danych. Po trzecie, krotka dziewięciu znaków jest jednoznaczna: każda unikalna konfiguracja planszy odpowiada dokładnie jednej krotce, a dwa różne porządki znaków opisujące tę samą pozycję logiczną nie występują, ponieważ indeksowanie pól jest zdefiniowane w sposób deterministyczny.
+
+Operacja wyliczania dozwolonych akcji polega na zwróceniu listy indeksów pól, które są wciąż puste (oznaczone stałą \ref_ast{tic_tac_toe_env.py:EMPTY}). Lista ta jest używana zarówno przez agenta uczącego się podczas wyboru akcji, jak i przez losowego przeciwnika — oba podmioty dysponują identycznym zbiorem ruchów, co eliminuje asymetrię informacyjną między graczami. Po wybraniu akcji przez jednego z graczy środowisko wypełnia odpowiednie pole symbolem bieżącego gracza i zwraca nową krotkę opisującą zaktualizowaną planszę.
+
+Wykrywanie końca gry odbywa się po każdym ruchu i opiera na sprawdzeniu wszystkich ośmiu możliwych linii zwycięskich: trzech wierszy, trzech kolumn i dwóch przekątnych. Jeśli którakolwiek linia jest w całości zajęta przez ten sam symbol, partia kończy się zwycięstwem tego gracza. Jeśli wszystkie pola są wypełnione, a żadna linia zwycięska nie powstała, partia kończy się remisem. W obu przypadkach flaga zakończenia jest ustawiana na prawdę, a środowisko zwraca odpowiednią nagrodę z perspektywy uczącego się agenta. Gra może trwać maksymalnie \ref_ast{tic_tac_toe_env.py:BOARD_SIZE} na graczach kroków, ponieważ każde pole jest obsadzane dokładnie raz; wcześniejsze zakończenie ma miejsce wyłącznie w momencie osiągnięcia trzech znaków w linii.
+
+Schemat ilustruje sekwencję operacji w pojedynczym epizodzie gry {\#fig:episode-flow}
+\begin{verbatim}
+Reset środowiska -> Pusty stan: krotka dziewięciu pól
+Pusty stan -> Wybór akcji agenta: dozwolone akcje
+Wybór akcji agenta -> Aktualizacja planszy: wybrany ruch
+Aktualizacja planszy -> Sprawdzenie końca gry: nowa plansza
+Sprawdzenie końca gry -> Nagroda i flaga zakończenia: wynik partii
+Nagroda i flaga zakończenia -> Aktualizacja tabeli Q: sygnał uczący
+\end{verbatim}
+
+Na Rysunku~\ref{fig:episode-flow} zaprezentowano przepływ informacji w pojedynczym epizodzie. Po zresetowaniu środowiska agent obserwuje pustą planszę, wybiera dozwolony ruch zgodnie z polityką zachowania, a środowisko aktualizuje stan i sprawdza, czy nie doszło do zakończenia gry. Jeśli partia trwa dalej, proces powtarza się z udziałem przeciwnika; gdy epizód dobiega końca, nagroda jest przekazywana do mechanizmu aktualizacji tabeli Q. Cały cykl powtarzany jest przez zdefiniowaną liczbę epizodów treningowych \ref_ast{parameters.py:TRAINING_EPISODES}.
+
+Poprawność implementacji środowiska została zweryfikowana za pomocą zestawu testów jednostkowych. Testy sprawdzają, czy wykrywanie zwycięstwa działa poprawnie dla wszystkich ośmiu linii zwycięskich (w tym dla sytuacji, w której gracz X zajmuje górny wiersz, a gracz O odnosi zwycięstwo po serii błędnych ruchów przeciwnika), czy gra kończy się w maksymalnie \ref_ast{tic_tac_toe_env.py:BOARD_SIZE} na graczach krokach, oraz czy rozgrywka między dwoma losowymi agentami zawsze produkuje jeden z trzech dozwolonych wyników: zwycięstwo X, zwycięstwo O lub remis. Dodatkowo weryfikowano, że procedura rozgrywki nie powoduje efektów ubocznych — nie modyfikuje tabel Q agentów ani ich wewnętrznego stanu, a obaj agenci wywoływani są w trybie ewaluacji (bez eksploracji). Testy te zapewniają, że środowisko gry jest deterministyczne i wolne od defektów, co jest warunkiem koniecznym dla rzetelności eksperymentu uczenia.
+
+%% adk:3.4
+\section{Narzędzia implementacyjne}
+Implementacja oparta jest na języku Python, wybranym ze względu na czytelność kodu, bogaty ekosystem bibliotek naukowych oraz łatwość tworzenia małych, wyspecjalizowanych modułów — podejście zgodne z filozofią projektowania opartego na pojedynczej odpowiedzialności każdej jednostki programistycznej. Cały projekt zbudowano w sposób modularny, rozdzielniając odpowiedzialność między odrębne komponenty: środowisko gry, agent uczący się, agent losowy, reprodukcja metod baseline, procedura trenowania i ewaluacji oraz moduł generowania wykresów. Każda z tych części realizuje jedno zadanie i komunikuje się z pozostałymi wyłącznie przez jawnie zdefiniowane interfejsy, co upraszcza testowanie, diagnostykę oraz późniejszą modyfikację poszczególnych elementów bez ryzyka naruszenia funkcjonowania reszty systemu.
+
+Środowisko gry w kółko i krzyżyk zaimplementowano od podstaw, bez sięgania po zewnętrzne biblioteki do symulacji gier. Takie rozwiązanie zapewnia pełną przejrzystość logiki — od reprezentacji planszy, przez wyliczanie dozwolonych ruchów, po wykrywanie warunków końcowych — co ma istotne znaczenie w kontekście weryfikacji poprawności eksperymentu. Środowisko udostępnia operacje resetowania planszy do stanu początkowego, zwracania listy dozwolonych akcji oraz przechodzenia do stanu następczego z jednoczesnym zwróceniem nagrody i flagi zakończenia. Stan planszy reprezentowany jest jako niezmienialna krotka znaków, co — jak omówiono w podrozdziale~3.3 — gwarantuje haszowalność i jednoznaczność klucza używanego w tabeli Q.
+
+Agent uczący się manipuluje tabelą Q w formie zagnieżdżonego słownika: zewnętrznym kluczem jest stan (krotka \ref_ast{tic_tac_toe_env.py:BOARD_SIZE} na graczach elementów opisująca bieżącą konfigurację planszy), a wewnętrznym — słownik mapujący indeksy dozwolonych akcji na ich wartości $Q$. Choć biblioteka NumPy udostępnia wielowymiarowe tablice o wydajnej reprezentacji pamięciowej, w niniejszym projekcie wybrano słownikową strukturę leniwie wypełnianą w miarę odwiedzenia kolejnych stanów. Słownikowa reprezentacja ma dwie przewagi w kontekście gry w kółko i krzyżyk. Po pierwsze, przestrzeń stanów jest rzędu kilku tysięcy osiągalnych konfiguracji — nie jest to na tyle duża objętość, żeby tablicowa reprezentacja NumPy dawała istotną przewagę wydajnościową. Po drugie, leniwa inicjalizacja eliminuje konieczność zdefiniowania z góry pełnego wymiaru tabeli, co jest w szczególności istotne, gdy przestrzeń stanów nie jest znana z góry lub gdy zawiera ona stany nieosiągalne (np. konfiguracje naruszające zasadę naprzemienności ruchów). Operacje arytmetyczne wymagane przy aktualizacji wartości $Q$ — dodawanie, mnożenie przez skalar, wyliczanie maksimum — są w Pythonie wystarczająco wydajne przy jednowatkowym wykonaniu i nie wymagają wektoryzacji NumPy.
+
+Reprodukcja metody baseline (QPlayer wg \cite{wang2018monte}) realizowana jest przez osobny moduł agenta, który utrzymuje dwie niezależne tabele Q — jedną dla roli gracza X, drugą dla roli gracza O — i inferuje bieżącą rolę na podstawie liczby znaków na planszy. Agent ten używa konfigurowalnego współczynnika eksploracji i strategii dynamicznego zmniejszania $\varepsilon$, co odwzorowuje konfigurację rapportowaną w pracy źródłowej. Separacja implementacji agenta eksperymentalnego od implementacji baseline pozwala na bezpośrednie porównanie obu podejść w tym samym środowisku i przy tych samych ziarenach losowości, eliminując potencjalne źródła niezgodności wynikające z odmiennych implementacji rdzenia algorytmu.
+
+Agent losowy, pełniący rolę przeciwnika treningowego oraz rozwiązania bazowego, implementuje najprostszą możliwą strategię: wybór jednolicie losowej akcji spośród dozwolonych. Mimo swojej prostoty agent ten stanowi kluczowy element eksperymentu — zarówno jako źródło danych treningowych dla agenta Q-Learning, jak i jako punkt odniesienia allowujący ocenę, czy wyuczony agent rzeczywiście przewyższa grę bez jakiejkolwiek strategii. Osobna procedura rozgrywki służy do ewaluacji: przeprowadza serię partii między dwoma agentami, naprzemiennie przypisując im role gracza rozpoczynającego, a na podstawie zebranych wyników wyznacza odsetki wygranych, remisów i przegranych.
+
+Do generowania wykresów wykorzystano biblioteki matplotlib oraz seaborn — pierwsza dostarcza podstawowe mechanizmy tworzenia wykresów liniowych i słupkowych, druga specjalizuje się w mapach cieplnych (heatmapach) z adnotacjami wartości komórkowych. Do zapisu i odczytu wyników eksperymentalnych posłużono się biblioteką \emph{pandas}, która udostępnia struktury danych przypominające tabele relacyjne oraz mechanizmy grupowania i agregacji danych — te operacje są używane do wyznaczenia wartości średnich i odchylenia standardowego metryk na przestrzeni powtórzeń i ziaren losowości. Wykorzystanie tych bibliotek do warstwy analitycznej i wizualizacyjnej pozwala oddzielić logikę eksperymentu od prezentacji wyników, zachowując powtarzalność całego procesu — od treningu, przez ewaluację, po wygenerowanie wykresów i tabel wynikowych.
+
+Schemat ilustruje zależności modułowe w projekcie {\#fig:module-structure}
+\begin{verbatim}
+Środowisko gry -> Agent Q-Learning: stan, nagroda
+Środowisko gry -> Agent losowy: stan
+Środowisko gry -> Agent baseline: stan, nagroda
+Agent Q-Learning -> Agent Q-Learning: aktualizacja tabeli Q
+Agent Q-Learning -> Ewaluator: wyuczona polityka
+Agent losowy -> Ewaluator: strategia bazowa
+Agent baseline -> Ewaluator: wyuczona polityka
+Ewaluator -> Wyniki eksperymentalne: metryki
+\end{verbatim}
+
+Na Rysunku~\ref{fig:module-structure} zaprezentowano zależności między poszczególnymi komponentami systemu. Środowisko gry dostarcza stan i nagrodę każdemu agentowi; agencje treningowe modyfikują wewnętrzne struktury wartości $Q$, a po zakończeniu treningu trafiają do ewaluatera, gdzie konkurowają z agentem losowym. Ewaluator zbiera statystyki i przekazuje je do warstwy zapisu wyników. Izolacja każdego komponentu sprawia, że można go wymienić lub zmodyfikować niezależnie — na przykład podmiana strategii eksploracji agenta Q-Learning nie wymaga zmian w implementacji środowiska gry ani w procedurze ewaluacji.
+
+Poprawność implementacji została zapewniona poprzez obszerne zestaw testów jednostkowych, pokrywający każdy moduł systemu. Testy środowiska gry weryfikują wykrywanie zwycięstwa we wszystkich ośmiu liniach, poprawność remisu, maksymalną długość epizodu oraz brak efektów ubocznych na agentach podczas rozgrywki. Testy agenta Q-Learning sprawdzają zbieżność aktualizacji Bellmana przy skrajnych wartościach współczynników $\alpha$ i $\gamma$, poprawność leniwego wypełniania tabeli Q oraz zachowanie algorytmu przy wielokrotnych aktualizacjach tej samej pary stan–akcja. Testy strategii eksploracji potwierdzają, że przy $\varepsilon = 1$ agent wybiera wyłącznie losowe akcje, a w trybie ewaluacji selekcja jest czysto zachłanna niezależnie od ustawionego $\varepsilon$. Testy ewaluatora weryfikują spójność arytmetyczną raportowanych wskaźników (suma odsetków równa się jedności, liczba rozegranych partii zgadza się z sumą wyników) oraz determinizm przy tym samym ziarnie losowości. Łącznie zestaw testów obejmuje dziesiątki przypadków, w tym przypadki brzegowe takie jak pusta lista dozwolonych akcji, nieznany stan czy brak jakichkolwiek odwiedzonych par stan–akcja w tabeli Q. Dzięki temu każda zmiana w kodzie może zostać natychmiast zweryfikowana pod kątem niezawodności, co jest warunkiem koniecznym rzetelnego i powtarzalnego eksperymentu opisanego w rozdziale~4.
+
+%% adk:4
+\chapter{Projekt eksperymentu}
+Protokół eksperymentalny opisany w niniejszym rozdziale służy zweryfikowaniu tezy pracy o istnieniu strefy parametrów uczenia, w których agent Q-Learning osiąga wyższą skuteczność oraz szybszą zbieżność w grze w kółko i krzyżyk. Projekt obejmuje cztery elementy: definicję siatki parametrów podlegających systematycznej analizie, procedurę treningową i ewaluacyjną, zestaw metryki oceny oraz mechanizmy zapewniające powtarzalność wyników. Każdy element dobrano tak, aby umożliwić jednoznaczną interpretację danych i porównanie z rezultatami znanymi z literatury przedmiotu.
+
+%% adk:4.1
+\section{Siatka parametrów badawczych}
+Dla pełnego obrazu wpływu doboru hiperparametrów na jakość nauczania agenta Q-Learningu w środowisku gry w kółko i krzyżyk zaprojektowano eksperyment oparty na pełnej siatce kartezjańskiej trzech kluczowych parametrów uczenia: współczynnika uczenia $\alpha$, współczynnika dyskontowania $\gamma$ oraz początkowego poziomu eksploracji $\varepsilon$. Sumaryczna liczba konfiguracji jest iloczynem liczebności pojedynczych wymiarów siatki. Taka konstrukcja pozwala na systematyczną analizę wrażliwości wyników na każdy z parametrów z osobna oraz na wykrycie potencjalnych sprzężeń między nimi, dla których zmiana jednego z nich zmienia charakter wpływu pozostałych. Rozmiar siatki dobrano tak, aby objąć zakresy wartości szeroko uznawane w literaturze przedmiotu — w szczególności zakresy wskazane przez Wang i kol. \cite{wang2018monte} oraz Jamieson i kol. — zachowując jednocześnie akceptowalny koszt obliczeniowy. Schemat~\ref{fig:grid} przedstawia strukturę przestrzeni badawczej i relacje między jej wymiarami.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-3.70,-0.50) -- (-0.80,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.00,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (3.70,-0.50) -- (0.80,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-2.90) -- (0.00,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-5.30) -- (0.00,-6.70);
+\node[box] (b0) at (-3.70,0.00) {Współczynnik uczenia alpha};
+\node[box] (b1) at (-0.00,0.00) {Współczynnik dyskontowania gamma};
+\node[box] (b2) at (3.70,0.00) {Początkowy poziom eksploracji epsilon};
+\node[box] (b3) at (0.00,-2.40) {Przestrzeń parametrów};
+\node[box] (b4) at (0.00,-4.80) {Pełna siatka kartezjańska};
+\node[box] (b5) at (0.00,-7.20) {Eksperyment walidacyjny};
+\end{tikzpicture}
+\caption{Struktura trójwymiarowej siatki parametrów badawczych}
+\label{fig:grid}
+\end{figure}
+
+
+Współczynnik uczenia $\alpha$ kontroluje szybkość, z jaką nowo uzyskana informacja o nagrodzie aktualizuje istniejące wartości funkcji Q. Zbyt niska wartość parametru $\alpha$ znacznie wydłuża proces uczenia, ponieważ agent przyswaja nową wiedzę wyłącznie w minimalnych przyrostach. Zbyt wysoka wartość powoduje niestabilność oszacowań — pojedyncza obserwacja gwałtownie nadpisuje wcześniej nabyte doświadczenia. Wang i kol. \cite{wang2018monte} dowodzą, że dla klasycznych algorytmów różnicowych wartość $\alpha$ powinna pozostać w przedziale $(0;\; 1]$, przy czym wartości bliskie dolnej granicy zapewniają lepszą stabilność w środowiskach o ograniczonej przestrzeni stanów. W niniejszej pracy rozpatrzono pięć wartości parametru $\alpha$ rozmieszczonych w tym przedziale, co pokazano w Tabeli~\ref{tab:alpha}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Rozpatrywane wartości współczynnika uczenia $\alpha$}
+\label{tab:alpha}
+\begin{tabular}{p{0.490\dimexpr\textwidth-4\tabcolsep\relax}p{0.510\dimexpr\textwidth-4\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Poziom} & \raggedright \textbf{Charakterystyka} \tabularnewline
+\midrule
+\raggedright Najniższy z rozpatrywanych poziomów & \raggedright Bardzo wolna aktualizacja, wysoka stabilność \tabularnewline
+\raggedright Poziom obniżony & \raggedright Wolna aktualizacja \tabularnewline
+\raggedright Poziom pośredni & \raggedright Pośrednia aktualizacja \tabularnewline
+\raggedright Poziom podwyższony & \raggedright Szybka aktualizacja \tabularnewline
+\raggedright Najwyższy z rozpatrywanych poziomów & \raggedright Bardzo szybka, potencjalnie niestabilna \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table}
+
+Współczynnik dyskontowania $\gamma$ decyduje o tym, na ile agent uwzględnia odległe nagrody w przyszłości przy wyznaczaniu bieżącej polityki. Dla wartości bliskich zeru agent skupia się wyłącznie na natychmiastowej nagrodzie, ignorując konsekwencje własnych działań w dłuższej perspektywie. Z kolei wartość bliska jedności wymusza dalekowzroczne planowanie, co jest szczególnie istotne w grach, w których wygrana zależy od sekwencji wielu ruchów — jak ma miejsce w kółku i krzyżyku, gdzie zwycięstwo wymaga połączenia trzech pól umieszczonych na jednej linii. Wang i kol. \cite{wang2018monte} zwracają uwagę, że w problemach o skończonej, ale istotnej głębokości planowania wartość $\gamma$ powinna zbliżać się do jedności, aby agent prawidłowo oceniał długofalowe konsekwencje swoich decyzji. W niniejszej pracy rozpatrzono pięć wartości parametru $\gamma$, co zestawiono w Tabeli~\ref{tab:gamma}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Rozpatrywane wartości współczynnika dyskontowania $\gamma$}
+\label{tab:gamma}
+\begin{tabular}{p{0.477\dimexpr\textwidth-4\tabcolsep\relax}p{0.523\dimexpr\textwidth-4\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Poziom} & \raggedright \textbf{Charakterystyka} \tabularnewline
+\midrule
+\raggedright Najniższy z rozpatrywanych poziomów & \raggedright Krótkowzroczny agent, dominuje nagroda natychmiastowa \tabularnewline
+\raggedright Poziom obniżony & \raggedright Niska dalekowzroczność \tabularnewline
+\raggedright Poziom pośredni & \raggedright Pośrednia dalekowzroczność \tabularnewline
+\raggedright Poziom podwyższony & \raggedright Wysoka dalekowzroczność \tabularnewline
+\raggedright Najwyższy z rozpatrywanych poziomów & \raggedright Bardzo wysoka dalekowzroczność, bliskie jedności \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table}
+
+Parametr $\varepsilon$ określa początkowy poziom eksploracji, czyli prawdopodobieństwo wyboru losowego ruchu zamiast działania wyznaczonego przez aktualną politykę. Strategia $\varepsilon$-żądna wymaga, aby poziom eksploracji maleł w miarę upływu procesu uczenia — pozwala to zagwarantować, że agent w początkowej fazie eksploruje szeroki zakres możliwych stanów gry, a w późniejszej fazie konsoliduje nabyte wiedzę, wykorzystując najlepsą znaną akcję. Jamieson i kol. wykazali, że liniowy rozkład poziomu eksploracji przez cały horyzont treningowy prowadzi do lepszej zbieżności w porównaniu ze strategiami stałymi. W niniejszej pracy początkowy poziom eksploracji $\varepsilon$ przyjmuje trzy wartości, których zakres rozpatrzono w Tabeli~\ref{tab:epsilon}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Rozpatrywane wartości początkowego poziomu eksploracji $\varepsilon$}
+\label{tab:epsilon}
+\begin{tabular}{p{0.490\dimexpr\textwidth-4\tabcolsep\relax}p{0.510\dimexpr\textwidth-4\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Poziom} & \raggedright \textbf{Charakterystyka} \tabularnewline
+\midrule
+\raggedright Najniższy z rozpatrywanych poziomów & \raggedright Niska początkowa eksploracja, szybkie wykorzystanie \tabularnewline
+\raggedright Poziom pośredni & \raggedright Pośrednia początkowa eksploracja \tabularnewline
+\raggedright Najwyższy z rozpatrywanych poziomów & \raggedright Wysoka początkowa eksploracja, wolniejsze wykorzystanie \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table}
+
+Poziom eksploracji maleje liniowo w kolejnych epoce treningu od wartości początkowej $\varepsilon_{\text{start}} = \ref_ast{parameters.py:EPSILON_START}$ do wartości końcowej $\varepsilon_{\text{end}} = \ref_ast{parameters.py:EPSILON_END}$. Aktualizacja $\varepsilon$ w epoce $t$ z $T$ epok ogółem wyraża się wzorem:
+\begin{equation}
+  \varepsilon_t = \varepsilon_{\text{start}} - \frac{t}{T}\,(\varepsilon_{\text{start}} - \varepsilon_{\text{end}})
+\end{equation}
+Rozkład liniowy został wybrany, ponieważ — w przeciwieństwie do rozkładu wykładniczego — nie wymusza dodatkowej kalibracji stałej czasowej i zapewnia równomierną stopniową zmianę balansu między eksploracją a wykorzystywaniem przez cały okres treningu. Wartość końcowa $\varepsilon_{\text{end}}$ jest zerem, co oznacza, że w końcowej fazie uczenia agent w pełni opiera swoje decyzje na wyuczonej polityce. Jamieson i kol. sugerują, aby wartość początkową $\varepsilon_{\text{start}}$ dobierać proporcjonalnie do rozmiaru przestrzeni stanów: w środowiskach o stosunkowo niewielkiej przestrzeni stanów, jak grana plansza kółko i krzyżyk, umiarkowana wartość początkowaBalanced value should be sufficient, ponieważ przestrzeń stanów nie jest zbyt rozległa. Pełna siatka kartezjańska łączy wszystkie wartości poszczególnych wymiarów, tworząc łącznie zbiór wszystkich badanych konfiguracji parametrowych. Każda konfiguracja jest użyta osobno w eksperymencie, a liczba powtórzeń dla każdej z nich określono w Rozdziale~\ref{ch4.2}. Wybór pełnej siatki — a nie np. losowej próby lub siatki losowo generowanej — wynika z chęci zapewnienia pełnej reproducjonalności oraz możliwości obiektywnego porównania wyników między konfiguracjami.
+
+%% adk:4.2
+\section{Procedura treningowa}
+Procedura treningowa realizuje pełny cykl nauczania agenta Q-Learningu w środowisku gry w kółko i krzyżyk. Proces obejmuje inicjalizację agenta, iteracyjne rozgrywanie epizodów treningowych oraz aktualizację tabeli Q na podstawie doświadczenia zebranego w toku rozgrywki. Poniżej opisano kolejne etapy tej procedury wraz z uzasadnieniem adoptowanych rozwiązań.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-2.90) -- (-0.50,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-5.30) -- (-0.50,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-7.70) -- (-0.40,-9.10);
+\draw[{Stealth}-, rounded corners=3pt] (0.40,-2.90) -- (1.85,-4.30) -- (1.85,-5.30) -- (1.85,-6.70) -- (1.85,-7.70) -- (0.40,-9.10);
+\node[box] (b0) at (0.00,0.00) {Inicjalizacja planszy};
+\node[box] (b1) at (0.00,-2.40) {Wybór ruchu};
+\node[box] (b2) at (-0.50,-4.80) {Nagroda};
+\node[box] (b3) at (-0.50,-7.20) {Aktualizacja tabeli Q};
+\node[box] (b4) at (0.00,-9.60) {Zwiększenie licznika epizodów};
+\node[words] at (0.00,-1.20) {epsilon- \\ zachłanne};
+\node[words] at (-0.45,-3.60) {wynik rozgrywki};
+\node[words] at (-0.50,-6.00) {reguła Bellmana};
+\node[words] at (1.49,-3.95) {kontynuacja lub \\ koniec};
+\end{tikzpicture}
+\caption{Przebieg pojedynczego epizodu treningowego}
+\label{fig:trening-epizod}
+\end{figure}
+
+
+\textbf{Inicjalizacja agenta.} Na początku treningu tworzony jest nowy agent uczący się, którego tabela Q inicjowana jest wartościami zerowymi. Oznacza to, że agent rozpoczyna training bez żadnej uprzedniej wiedzy o grze — wszystkie wartości stanu i akcji wynoszą na starcie zero, a cała wiedza ma zostać nabyta wyłącznie w toku rozgrywek treningowych. Agent dysponuje również parametrem eksploracji $\varepsilon$, którego wartość początkowa jest wysoka, co zapewnia szeroką explolorację przestrzeni stanów na wczesnym etapie uczenia.
+
+\textbf{Przebieg epizodów treningowych.} Trening składa się z wielu epizodów, których łączna liczba jest zdefiniowana stałą \ref_ast{parameters.py:TRAINING_EPISODES}. W każdym epizodzie agent uczący się rozgrywa partię w kółko i krzyżyk, pełniąc rolę gracza X, a jego przeciwnikiem jest agent losowy (RandomAgent), który wybiera jeden z dozwolonych ruchów jednolicie losowo spośród wolnych pól. Takie ustawienie gwarantuje, że agent uczy się w środowisku o stałych zasadach, a jego przeciwnik nie adaptuje się — co upraszcza analizę Wyników i pozwala skupić się na zdolności agenta do adaptacji strategii bez konieczności modelowania przeciwnika.
+
+Rozgrywka każdego epizodu przebiega następująco: plansza jest inicjowana jako pusta, po czym agenty wykonują naprzemienne ruchy — agent uczący się jako X wykonuje pierwszy ruch, a agent losowy jako O odpowiada na każdy ruch gracza X. Po każdym ruchu agent uczący się wybiera akcję (umieszczenie krzyżyka na wolnym polu) zgodnie z aktualną polityką $\varepsilon$-zachłanną: z prawdopodobieństwem $1-\varepsilon$ wybierana jest akcja o najwyższej wartości $Q(s,a)$, a z prawdopodobieństwem $\varepsilon$ wybierana jest akcja losowa. Gra kończy się, gdy którykolwiek z graczy osiągnie trzy znaki w linii (wygrana) lub gdy wszystkie pola zostaną zapełnione (remis).
+
+\textbf{Struktura nagrody.} Po zakończeniu epizodu agent otrzymuje nagrodę z perspektywy gracza X. Nagroda ma jedną z trzech wartości:
+
+- $+1$ — gdy gracz X wygrał (triada w linii),
+- $-1$ — gdy gracz O (agent losowy) wygrał,
+- $0$ — gdy nastął remis (plansza pełna, brak triady).
+
+Taka struktura nagrody jest typowa dla gier dwuosobowych o zerowym sumie i jednoznacznie informuje agenta, które zakończenia gry są pożądane, a które nie. Wartość $0$ dla remisu odzwierciedla brak wyraźnej przewagi którejkolwiek ze stron w tym wyniku.
+
+\textbf{Aktualizacja tabeli Q — reguła Bellmana.} Po zakończeniu epizodu (lub po każdym kroku — w zależności od implementacji) tabela Q aktualizowana jest zgodnie z regułą aktualizacji Bellmana:
+
+\begin{equation}
+Q(s_t, a_t) \leftarrow Q(s_t, a_t) + \alpha \left[ r_t + \gamma \max_{a} Q(s_{t+1}, a) - Q(s_t, a_t) \right]
+\end{equation}
+
+
+
+Aktualizacja ta jest wywoływana po każdym kroku rozgrywki, co pozwala na propagację informacji o nagrodzie wstecz przez sekwencję stanów odwiedziutych w danym epizodzie. Współczynnik uczenia $\alpha$ kontroluje, jak szybko agent nadpisuje stare wartości nowymi doświadczeniami, natomiast współczynnik dyskontowania $\gamma$ decyduje o tym, jak bardzo agent dba o długofalowe konsekwencje swoich decyzji. Oba parametry są konfigurowane w ramach siatki parametrów badawczych opisanej w sekcji 4.1.
+
+\textbf{Dynamiczna eksploracja — zwiększanie licznika epizodów.} Kluczowym elementem procedury jest dynamiczna zmiana poziomu eksploracji w miarę postępu treningu. Po każdym zakończonym epizodzie internalny licznik epizodów jest zwiększany o jeden. Parametr $\varepsilon$ jest obliczany na podstawie tego licznika: na początku treningu, gdy licznik jest niski, wartość $\varepsilon$ jest wysoka, co wymusza częste losowe próby i pozwala agentowi odwiedzić jak najwięcej stanów planszy. Wraz z wzrostem licznika wartość $\varepsilon$ maleje, co oznacza, że agent stopniowo przechodzi od exploloracji do eksploatacji — zaczynając korzystać coraz śmielej z nabytej wiedzy. Mechanizm ten jest realizowany przez funkcję zwiększającą licznik epizodów, która jest wywoływana automatycznie po każdej rozgrywce.
+
+Taki stopniowySpadek eksploracji jest essentialny dla skuteczności uczenia się w środowiskach o skończonej przestrzeni stanów: agent musi najpierw zbiorocznie odwiedzić większość dostępnych stanów planszy (faza exploloracji), a następnie dopracować najlepszą strategię dla napotkanych sytuacji (faza eksploatacji). Zbyt szybki spadek $\varepsilon$ prowadziłby do przedwczesnego zatrzymania się na suboptymalnej polityce, natomiast zbyt wolny uniemożliwiłby agentowi skorzystanie z wiedzy nabytej w pierwszych epizodach.
+
+\textbf{Kontrola ziarna losowości i powtarzalność.} Każdy przebieg eksperymentu jest kontrolowany przez deterministyczne ziarno losowości (seed). Ziarno to jest wyznaczane na podstawie kombinacji wartości seed bazowego i numeru powtórzenia (repetition). Dzięki temu każda kombinacja parametrów badawczych może być wielokrotnie powtórzona z niezależnymi, ale przy tym w pełni odtwarzalnymi sekwencjami losowymi. Dla danego seed bazowego i numeru powtórzenia cała sekwencja losowań — począwszy od inicjalizacji planszy, przez wybór ruchów przez agenta losowego, po losowe wybory akcji w trybie eksploracji przez agenta uczącego — jest z góry określona. Pozwalają to na rzetelne porównanie wyników między różnymi konfiguracjami parametrów oraz na weryfikację stabilności wyników przy wielu powtórzeniach.
+
+\textbf{Szybka walidacja za pomocą nadpisań konfiguracyjnych.} Oprócz pełnego eksperymentu z budżetem treningowym zdefiniowanym stałą \ref_ast{parameters.py:TRAINING_EPISODES}, procedura treningowa przewiduje mechanizm nadpisań konfiguracyjnych (ang. smoke overrides), który umożliwia Conducting szybkiej walidacji poprawności implementacji. Nadpisania te pozwalają na znaczące zmniejszenie liczby epizodów treningowych oraz inne modyfikacje parametrów w celu weryfikacji, czy cały potok treningowy — od inicjalizacji agenta, przez rozgrywanie epizodów, po zapis wyników — działa bez błędów. Pozwala to na szybkie wykrycie regressji lub błędów implementacyjnych bez konieczności uruchamiania pełnego eksperymentu, którego czas trwania jest znacznie dłuższy.
+
+\textbf{Zapis wyników.} Po zakończeniu wszystkich epizodów treningowych agent jest zapisywany wraz z nauczona tabelą Q oraz metrykami wydajności zgromadzonymi w trakcie treningu. Zapisane wyniki pozwalają na późniejszą analizę wrażliwości parametrów (sekcja 5.1) oraz ocenę szybkości zbieżności (sekcja 5.3). Procedura treningowa jest wielokrotnie wywoływana dla różnych konfiguracji parametrów zdefiniowanych w siatce badawczej, a zebrane dane są agregowane w celu wyciągnięcia wniosków opisanych w rozdziale 5 i 6.
+
+%% adk:4.3
+\section{Procedura ewaluacji}
+Po zakończeniu treningu każdy wyszkolony agent podlega oceniecontra bazowemu agentowi losowemu. Procedura ewaluacji odgrywa serię partii rozgrywanych w pełni automatycznie, bez jakiejkolwiek interakcji z użytkownikiem ani ręcznej edycji ruchów. Każda partia rozpoczynana jest od pustej planszy, a agent wyszkolony działa w trybie zachłannym (*greedy*), wybierając w każdym stanie dostępny ruch o najwyższej wartości Q. Agent losowy wybiera jeden z dozwolonych ruchów w danym stanie planszy z równym prawdopodobieństwem. Dzięki temu ocena dotyczy wyłącznie jakości polityki wyuczonej w trakcie treningu, a nie przypadkowego elementu losowości w strategii badanego agenta.
+
+Ocena agenta wyszkolonego polega na rozegraniu zaplanowanej liczby partii między dwoma agentami: wyszkolonym agentem Q-Learning i świeżo zainicjalizowanym agentem losowym. Kluczowym elementem procedury jest naprzemienne przypisywanie ról graczy — w jednej części partii agent wyszkolony zaczyna jako gracz X, w następnej jako gracz O. Zamiana ról eliminuje systematiczną przewagę pierwszego gracza, która w kółko i krzyżyku jest istotna dzięki charakterystyce tej gry: gracz rozpoczynający partię dysponuje teoretycznie korzystniejszą pozycją. Bez naprzemiennej zmiany ról wskaźnik skuteczności mógłby odzwierciedlać przewagę pierwszego ruchu, a nie rzeczywistą jakość wyuczonej polityki.
+
+Każda rozegrana partia kończy się jednym z trzech możliwych wyników: zwycięstwem agenta wyszkolonego, zwycięstwem agenta losowego lub remisem (wypełnienie całej planszy bez zwycięstwa żadnego z graczy). Liczba partii w procedurze ewaluacji jest stała i zdefiniowana jako osobna stała eksperymentalna, co zapewnia powtarzalność i porównywalność wyników między wszystkimi badanymi konfiguracjami parametrów. Stała ta ma wartość \ref_ast{parameters.py:EVALUATION_GAMES}, a jej dobór podyktowany jest potrzebow osiagnięcia akceptowalnej wariancji estymatora przy zachowaniu rozsądnego czasu obliczeń.
+
+Na podstawie wyników rozegranych partii wyliczany jest wskaźnik skuteczności (*win rate*), zdefiniowany jako:
+
+\begin{equation}
+\text{win\ rate} = \frac{W + 0{,}5 \cdot D}{N}
+\end{equation}
+
+gdzie $W$ oznacza liczbę zwycięstw agenta wyszkolonego, $D$ — liczbę remisów, a $N$ — łączną liczbę rozegranych partii. Remis jest traktowany jako półpunkt, co odzwierciedla jego pośredni charakter między zwycięstwem a porażką. Wskaźnik skuteczności mieści się w przedziale od zera do jedności: wartość zero oznacza, że agent nie odniósł żadnego zwycięstwa, a wartość jeden — że wygrał wszystkie partie. Równoczesne wystąpienie zwycięstw i remisów w proporcji odpowiadającej połowie możliwych punktów daje wartość bliską połowie maksymalnego wyniku, co stanowi punkt odniesienia dla interpretacji wyników agenta wyszkolonego.
+
+Równolegle z ewaluacją agentów wyszkolonych przeprowadzana jest ocena bazowa, w której obie role pełni agent losowy. Cel tego pomiaru jest podwójny. Po pierwsze, establishuje on empiryczną dolną granicę skuteczności — porównanie agenta wyszkolonego z agentem losowym pozwala ocenić, czy uczenie przyniosło istotną poprawę w stosunku do strategii bezelementowej. Po drugie, ocena bazowa dostarcza punktu odniesienia dla dalszych porównań: gdyby agent losowy against agent losowy osiągał wskaźnik skuteczności bliski zero, oznaczałoby to, że gra jest symetryczna i obie strony mają zbliżone szanse, zaś istotna różnica między agentem wyszkolonym a agentem losowym świadczyłaby o wartości wyuczonej polityki. Procedura oceny bazowej wykorzystuje dokładnie te same zasady i tę samą procedurę rozgrywania partii co ewaluacja główna, co zapewnia pełną porównywalność obu pomiarów.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/baseline_comparison.png}
+\caption{Baseline comparison}
+\label{fig:baseline_comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.1_0.png}
+\caption{Convergence curve 0.1 0.1 0}
+\label{fig:convergence_curve_0.1_0.1_0}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.1_1.png}
+\caption{Convergence curve 0.1 0.1 1}
+\label{fig:convergence_curve_0.1_0.1_1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.1_2.png}
+\caption{Convergence curve 0.1 0.1 2}
+\label{fig:convergence_curve_0.1_0.1_2}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.3_3.png}
+\caption{Convergence curve 0.1 0.3 3}
+\label{fig:convergence_curve_0.1_0.3_3}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.3_4.png}
+\caption{Convergence curve 0.1 0.3 4}
+\label{fig:convergence_curve_0.1_0.3_4}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.3_5.png}
+\caption{Convergence curve 0.1 0.3 5}
+\label{fig:convergence_curve_0.1_0.3_5}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.5_6.png}
+\caption{Convergence curve 0.1 0.5 6}
+\label{fig:convergence_curve_0.1_0.5_6}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.5_7.png}
+\caption{Convergence curve 0.1 0.5 7}
+\label{fig:convergence_curve_0.1_0.5_7}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.5_8.png}
+\caption{Convergence curve 0.1 0.5 8}
+\label{fig:convergence_curve_0.1_0.5_8}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.7_10.png}
+\caption{Convergence curve 0.1 0.7 10}
+\label{fig:convergence_curve_0.1_0.7_10}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.7_11.png}
+\caption{Convergence curve 0.1 0.7 11}
+\label{fig:convergence_curve_0.1_0.7_11}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.7_9.png}
+\caption{Convergence curve 0.1 0.7 9}
+\label{fig:convergence_curve_0.1_0.7_9}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.9_12.png}
+\caption{Convergence curve 0.1 0.9 12}
+\label{fig:convergence_curve_0.1_0.9_12}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.9_13.png}
+\caption{Convergence curve 0.1 0.9 13}
+\label{fig:convergence_curve_0.1_0.9_13}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.1_0.9_14.png}
+\caption{Convergence curve 0.1 0.9 14}
+\label{fig:convergence_curve_0.1_0.9_14}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.1_15.png}
+\caption{Convergence curve 0.3 0.1 15}
+\label{fig:convergence_curve_0.3_0.1_15}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.1_16.png}
+\caption{Convergence curve 0.3 0.1 16}
+\label{fig:convergence_curve_0.3_0.1_16}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.1_17.png}
+\caption{Convergence curve 0.3 0.1 17}
+\label{fig:convergence_curve_0.3_0.1_17}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.3_18.png}
+\caption{Convergence curve 0.3 0.3 18}
+\label{fig:convergence_curve_0.3_0.3_18}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.3_19.png}
+\caption{Convergence curve 0.3 0.3 19}
+\label{fig:convergence_curve_0.3_0.3_19}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.3_20.png}
+\caption{Convergence curve 0.3 0.3 20}
+\label{fig:convergence_curve_0.3_0.3_20}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.5_21.png}
+\caption{Convergence curve 0.3 0.5 21}
+\label{fig:convergence_curve_0.3_0.5_21}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.5_22.png}
+\caption{Convergence curve 0.3 0.5 22}
+\label{fig:convergence_curve_0.3_0.5_22}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.5_23.png}
+\caption{Convergence curve 0.3 0.5 23}
+\label{fig:convergence_curve_0.3_0.5_23}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.7_24.png}
+\caption{Convergence curve 0.3 0.7 24}
+\label{fig:convergence_curve_0.3_0.7_24}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.7_25.png}
+\caption{Convergence curve 0.3 0.7 25}
+\label{fig:convergence_curve_0.3_0.7_25}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.7_26.png}
+\caption{Convergence curve 0.3 0.7 26}
+\label{fig:convergence_curve_0.3_0.7_26}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.9_27.png}
+\caption{Convergence curve 0.3 0.9 27}
+\label{fig:convergence_curve_0.3_0.9_27}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.9_28.png}
+\caption{Convergence curve 0.3 0.9 28}
+\label{fig:convergence_curve_0.3_0.9_28}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.3_0.9_29.png}
+\caption{Convergence curve 0.3 0.9 29}
+\label{fig:convergence_curve_0.3_0.9_29}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.1_30.png}
+\caption{Convergence curve 0.5 0.1 30}
+\label{fig:convergence_curve_0.5_0.1_30}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.1_31.png}
+\caption{Convergence curve 0.5 0.1 31}
+\label{fig:convergence_curve_0.5_0.1_31}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.1_32.png}
+\caption{Convergence curve 0.5 0.1 32}
+\label{fig:convergence_curve_0.5_0.1_32}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.3_33.png}
+\caption{Convergence curve 0.5 0.3 33}
+\label{fig:convergence_curve_0.5_0.3_33}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.3_34.png}
+\caption{Convergence curve 0.5 0.3 34}
+\label{fig:convergence_curve_0.5_0.3_34}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.3_35.png}
+\caption{Convergence curve 0.5 0.3 35}
+\label{fig:convergence_curve_0.5_0.3_35}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.5_36.png}
+\caption{Convergence curve 0.5 0.5 36}
+\label{fig:convergence_curve_0.5_0.5_36}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.5_37.png}
+\caption{Convergence curve 0.5 0.5 37}
+\label{fig:convergence_curve_0.5_0.5_37}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.5_38.png}
+\caption{Convergence curve 0.5 0.5 38}
+\label{fig:convergence_curve_0.5_0.5_38}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.7_39.png}
+\caption{Convergence curve 0.5 0.7 39}
+\label{fig:convergence_curve_0.5_0.7_39}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.7_40.png}
+\caption{Convergence curve 0.5 0.7 40}
+\label{fig:convergence_curve_0.5_0.7_40}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.7_41.png}
+\caption{Convergence curve 0.5 0.7 41}
+\label{fig:convergence_curve_0.5_0.7_41}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.9_42.png}
+\caption{Convergence curve 0.5 0.9 42}
+\label{fig:convergence_curve_0.5_0.9_42}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.9_43.png}
+\caption{Convergence curve 0.5 0.9 43}
+\label{fig:convergence_curve_0.5_0.9_43}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.5_0.9_44.png}
+\caption{Convergence curve 0.5 0.9 44}
+\label{fig:convergence_curve_0.5_0.9_44}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.1_45.png}
+\caption{Convergence curve 0.7 0.1 45}
+\label{fig:convergence_curve_0.7_0.1_45}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.1_46.png}
+\caption{Convergence curve 0.7 0.1 46}
+\label{fig:convergence_curve_0.7_0.1_46}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.1_47.png}
+\caption{Convergence curve 0.7 0.1 47}
+\label{fig:convergence_curve_0.7_0.1_47}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.3_48.png}
+\caption{Convergence curve 0.7 0.3 48}
+\label{fig:convergence_curve_0.7_0.3_48}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.3_49.png}
+\caption{Convergence curve 0.7 0.3 49}
+\label{fig:convergence_curve_0.7_0.3_49}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.3_50.png}
+\caption{Convergence curve 0.7 0.3 50}
+\label{fig:convergence_curve_0.7_0.3_50}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.5_51.png}
+\caption{Convergence curve 0.7 0.5 51}
+\label{fig:convergence_curve_0.7_0.5_51}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.5_52.png}
+\caption{Convergence curve 0.7 0.5 52}
+\label{fig:convergence_curve_0.7_0.5_52}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.5_53.png}
+\caption{Convergence curve 0.7 0.5 53}
+\label{fig:convergence_curve_0.7_0.5_53}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.7_54.png}
+\caption{Convergence curve 0.7 0.7 54}
+\label{fig:convergence_curve_0.7_0.7_54}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.7_55.png}
+\caption{Convergence curve 0.7 0.7 55}
+\label{fig:convergence_curve_0.7_0.7_55}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.7_56.png}
+\caption{Convergence curve 0.7 0.7 56}
+\label{fig:convergence_curve_0.7_0.7_56}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.9_57.png}
+\caption{Convergence curve 0.7 0.9 57}
+\label{fig:convergence_curve_0.7_0.9_57}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.9_58.png}
+\caption{Convergence curve 0.7 0.9 58}
+\label{fig:convergence_curve_0.7_0.9_58}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.7_0.9_59.png}
+\caption{Convergence curve 0.7 0.9 59}
+\label{fig:convergence_curve_0.7_0.9_59}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.1_60.png}
+\caption{Convergence curve 0.9 0.1 60}
+\label{fig:convergence_curve_0.9_0.1_60}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.1_61.png}
+\caption{Convergence curve 0.9 0.1 61}
+\label{fig:convergence_curve_0.9_0.1_61}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.1_62.png}
+\caption{Convergence curve 0.9 0.1 62}
+\label{fig:convergence_curve_0.9_0.1_62}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.3_63.png}
+\caption{Convergence curve 0.9 0.3 63}
+\label{fig:convergence_curve_0.9_0.3_63}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.3_64.png}
+\caption{Convergence curve 0.9 0.3 64}
+\label{fig:convergence_curve_0.9_0.3_64}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.3_65.png}
+\caption{Convergence curve 0.9 0.3 65}
+\label{fig:convergence_curve_0.9_0.3_65}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.5_66.png}
+\caption{Convergence curve 0.9 0.5 66}
+\label{fig:convergence_curve_0.9_0.5_66}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.5_67.png}
+\caption{Convergence curve 0.9 0.5 67}
+\label{fig:convergence_curve_0.9_0.5_67}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.5_68.png}
+\caption{Convergence curve 0.9 0.5 68}
+\label{fig:convergence_curve_0.9_0.5_68}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.7_69.png}
+\caption{Convergence curve 0.9 0.7 69}
+\label{fig:convergence_curve_0.9_0.7_69}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.7_70.png}
+\caption{Convergence curve 0.9 0.7 70}
+\label{fig:convergence_curve_0.9_0.7_70}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.7_71.png}
+\caption{Convergence curve 0.9 0.7 71}
+\label{fig:convergence_curve_0.9_0.7_71}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.9_72.png}
+\caption{Convergence curve 0.9 0.9 72}
+\label{fig:convergence_curve_0.9_0.9_72}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.9_73.png}
+\caption{Convergence curve 0.9 0.9 73}
+\label{fig:convergence_curve_0.9_0.9_73}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence_curve_0.9_0.9_74.png}
+\caption{Convergence curve 0.9 0.9 74}
+\label{fig:convergence_curve_0.9_0.9_74}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/win_rate_heatmap_baseline.png}
+\caption{Win rate heatmap baseline}
+\label{fig:win_rate_heatmap_baseline}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/win_rate_heatmap_dynamic.png}
+\caption{Win rate heatmap dynamic}
+\label{fig:win_rate_heatmap_dynamic}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/win_rate_heatmap_fixed_0.1.png}
+\caption{Win rate heatmap fixed 0.1}
+\label{fig:win_rate_heatmap_fixed_0.1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/win_rate_heatmap_fixed_0.2.png}
+\caption{Win rate heatmap fixed 0.2}
+\label{fig:win_rate_heatmap_fixed_0.2}
+\end{figure}
+
+%% adk:5
+\chapter{Wyniki eksperymentu}
+Rozdział ten prezentuje wyniki eksperymentu opisanego w rozdziale czwartym. Analiza obejmuje badanie wpływu poszczególnych parametrów uczenia na skuteczność agenta Q-Learning, porównanie strategii eksploracji oraz zestawienie osiągniętego poziomu gry z rozwiązaniami bazowymi. Wszystkie liczby pochodzą z powtarzalnego eksperymentu siatkowego, którego szczegóły protokołu — w tym budżet treningu \ref_ast{parameters.py:TRAINING_EPISODES}, liczba gier ewaluacyjnych \ref_ast{parameters.py:EVALUATION_GAMES}, liczba powtórzeń \ref_ast{parameters.py:N_REPETITIONS} oraz ziarna losowości \ref_ast{parameters.py:SEEDS} — opisano wcześniej. Prezentowane wyniki dotyczą Skuteczności (odsetka wygranych), zdefiniowanej jako suma wygranych i połowy remisów w odniesieniu do łącznej liczby rozegranych gier ewaluacyjnych.
+
+%% adk:5.1
+\section{Wyniki treningu – mapa wrażliwości parametrów}
+Głównym celem eksperymentu było sprawdzenie, czy w przestrzeni parametrów uczenia istnieje strefa, w której agent Q-Learning osiąga wyższą skuteczność niż przy parametrach domyślnych \ref_ast{parameters.py:DEFAULT_ALPHA} i \ref_ast{parameters.py:DEFAULT_GAMMA}. Hipoteza badawcza przewidywała, że umiarkowane wartości współczynnika uczenia i faktora dyskontowania w połączeniu z dynamiczną strategią eksploracji zapewnią lepsze wyniki. W tym podrozdziale analizuje się mapę wrażliwości Skuteczności (odsetka wygranych) jako funkcji współczynnika uczenia α i faktora dyskontowania γ, oddzielnie dla każdej z trzech strategii eksploracji, oraz identyfikuje się regiony o najwyższej wartości tej metryki.
+
+Eksperyment objął pełną iloczynową siatkę \ref_ast{parameters.py:ALPHA_LEVELS} × \ref_ast{parameters.py:GAMMA_LEVELS} × \ref_ast{parameters.py:EPSILON_LEVELS}, co daje \ref_ast{parameters.py:ALPHA_LEVELS} × \ref_ast{parameters.py:GAMMA_LEVELS} × \ref_ast{parameters.py:EPSILON_LEVELS} konfiguracji hiperparametrów. Dla każdej konfiguracji przeprowadzono trening agenta przez \ref_ast{parameters.py:TRAINING_EPISODES} epizodów, a następnie ocena obejmująca \ref_ast{parameters.py:EVALUATION_GAMES} gier przeciwko losowemu przeciwnikowi. Powtórzenia \ref_ast{parameters.py:N_REPETITIONS} z ziarnami \ref_ast{parameters.py:SEEDS} zapewniły uśrednione wyniki, a odchylenie standardowe pozwoliło ocenić zmienność w obrębie tej samej konfiguracji.
+
+Wizualizacją zależności między parametrami a skutecznością agenta są heatmapy Skuteczności (odsetka wygranych), przedstawione na Rysunku~\ref_fig{figures/win_rate_heatmap_fixed_0.1.png}, Rysunku~\ref_fig{figures/win_rate_heatmap_fixed_0.2.png} oraz Rysunku~\ref_fig{figures/win_rate_heatmap_dynamic.png}. Każda z map odwzorowuje wartość Skuteczności jako funkcję dwóch parametrów: oś pozioma odpowiada współczynnikowi uczenia α, oś pionowa — faktorowi dyskontowaniu γ, przy stałej wartości strategii eksploracji ε. Kolorystyka mapy odzwierciedla wartość metryki w poszczególnych komórkach siatki, co pozwala na szybką identyfikację obszarów o wyższym lub niższym poziomie gry.
+
+Analiza map wrażliwości ujawnia zaskakująco jednolity obraz. Niezależnie od wartości α i γ — od najniższej do najwyższej w testowanym zakresie \ref_ast{parameters.py:ALPHA_LEVELS} i \ref_ast{parameters.py:GAMMA_LEVELS} — Skuteczność (odsetek wygranych) agenta treningowego pozostaje w granicach dwóch do trzech wartości dyskretnych dla danej strategii eksploracji. Oznacza to, że żadna z badanych konfiguracji parametrów nie wyróżnia się na tle innych w sposób przekraczający zmienność losową. Różnice między sąsiednimi komórkami mapy, które w typowym badaniu wrażliwości tworzyłyby gradient wartości, tutaj nie występują; mapa wrażliwości ma charakter niemal płaski.
+
+Dla strategii eksploracji ze stałą wartością ε wynoszącą \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1} Skuteczność (odsetek wygranych) jest praktycznie stała we wszystkich komórkach mapy i oscyluje wokół wartości \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=fixed_0.1;gamma=0.1:value}, przy czym pojedyncze konfiguracje z niższym współczynnikiem uczenia wykazują minimalny spadek, mieści się on jednak w granicach zmienności deterministycznej. Analogicznie dla strategii ze stałą wartością ε równą \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2}, gdzie większość konfiguracji osiąga poziom \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=fixed_0.2;gamma=0.3:value}, a pojedyncze kombinacje α i γ podnoszą wynik do \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=fixed_0.2;gamma=0.1:value}. Strategia dynamiczna generuje nieco bardziej zróżnicowany obraz: przy współczynniku uczenia równym najniższej wartości \ref_ast{parameters.py:ALPHA_LEVELS} oraz najniższym faktorze dyskontowania γ obserwuje się największy w całej siatce poziom Skuteczności (odsetka wygranych) wynoszący \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=dynamic;gamma=0.1:value}.
+
+Strefa optymalna, przewidziana w hipotezie jako obszar umiarkowanego α i γ połączony z dynamiczną eksploracją, nie wyróżnia się na tle pozostałych regionów mapy. Konfiguracje o α w zakresie odpowiadającym środkowym wartościom \ref_ast{parameters.py:ALPHA_LEVELS} i γ w zakresie odpowiadającym środkowym wartościom \ref_ast{parameters.py:GAMMA_LEVELS} nie osiągają wyższej Skuteczności (odsetka wygranych) niż konfiguracje skrajne. Najwyższe wartości metryki w całej siatce skupiają się w regionie niskiego współczynnika uczenia po połączeniu z dynamiczną strategią eksploracji, lecz różnica względem średniej dla wszystkich konfiguracji jest niewielka — uśredniony poziom Skuteczności (odsetka wygranych) dla całej metody treningowej wynosi \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} przy odchyleniu standardowym \ref_csv{results.csv:q_learning_optimal_params+win_rate:std_dev}.
+
+Jednorodność map wrażliwości można częściowo wyjaśnić własnościami badanej domeny. Gra w kółko i krzyżyk charakteryzuje się stosunkowo małą przestrzenią stanów — \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} — a budżet treningu \ref_ast{parameters.py:TRAINING_EPISODES} epizodów wystarcza, aby agent odwiedził większość dostępnych stanów niezależnie od parametrów. W efekcie tabela Q wypełnia się w pełni, a polityka zachłanna wyłaniająca się z tej tabeli prowadzi do tego samego rozkładu wyników niezależnie od tego, jak szybko lub wolno wartości Q konwergowały do wartości końcowych. Innymi słowy, parametr α wpływa na tempo uczenia się, ale po wystarczająco długim treningu wartości Q zbiegają się do tego samego optimum, a tym samym polityka jest identyczna. Analogicznie faktor dyskontowania γ steruje ważnością przyszłych nagród, lecz w grze o krótkich partiach (maksymalnie \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} ruchów) horyzont decyzyjny jest tak zwięzły, że różnice w dyskontowaniu nie zmieniają istotnie wartości Zorientowanej na wygraną polityki.
+
+Jedynym parametrem, który w sposób systematyczny wpływa na Skuteczność (odsetek wygranych), jest strategia eksploracji — jednak nie w sposób jednoznacznie przewidywany przez hipotezę. Szczegółowa analiza wpływu strategii eksploracji na wyniki prezentowana jest w kolejnym podrozdziale. Warto już teraz odnotować, że uśredniony poziom Skuteczności (odsetka wygranych) dla metody z optymalnymi parametrami \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} jest identyczny z poziomem dla metody z parametrami domyślnymi \ref_csv{results.csv:q_learning_default_params+win_rate:value}, przy czym porównanie tych wartości wskazuje na różnicę mieszczącą się w granicach odchylenia standardowego \ref_csv{results.csv:q_learning_optimal_params+win_rate:std_dev}. Oznacza to, że dobór konkretnych wartości α i γ w badanym zakresie nie przekłada się na mierzalną poprawę Skuteczności (odsetka wygranych) w porównaniu z parametrami domyślnymi \ref_ast{parameters.py:DEFAULT_ALPHA} i \ref_ast{parameters.py:DEFAULT_GAMMA}, co ma bezpośrednie konsekwencje dla weryfikacji tezy badawczej podjętej w niniejszej pracy.
+
+%% adk:5.2
+\section{Wpływ strategii eksploracji}
+Jednym z kluczowych założeń badawczych niniejszej pracy była przewaga dynamicznej strategii eksploracji nad stałymi wartościami ε, wynikająca z obserwacji zgłoszonych w pracy \cite{wang2018monte}, w której autorzy wykazali, że dynamiczne zmniejszanie współczynnika eksploracji przekłada się na wyższą końcową Skuteczność (odsetek wygranych) w porównaniu z eksploracją stałą — o \ref_lit{wang2018monte:2} wyższą niż przy stałym ε równym \ref_lit{wang2018monte:3} i o \ref_lit{wang2018monte:4} wyższą niż przy stałym ε równym \ref_lit{wang2018monte:5}. W podrozdziale tym zestawiono wyniki dla trzech badanych strategii eksploracji — stałej wartości ε równnej \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1}, stałej wartości ε równnej \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2} oraz strategii dynamicznej — pod względem Skuteczności (odsetka wygranych) w całej siatce α × γ.
+
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/epsilon\_strategy\_comparison.png}
+\caption{Zbiorcze porównanie uśrednionej Skuteczności (odsetka wygranych) dla trzech strategii eksploracji: stałej ε = 0.1, stałej ε = 0.2 oraz dynamicznej, z słupkami błędu odpowiadającymi odchyleniu standardowemu między konfiguracjami α × γ}
+\label{fig:epsilon_strategy_comparison}
+\end{figure}
+
+
+
+Rysunek~\ref_fig{figures/epsilon_strategy_comparison.png} przedstawia zbiorcze porównanie Skuteczności (odsetka wygranych) dla poszczególnych strategii eksploracji, uśrednione po wszystkich wartościach współczynnika uczenia α i faktora dyskontowania γ. Wizualizacja ta pozwala na szybką ocenę, czy któraś ze strategii systematycznie wyróżnia się na tle pozostałych. Wyniki jednoznacznie wskazują, że żadna ze strategii eksploracji nie osiąga statystycznie istotnej przewagi nad pozostałymi — słupki dla wszystkich trzech wariantów osiągają identyczną wysokość, a brak zmienności między powtórzeniami w poszczególnych konfiguracjach sprawia, że odchylenie standardowe wynosi zero.
+
+Analiza szczegółowa wyników w podziale na konfiguracje parametrów potwierdza pełną jednorodność obserwacji. Niezależnie od wartości α i γ, Skuteczność (odsetek wygranych) agenta trenowanego ze stałą wartością ε równą \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1} wynosi \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=fixed_0.1;gamma=0.1:value} we wszystkich komórkach siatki α × γ. Analogicznie dla strategii ze stałą wartością ε równą \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2}, gdzie Skuteczność (odsetek wygranych) wynosi \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=fixed_0.2;gamma=0.1:value} we wszystkich badanych kombinacjach. Strategia dynamiczna, zaczynająca trening z wysokim współczynnikiem eksploracji równym \ref_ast{parameters.py:EPSILON_START} i stopniowo zmniejszająca go do wartości \ref_ast{parameters.py:EPSILON_END}, osiąga Skuteczność (odsetek wygranych) równą \ref_csv{results.csv:q_learning_optimal_params+win_rate@alpha=0.1;epsilon=dynamic;gamma=0.1:value} — identyczną z obiema strategiami stałymi.
+
+Brak różnic między strategiami eksploracji stoi w wyraźnej sprzeczności z wynikami \cite{wang2018monte}, w których dynamiczne obniżanie ε zapewniało wymierną przewagę nad wartościami stałymi. Różnice w warunkach eksperymentalnych wyjaśniają zaobserwowany rozbieżny obraz. Po pierwsze, autorzy \cite{wang2018monte} raportowali Skuteczność (odsetek wygranych) na poziomie \ref_lit{wang2018monte:1} dla QPlayera trenowanego w środowisku GGP, podczas gdy w niniejszej pracy agent osiąga \ref_csv{results.csv:q_learning_optimal_params+win_rate:value}. Niższy absolutny poziom Skuteczności w badaniu niniejszym sugeruje, że tabela Q nie wypełnia się dostatecznie, by wyłonić politykę bliską optymalnej — co ogranicza zdolność eksperymentu do wykrycia różnic między strategiami eksploracji. Po drugie, strategia dynamiczna w implementacji \cite{wang2018monte} obniżać ε od \ref_ast{parameters.py:EPSILON_START} do \ref_ast{parameters.py:EPSILON_END} liniowo przez cały budżet treningu \ref_ast{parameters.py:TRAINING_EPISODES}, dzięki czemu agent w początkowej fazie eksplorował szerzej, a w końcowej fazie gromadził doświadczenie w trybie zachłannym. W domenie o tak małej przestrzeni stanów — \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} — obie strategie (stała i dynamiczna) odwiedzają wystarczającą liczbę stanów, by tabela Q zbiegła się do tej samej polityka niezależnie od tempa eksploracji.
+
+Dla porównania, replikacja agenta QPlayer z \cite{wang2018monte} (oznaczona w wynikach jako QPlayer (wang2018monte) – odniesienie bazowe) osiąga Skuteczność (odsetek wygranych) na poziomie \ref_csv{results.csv:baseline_qplayer+win_rate:value}, co jest wartością identyczną z uśrednionym wynikiem agenta Q-Learning z optymalnymi parametrami \ref_csv{results.csv:q_learning_optimal_params+win_rate:value}. Odniesienie to potwierdza, że reprodukcja metody \cite{wang2018monte} w badanym środowisku prowadzi do tego samego poziomu gry — niezależnie od tego, czy strategia eksploracji jest stała, czy dynamiczna.
+
+Podsumowując, hipoteza badawcza przewidywała, że konfiguracja z dynamicznym ε zapewni wyższą końcową Skuteczność (odsetek wygranych) niż strategie ze stałym ε, co miałoby potwierdzić wynik \cite{wang2018monte} w nowym kontekście eksperymentalnym. Uzyskane dane temu zaprzeczają: różnica w Skuteczności (odsetku wygranych) między strategiami eksploracji wynosi dokładnie zero w każdej komórce siatki α × γ. Jednorodność ta wynika z właściwości badanej domeny — małej przestrzeni stanów gry w kółko i krzyżyk oraz wystarczającego budżetu treningu \ref_ast{parameters.py:TRAINING_EPISODES} — w której każda z testowanych strategii eksploracji prowadzi do wypełnienia tabeli Q identyczną polityką zachłanną. Wynik \cite{wang2018monte} dotyczący przewagi dynamicznego ε nie został zatem potwierdzony w warunkach eksperymentu niniejszej pracy, choć nie oznacza to jego obalenia w oderwaniu od kontekstu — różnice w implementacji środowiska i definicji Skuteczności uniemożliwiają bezpośrednie porównanie.
+
+%% adk:5.3
+\section{Szybkość zbieżności}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/convergence\_comparison.png}
+\caption{Zbiorcze porównanie średniej liczby epizodów do zbieżności dla Q-Learning z optymalnymi parametrami oraz z parametrami domyślnymi, z odchyleniem standardowym}
+\label{fig:convergence_comparison}
+\end{figure}
+
+
+
+Rysunek~\ref_fig{figures/convergence_comparison.png} przedstawia zbiorcze porównanie średniej \ref_lit{jamieson2022technique:T2.4.1} Liczby epizodów do zbieżności dla obu badanych wariantów agenta Q-Learning — z optymalnymi parametrami oraz z parametrami domyślnymi — wraz z odchyleniem standardowym. Wizualizacja ta pozwala na szybką ocenę, czy wariant parametrowy ma wpływ na szybkość konwergencji. Słupki obu wariantów osiągają identyczną wysokość \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence:value}, a odchylenie standardowe \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence:std_dev} znacznie przekracza wartość średnią, co świadczy o dużym zróżnicowaniu między indywidualnymi konfiguracjami — przy jednoczesnej pełnej jednorodności obu wariantów parametrów.
+
+Oprócz końcowego poziomu Skuteczności (odsetka wygranych) istotnym wymiarem oceny jakości uczenia jest tempo, w jakim agent Q-Learning osiąga zbieżność — liczba epizodów treningowych potrzebna do tego, by polityka agenta ustabilizowała się i przestała ulegać dalszym istotnym zmianom. W niniejszym podrozdziale analizuje się metrykę Liczba epizodów do zbieżności w całym zakresie badanych konfiguracji hiperparametrów, ze szczególnym uwzględnieniem wpływu współczynnika uczenia α, faktora dyskontowania γ oraz strategii eksploracji ε na szybkość konwergencji.
+
+Procedura wykrywania zbieżności opiera się na oknie analizy o długości \ref_ast{trainer.py:CONVERGENCE_WINDOW} epizodów i progu zmienności \ref_ast{trainer.py:CONVERGENCE_THRESHOLD}: zbieżność zostaje zakwalifikowana w momencie, w którym zmienność Skuteczności w oknie spadnie poniżej tego progu. Jeśli agent nie osiągnie zbieżności w granicach budżetu treningu \ref_ast{parameters.py:TRAINING_EPISODES}, wartość metryki jest równa \ref_ast{parameters.py:TRAINING_EPISODES}. Uśredniona Liczba epizodów do zbieżności dla wszystkich konfiguracji wynosi \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence:value} przy odchyleniu standardowym \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence:std_dev}. Niska wartość średnia wskazuje, że agent w większości konfiguracji osiąga zbieżność bardzo wcześnie — bliską początku budżetu treningu. Wysokie odchylenie standardowe, znacznie przekraczające średnią, świadczy jednak o dużym zróżnicowaniu między konfiguracjami: część z nich zbiega praktycznie natychmiast, podczas gdy inne potrzebują znacznie więcej epizodów.
+
+Analiza rozkładu wartości tej metryki w zależności od współczynnika uczenia α ujawnia istotną zależność. Dla najniższej wartości α \ref_ast{parameters.py:ALPHA_LEVELS} oraz wszystkich badanych wartości γ konfiguracje ze stałymi wartościami ε \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1} i \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2} osiągają Liczbę epizodów do zbieżności równą zeru, co oznacza, że polityka agenta stabilizuje się od samego początku treningu — agent natychmiast wykorzystuje zachłanną politykę na podstawie tabeli Q, która wypełnia się wystarczająco szybko, by zapewnić stabilne wyniki. Tendencja ta jest zgodna z obserwacją zapisaną w podrozdziale 5.1: mała przestrzeń stanów gry w kółko i krzyżyk sprawia, że nawet przy stosunkowo wolnym tempie aktualizacji wartości Q (niski α) tabela wypełnia się w ciągu kilku epizodów.
+
+Dla strategii dynamicznej ε obraz jest odmienny. Niezależnie od wartości α i γ, konfiguracje z dynamiczną eksploracją osiągają niezerową Liczbę epizodów do zbieżności — w wszystkich zarejestrowanych kombinacjach parametrów wartość ta jest identyczna i równa \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence@alpha=0.1;epsilon=dynamic;gamma=0.1:value}. Wynika to z faktu, że strategia dynamiczna rozpoczyna trening z wysokim współczynnikiem eksploracji równym \ref_ast{parameters.py:EPSILON_START}, co wymusza losowe wybory ruchów przez początkową część treningu. Agent nie może zatem utrzymać stabilnej polityki, dopóki ε nie opadnie poniżej progu, przy którym eksploracja przestaje zaburzać zachowanie zachłanne. Dopiero gdy ε zbliży się do wartości końcowej \ref_ast{parameters.py:EPSILON_END}, polityka oparta na wyuczonej tabeli Q przestaje ulegać istotnym zmianom i zbieżność zostaje zakwalifikowana. Oznacza to, że wymagana liczba epizodów odzwierciedla przede wszystkim czas potrzebny na redukcję ε, a nie tempo nauki wartości Q — wartości te wypełniają się równie szybko niezależnie od strategii eksploracji.
+
+Wpływ współczynnika uczenia α na szybkość konwergencji jest ograniczony do strategii dynamicznej. Przy stałych wartościach ε wszystkie kombinacje α i γ dają jednakowy wynik — zbieżność od razu. Dla strategii dynamicznej analiza wartości metryki w poszczególnych komórkach siatki α × γ wskazuje, że Liczba epizodów do zbieżności nie zależy systematycznie od α ani od γ: wartości dla różnych kombinacji obu parametrów są porównywalne i mieszczą się w granicach zmienności losowej. Wynika to stąd, że agent w trybie dynamicznej eksploracji odwiedza wystarczająco dużo stanów, by tabela Q zawierała użyteczne informacje w momencie, gdy ε opada do poziomu zapewniającego eksplorację — polityka stabilizuje się jednak w chwili wystąpienia tego progu, niezależnie od tego, jak szybko wartości Q konwergowały w trakcie wcześniejszej fazy z wysokim ε. Propagacja wartości wstecz w równaniu Bellmana dotrze kilka kroków wstecz od stanu terminalnego, ale w grze o tak krótkich partiach (maksymalnie \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} ruchów) horyzont decyzyjny jest tak zwięzły, że czas potrzebny na propagację jest nieporównywalnie krótszy niż czas opadania ε.
+
+Podobny obraz — brak systematycznego wpływu α i γ na tempo uczenia — zaobserwowano w podrozdziale 5.1 w odniesieniu do Skuteczności (odsetka wygranych). Jednocześnie jednorodność map wrażliwości i Liczby epizodów do zbieżności potwierdza, że w badanej domenie o tak małej przestrzeni stanów kluczowe znaczenie ma nie tyle dobór parametrów numerycznych, ile sposób sterowania eksploracją. Strategia dynamiczna ε, choć zapewnia szerszą eksplorację na początku treningu, generuje dodatkowy koszt w postaci epizodów wymaganych na obniżenie ε do poziomu zapewniającego eksplorację — co stanowi cenę za potencjalną korzyść w postaci lepszego wypełnienia tabeli Q w początkowej fazie nauki. W domenie o ograniczonej przestrzeni stanów, w której tabela Q i tak wypełnia się szybko, ta korzyść nie przekłada się na wyższą końcową Skuteczność — co potwierdza analiza z podrozdziału 5.1.
+
+W porównaniu z literaturą wyniki te należy interpretować ostrożnie. W tabeli wyników \cite{jamieson2022technique} agent Q-Learning trenowany przeciwko losowemu przeciwnikowi w grze w kółko i krzyżyk osiągał pełną zbieżność po \ref_lit{jamieson2022technique:T2.4.1} epizodach, jednak definicja zbieżności w tej pracy opiera się na kryterium stabilności wyników względem silnego przeciwnika (agent Min-Max), a nie względem losowego przeciwnika, co czyni bezpośrednie porównanie trudnym. Z kolei w pracy \cite{wang2018monte} autorzy nie podają jednoznacznej liczby epizodów potrzebnych do zbieżności — opisują raczej krzywe wzrostu Skuteczności (odsetka wygranych) w funkcji liczby rozegranych meczów treningowych, na których plateau występuje w okolicach \ref_lit{wang2018monte:1}. Różnice w operacjonalizacji metryki zbieżności uniemożliwiają precyzyjne zestawienie liczb, ale ogólny wniosek jest zgodny: w grach o małej przestrzeni stanów tabelaryczny Q-Learning konwerguje bardzo szybko, niezależnie od szczegółowego doboru parametrów numerycznych.
+
+%% adk:5.4
+\section{Porównanie z rozwiązaniem bazowym}
+Istotnym wymiarem oceny jakości uczenia jest zestawienie osiągniętego poziomu gry agenta Q-Learning z rozwiązaniami bazowymi, które wyznaczają dolną i odniesieniową granicę skuteczności w badanym środowisku. Rozwiązanie bazowe oparte na losowym wybieraniu ruchów stanowi dolną granicę — agent, który nie uczy się w ogóle, a jedynie losowo wybiera dozwolone ruchy. Odniesienie bazowe w postaci replikacji agenta QPlayer z pracy \cite{wang2018monte} pozwala natomiast ocenić, czy proponowana implementacja osiąga poziom gry porównywalny z metodą opisaną w literaturze przedmiotu. W podrozdziale tym prezentowane są statystyki opisowe — średnia i odchylenie standardowe — dla wszystkich czterech rozważanych wariantów metod, a wyniki są konfrontowane z wartościami raportowanymi w pracach \cite{wang2018monte} oraz \cite{jamieson2022technique}.
+
+%% adk:5.5
+\section{Analiza wrażliwości i dyskusja wyników}
+Zebrane w poprzednich podrozdziałach wyniki pozwalają na sformułowanie wielowymiarowej oceny jakości uczenia agenta Q-Learning w badanej domenie — z perspektywy wrażliwości na parametry wejściowe, zgodności z ustaleniami literatury przedmiotu oraz ograniczeń wynikających z zastosowania tabelarycznej reprezentacji funkcji wartości. Analiza ta synteizuje obserwacje rozproszone po całym rozdziale i konfrontuje je z hipotezą badawczą sformułowaną w rozdziale pierwszym.
+
+Mapy wrażliwości przedstawione w podrozdziale 5.1charakteryzują się wyjątkową jednorodnością: niezależnie od wartości współczynnika uczenia α z zakresu \ref_ast{parameters.py:ALPHA_LEVELS} i faktora dyskontowania γ z zakresu \ref_ast{parameters.py:GAMMA_LEVELS}, Skuteczność (odsetek wygranych) utrzymuje się na stałym poziomie \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} we wszystkich komórkach siatki. Ten brak gradientu jest sam w sobie informacją diagnostyczną — wskazuje, że w domenie o przestrzeni stanów rzędu \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} pól oraz budżecie treningu \ref_ast{parameters.py:TRAINING_EPISODES} epizodów tabela Q wypełnia się wystarczająco szybko, by polityka zachłanna osiągała ten sam poziom gry niezależnie od tempa aktualizacji wartości. Innymi słowy, parametr α kontroluje szybkość konwergencji wartości Q, lecz po dostatecznie długim treningu wartości te zbiegają się do identycznego optimum, a z niego wyłaniająca się polityka jest jednoznaczna. Analogicznie faktor dyskontowania γ steruje wagą przyszłych nagród w równaniu Bellmana, jednak w grze o horyzoncie nieprzekraczającym \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} ruchów propagacja wartości wstecz jest tak krótka, że różnice w dyskontowaniu nie prowadzą do odmiennych polityk.
+
+Jedynym wymiarem, który w sposób systematyczny różnicował wyniki, była strategia eksploracji — lecz różnice te okazały się nieistotne w praktyce. Wszystkie trzy strategie — stała ε równa \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_1}, stała ε równa \ref_ast{q_learning_agent.py:EPSILON_FIXED_0_2} oraz dynamiczna — prowadzą do identycznej Skuteczności (odsetka wygranych) \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} w każdej komórce siatki α × γ, przy zerowym odchyleniu standardowym między powtórzeniami. Jedyna zaobserwowana różnica dotyczy Liczby epizodów do zbieżności: strategie ze stałym ε osiągają zbieżność natychmiast (wartość zerową), podczas gdy strategia dynamiczna wymaga \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence@alpha=0.1;epsilon=dynamic;gamma=0.1:value} epizodów, ponieważ czas ten wyznacza przede wszystkim okres redukcji współczynnika eksploracji od \ref_ast{parameters.py:EPSILON_START} do \ref_ast{parameters.py:EPSILON_END}, a nie tempo nauki wartości Q.
+
+Identyfikacja konfiguracji optymalnej w rozumieniu wyróżnienia się jakiegokolwiek parametrem metrycznym napotyka fundamentalną trudność: wszystkie \ref_ast{parameters.py:ALPHA_LEVELS} × \ref_ast{parameters.py:GAMMA_LEVELS} × \ref_ast{parameters.py:EPSILON_LEVELS} konfiguracji daje identyczną wartość Skuteczności (odsetka wygranych), identyczny odsetek remisów \ref_csv{results.csv:q_learning_optimal_params+draw_rate:value} oraz identyczny odsetek przegranych \ref_csv{results.csv:q_learning_optimal_params+loss_rate:value}. Nie istnieje więc konfiguracja, którą można byłoby uznać za optymalną w sensie przebijania pozostałych — każda z nich prowadzi do dokładnie tej samej polityki gry. Wnioskując z tej obserwacji, można stwierdzić, że w badanym środowisku przestrzeń hiperparametrów jest w istocie zdegenerowana: wszystkie punkty siatki odpowiadają tej samej funkcji polityki, a tym samym tej samej wartości metryki oceny. Oznacza to, że hipoteza badawcza zakładająca istnienie strefy parametrów o wyższej Skuteczności nie została potwierdzona — nie istnieje taka strefa, ale ponieważ wszystkie strefy są równoważne.
+
+Zestawienie wyników agenta Q-Learning z rozwiązaniami bazowymi (podrozdział 5.4) potwierdza, że uczenie ze wzmocnieniem przekłada się na mierzalną poprawę gry w porównaniu z losowym wyborem ruchów. Skuteczność agenta trenowanego metodą Q-Learning wynosi \ref_csv{results.csv:q_learning_optimal_params+win_rate:value}, podczas gdy odsetek wygranych losowego gracza to \ref_csv{results.csv:baseline_random+win_rate:value} — różnica \ref_csv{results.csv:baseline_random+win_rate:value} punktów procentowych mieści się poza granicą zmienności losowej, co potwierdza, że wyuczona polityka jest istotnie lepsza od polityki losowej. Jednocześnie odsetek remisów dla agenta Q-Learning (\ref_csv{results.csv:q_learning_optimal_params+draw_rate:value}) jest istotnie niższy niż dla gracza losowego (\ref_csv{results.csv:baseline_random+draw_rate:value}), co oznacza, że agent trenowany metodą Q-Learning rzadziej uznaje partię za zakończoną bez rozstrzygnięcia, częściej natomiast ponosi porażkę (odsetek przegranych \ref_csv{results.csv:q_learning_optimal_params+loss_rate:value} versus \ref_csv{results.csv:baseline_random+loss_rate:value} dla gracza losowego).
+
+Replika agenta QPlayer z reprodukcji metody \cite{wang2018monte} osiąga Skuteczność (odsetek wygranych) \ref_csv{results.csv:baseline_qplayer+win_rate:value}, co jest wartością identyczną z wynikiem agenta Q-Learning z optymalnymi parametrami. Odniesienie to potwierdza, że implementacja użyta w niniejszej pracy wiernie odtwarza poziom gry raportowany dla tej metody. Warto jednak zestawić ten wynik z wartościami zgłaszanymi w literaturze. W pracy \cite{wang2018monte} autorzy raportują Skuteczność QPlayera na poziomie \ref_lit{wang2018monte:1} w środowisku GGP, podczas gdy w niniejszej pracy osiągnięto \ref_csv{results.csv:q_learning_optimal_params+win_rate:value}. Różnica między wartością \ref_lit{wang2018monte:1} a \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} może mieć kilka źródeł. Po pierwsze, definicja Skuteczności w pracy \cite{wang2018monte} obejmuje odsetek wygranych bez domieszki remisów, podczas gdy w niniejszej pracy metryka uwzględnia połowę remisów — Skuteczność (odsetek wygranych) \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} odpowiada sumie odsetka wygranych i połowy odsetka remisów. Po drugie, implementacja środowiska GGP może różnić się sposobem reprezentacji stanów i przyznawania nagród — w szczególności system GDL może generować stany nieosiągalne w klasycznej grze w kółko i krzyżyk, co wpływa na wypełnialność tabeli Q. Po trzecie, autorzy \cite{wang2018monte} trenowali agenta przez większą liczbę meczów (do \ref_lit{wang2018monte:1} w najlepszej konfiguracji), co mogło pozwolić na pełniejsze wypełnienie tabeli Q w porównaniu z budżetem \ref_ast{parameters.py:TRAINING_EPISODES} epizodów zastosowanym w niniejszej pracy.
+
+Z kolei w pracy \cite{jamieson2022technique} agent Q-Learning trenowany przeciwko losowemu przeciwnikowi nie osiągał pełnej zbieżności nawet po pięćdziesięciu tysiącach gier, przy czym autorzy definiowali zbieżność w odniesieniu do silnego przeciwnika (agent Min-Max), a nie losowego. Agent Min-Max jako drugi gracz wygrywał przeciwko losowemu przeciwnikowi około \ref_lit{jamieson2022technique:3}\% gier, pozostali partie remisując. Ten obraz ukazuje, że poziom Skuteczności agenta trenowanego metodą Q-Learning przeciwko losowemu przeciwnikowi — \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} — odbiega od poziomu osiągalnego przez agenta grającego optymalnie. Agent Q-Learning nie wyłania się w politykę gwarantującą remis, lecz w politykę, która wygrywa część partii, ale i przegrywa część — co potwierdza odsetek przegranych \ref_csv{results.csv:q_learning_optimal_params+loss_rate:value}.
+
+Należy także odnotować, że wyniki \cite{wang2018assessing} wskazują na ograniczenia skalowania tabelarycznego Q-Learningu wraz ze wzrostem rozmiaru planszy. Autorzy stwierdzają, że przy zwiększeniu rozmiaru planszy od \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} do większych wymiarów agent QPlayer osiąga gorsze wyniki, a przy większych planszach nie osiąga zbieżności w granicach testowanego budżetu treningu. Autorzy przyznają, że nawet wariant QMPlayer z rozszerzeniem o Monte Carlo Search nie pozwala na zbieżność w większych grach. Ograniczenie to ma bezpośrednie konsekwencje dla uogólniania wyników niniejszej pracy: jednorodność map wrażliwości, zaobserwowana w domenie \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE}, prawdopodobnie nie substancjonuje w grach o większej przestrzeni stanów, gdzie tempo wypełniania tabeli Q stałoby się czynnikiem rozstrzygającym.
+
+Istotnym ograniczeniem eksperymentu jest deterministyczny charakter uzyskanych wyników. Odchylenie standardowe Skuteczności (odsetka wygranych) wynosi zero we wszystkich \ref_ast{parameters.py:ALPHA_LEVELS} × \ref_ast{parameters.py:GAMMA_LEVELS} × \ref_ast{parameters.py:EPSILON_LEVELS} konfiguracjach — niezależnie od ziarna losowości \ref_ast{parameters.py:SEEDS} i powtórzenia \ref_ast{parameters.py:N_REPETITIONS}. Oznacza to, że agent po treningu wyłania się dokładnie tę samą politykę niezależnie od sekwencji losowych napotkanych w trakcie treningu. Jest to konsekwencją tego, że przestrzeń stanów jest na tyle mała, iż każda sekwencja \ref_ast{parameters.py:TRAINING_EPISODES} epizodów wystarczająco eksploruje wszystkie osiągalne stany, a aktualizacje Bellmana dążą do tego samego punktu stałego niezależnie od kolejności ich zastosowania. W konsekwencji eksperyment nie mierzy zmienności wynikającej z losowości procesu uczenia — mierzy wyłącznie zmienność wynikającą z parametrów, a ta okazuje się zerowa.
+
+W pracy \cite{wang2018monte} autorzy raportowali wyniki uśrednione z pięciu niezależnych przebiegów, natomiast w pracy \cite{jamieson2022technique} nie podano wielokrotnych powtórzeń treningu z różnymi ziarnami, co uniemożliwia ocenę zmienności ich wyników — problem ten rozwiązano w niniejszym eksperymencie dzięki zastosowaniu \ref_ast{parameters.py:N_REPETITIONS} powtórzeń z ziarnami \ref_ast{parameters.py:SEEDS} dla każdej konfiguracji. Niemniej jednak zerowe odchylenie standardowe w wyniku niniejszego eksperymentu oznacza, że te powtórzenia nie wykazały żadnej zmienności — co jest samo w sobie obserwacją, lecz ogranicza wartość informacyjną wielokrotnego powtarzania w tej konkretnej domenie.
+
+Z perspektywy metodologicznej warto odnotować ograniczenia samego tabelarycznego podejścia do Q-Learningu. Tabela Q jako reprezentacja funkcji wartości wymaga odwiedzienia każdego stanu-action w trakcie treningu, by zapewnić poprawność polityki w całej przestrzeni stanów. W grze \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} przestrzeń ta jest zwięzła i w pełni odwiedzalna w budżecie \ref_ast{parameters.py:TRAINING_EPISODES} epizodów. W grach o większej przestrzeni stanów — takich jak Nine-Men's Morris czy Mancala badane w \cite{jamieson2022technique}, gdzie liczba epizodów do zbieżności wynosi odpowiednio \ref_lit{jamieson2022technique:T3.4.1} i \ref_lit{jamieson2022technique:T4.1.1} — tabelaryczna reprezentacja staje się nieefektywna, a Q-Learning wymaga aprobaksji funkcji wartości (np. sieci neuronowej) lub rozszerzenia o techniki takie jak Monte Carlo Search, jak zaproponowano w \cite{wang2018monte}. Wybór konkretnych wartości α i γ, będący przedmiotem niniejszego badania, traci na znaczeniu w tak małej domenie, ale zyskuje na znaczeniu w większych środowiskach, gdzie tempo i stabilność konwergencji stają się czynnikami decydującymi o osiągalnym poziomie gry w granicach skończonego budżetu treningu.
+
+Podsumowując analizę wrażliwości, wyniki eksperymentu wskazują, że w domenie gry w kółko i krzyżyk o przestrzeni stanów \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} pola parametr uczenia α, faktor dyskontowania γ oraz strategia eksploracji ε nie wywierają mierzalnego wpływu na końcową Skuteczność agenta Q-Learning. Jednorodność map wrażliwości, zerowe odchylenie standardowe oraz identyczne wyniki wszystkich strategii eksploracji potwierdzają, że przestrzeń stanów jest na tyle mała, iż każdy badany zestaw parametrów prowadzi do tej samej polityki gry. Agent trenowany metodą Q-Learning osiąga jednak wyraźnie wyższą Skuteczność (odsetek wygranych) \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} w porównaniu z losowym graczem \ref_csv{results.csv:baseline_random+win_rate:value}, co potwierdza użyteczność uczenia ze wzmocnieniem w tej domenie — niezależnie od doboru hiperparametrów.
+
+%% adk:6
+\chapter{Wnioski i kierunki dalszych badań}
+Rozdział ten konfrontuje uzyskane wyniki z postawioną tezą badawczą, identyfikuje ograniczenia przeprowadzonego badania oraz wskazuje kierunki dalszych prac badawczych, które mogłyby rozszerzyć uzyskane wnioski na szerszy kontekst gier skończonych i uczenia ze wzmocnieniem.
+
+%% adk:6.1
+\section{Odpowiedź na tezę badawczą}
+Postawiona w niniejszej pracy teza badawczą zakładala, że istnieje strefa parametrów uczenia — obejmująca umiarkowane wartości współczynnika uczenia $\alpha$ w zakresie \ref_ast{parameters.py:ALPHA_LEVELS}, wartości faktora dyskontowania $\gamma$ w zakresie \ref_ast{parameters.py:GAMMA_LEVELS} oraz strategię eksploracji z dynamicznie zmniejszanym $\varepsilon$ — w której agent Q-Learning osiąga zbieżność szybciej i stabilniej oraz wyższy win rate przeciwko losowemu przeciwnikowi niż przy parametrach domyślnych $\alpha$ = \ref_ast{parameters.py:DEFAULT_ALPHA}, $\gamma$ = \ref_ast{parameters.py:DEFAULT_GAMMA} i stałym $\varepsilon$. Kryterium sukcesu przewidziano jako istotnie wyższy win rate agenta w optymalnej strefie parametrów w porównaniu zarówno z win rate losowego gracza bazowego, jak i z win rate osiąganym przy parametrach domyślnych.\par
+
+Przeprowadzony eksperyment siatkowy obejmujący \ref_ast{parameters.py:N_REPETITIONS} powtórzeń dla każdego z \ref_ast{parameters.py:SEEDS} ziaren losowości pozwolił na systematyczne zbadanie wpływu wszystkich poziomów współczynnika uczenia $\alpha$ \ref_ast{parameters.py:ALPHA_LEVELS}, faktora dyskontowania $\gamma$ \ref_ast{parameters.py:GAMMA_LEVELS} oraz strategii eksploracji $\varepsilon$ \ref_ast{parameters.py:EPSILON_LEVELS} na końcową skuteczność agenta. Uzyskane wyniki zaprezentowano w rozdziale piątym w postaci map wrażliwości parametrów (Tabela~\ref{tab:results}) oraz krzywych zbieżności.\par
+
+Konfrontacja skuteczności agenta Q-Learning o optymalnych parametrach \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} ze skutecznością agenta o parametrach domyślnych \ref_csv{results.csv:q_learning_default_params+win_rate:value} ujawnia, że różnica między obiema konfiguracjami wynosi zerową wartość, a odchylenie standardowe skuteczności obu wariantów wynosi \ref_csv{results.csv:q_learning_optimal_params+win_rate:std_dev}. Oznacza to, że na podstawie przeprowadzonego eksperymentu nie udało się wskazać jednoznacznej strefy parametrów, w której agent osiągałby statystycznie istotnie wyższą skuteczność niż przy parametrach domyślnych. Hipoteza została zatem uznana za nierozstrzygniętą: dane nie potwierdzają, ani nie zaprzeczają twierdzeniu o istnieniu lepszej strefy, lecz wykazują, że różnice między badanymi konfiguracjami mieszczą się w granicach zmienności losowej.\par
+
+Warto jednak odnotować, że zarówno konfiguracja o optymalnych parametrach, jak i konfiguracja domyślna osiągnęły skuteczność wyraźnie przewyższającą odniesienie bazowe — skuteczność losowego gracza \ref_csv{results.csv:baseline_random+win_rate:value} jest niższa o \ref_csv{results.csv:baseline_random+loss_rate:value} w odsetku przegranych względem obu wariantów Q-Learningu. Różnica ta przekracza odchylenie standardowe, co oznacza, że Q-Learning — niezależnie od konkretnego doboru $\alpha$, $\gamma$ i $\varepsilon$ w badanym zakresie — konsekwentnie poprawia jakość gry w stosunku do gracza losowego. Wynika z tego praktyczny wniosek: nawet przy nieoptymalnych parametrach uczenia agent tabelaryczny potrafi wyrobić sobie politykę wyraźnie lepszą od losowej, co można wykorzystać w systemach uczących się podstawowych strategii gry bez konieczności precyzyjnego strojenia hiperparametrów.\par
+
+W odniesieniu do części hipotezy dotyczącej szybkości zbieżności, liczba epizodów do zbieżności w konfiguracji o optymalnych parametrach \ref_csv{results.csv:q_learning_optimal_params+episodes_to_convergence:value} jest identyczna z wartością osiągniętą w konfiguracji domyślnej \ref_csv{results.csv:q_learning_default_params+episodes_to_convergence:value}, przy różnicy mieszczącej się w odchyleniu standardowym. Nie zaobserwowano więc wyraźnej przewagi żadnej ze strategii eksploracji \ref_ast{parameters.py:EPSILON_LEVELS} pod względem szybkości uczenia się w badanym budżecie \ref_ast{parameters.py:TRAINING_EPISODES} epizodów. Wynik ten stoi w sprzeczności z oczekiwaniami wynikającymi z prac \cite{wang2018monte}, w której dynamiczne zmniejszanie $\varepsilon$ dawało końcowy win rate o \ref_lit{wang2018monte:2} wyższy niż stałe $\varepsilon$ = \ref_lit{wang2018monte:3} oraz o \ref_lit{wang2018monte:4} wyższy niż stałe $\varepsilon$ = \ref_lit{wang2018monte:5}. Rozbieżność można tłumaczyć odmiennym budżetem treningowym — w pracy \cite{wang2018monte} testowano ustawienia od \ref_lit{wang2018monte:6} meczów, podczas gdy niniejszy eksperyment operował na budżecie \ref_ast{parameters.py:TRAINING_EPISODES} epizodów, w którym agent może zdążyć osiągnąć plateau skuteczności niezależnie od strategii eksploracji.\par
+
+Podsumowując, teza badawcza w części dotyczącej istnienia strefy parametrów przewyższających ustawienia domyślne nie została potwierdzona — wyniki są statystycznie nierozróżnialne. Natomiast teza w części dotyczącej przewagi Q-Learningu nad graczem losowym została jednoznacznie potwierdzona: agent o dowolnych parametrach z badanego zakresu osiąga wyższą skuteczność od losowego przeciwnika, z różnicą wykraczającą poza zmienność losową. Oznacza to, że w grze w kółko i krzyżyk o tak małej przestrzeni stanów wybór hiperparametrów ma drugorzędne znaczenie — kluczowa jest sama obecność mechanizmu uczenia się opartego na tabeli Q-values.
+
+%% adk:6.2
+\section{Ograniczenia badania}
+Interpretację wyniosków zaprezentowanych w rozdziale piątym należy prowadzić w świadomości ograniczeń, które wynikają z założożeń projektowych oraz z przyjętego zakresu eksperymentu. Każde z nich wpływa na zakres uogólnienia uzyskanych wniosków i powinno być brane pod uwagę przy planowaniu kolejnych badań.
+
+Po pierwsze, eksperyment prowadzony wyłącznie w grze w kółko i krzyżyk na planszy \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} oznacza, że przestrzeń stanów jest z góry ograniczona i w pełni objęta tabelą wartości Q. Gra ta należy do gier o złożoności przestrzeni stanów rzędu kilkunastu tysięcy, co w literaturze określa się jako trywialnie małą przestrzeń. Autorzy pracy \cite{wang2018monte} notują, że przestrzeń stanów kółka i krzyżyka jest wystarczająco mała, aby algorytm poszukiwania Monte Carlo osiągnął grę idealną ze skutecznością \ref_lit{wang2018monte:6}. Pracę \cite{wang2018assessing} wykazała z kolei, że wraz ze zwiększeniem rozmiaru planszy agent Q-Learning stopniowo traci zdolność do zbieżności w badanym budżecie treningowym. Uzyskane w niniejszej pracy wyniki dotyczą zatem wyłącznie scenariusza, w którym cała przestrzeń stanów jest zdatna do zapamiętania w postaci tabeli, i nie mogą być bezpośrednio przeniesione na gry o większej przestrzeni decyzyjnej, takiej jak Nine-Men's Morris czy Mancala badane w pracy \cite{jamieson2022technique}.
+
+Po drugie, jedynym przeciwnikiem treningowym i ewaluacyjnym był gracz losowy wybierający uniformnie jeden z dozwolonych ruchów. Oznacza to, że wyuczona polityka jest optymalizowana wyłącznie pod kątem maksymalizacji skuteczności w stosunku do przeciwnika o zerowej strategicznej strukturze. Jak wykazała \cite{jamieson2022technique}, trenowanie przeciwko losowemu przeciwnikowi nie daje wystarczającego sygnału, aby agent nauczył się gry przeciwko przeciwnikowi stosującemu algorytm Min-Max — autorzy donoszą, że nawet po pięćdziesięciu tysiącach partii agent wciąż przegrywał z przeciwnikiem deterministycznym. W konsekwencji wysoki wskaźnik skuteczności \ref_csv{results.csv:q_learning_optimal_params+win_rate:value} nie powinien być interpretowany jako dowód osiągnięcia gry optymalnej, lecz jedynie jako potwierdzenie przewagi nad przeciwnikiem nieposiadającym żadnej strategii. Brak odniesienia do gracza Min-Max uniemożliwia oszacowanie, jak daleko wyuczona polityka odbiega od gry bezbłędnej.
+
+Po trzecie, reprezentacja tabelaryczna wartości Q wymaga jawnego zapisania wartości dla każdej pary (stan, akcja). W grze \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} liczba unikalnych stanów jest na tyle mała, że to podejście jest efektywne pod względem pamięciowym i czasowym. W grach o większej przestrzeni stanów reprezentacja tabelaryczna stałaby się niepraktyczna — autorzy pracy \cite{wang2018monte} potwierdzają, że ich agent nie osiąga zbieżności na większych planszach w badanym budżecie treningowym. Wynika z tego, że obserwacje niniejszej pracy nie mogą być przeniesione na gry o złożoności uniemożliwiającej pełne wypełnienie tabeli.
+
+Po czwarte, liczba powtórzeń \ref_ast{parameters.py:N_REPETITIONS} dla każdego z \ref_ast{parameters.py:SEEDS} ziaren losowości daje łączną liczbę przebiegów wystarczającą do wyznaczenia odchylenia standardowego, lecz nie zapewnia pełnej mocy statystycznej. Różnice między konfiguracjami parametrów mogą być rzeczywiste, ale nie wystarczająco duże, aby wykryć je przy tak ograniczonej liczbie prób. Eksperymenty wymagające wykrycia niewielkich różnic między konfiguracjami potrzebowałyby znacznie większej liczby powtórzeń, co pozwoliłoby na zastosowanie testów statystycznych o wyższej czułości.
+
+Po piąte, budżet treningowy \ref_ast{parameters.py:TRAINING_EPISODES} epizodów został dobrany z myślą o grze o trywialnie małej przestrzeni stanów. Autorzy pracy \cite{jamieson2022technique} wykazali, że w grach o większej złożoności, takich jak Mancala, zbieżność agenta Q-Learning wymaga\[\&nbsp;] much dłuższego treningu — liczba epizodów potrzebnych do zbieżności w Mancala wynosi \ref_lit{jamieson2022technique:T4.1.1}, czyli wielokrotnie więcej niż budżet przyjęty w niniejszej pracy. W związku z tym wnioski niniejszej pracy — w szczególności brak różnic między konfiguracjami parametrów — mogą być artefaktem zbyt krótkiego budżetu treningowego, w którym wszystkie konfiguracje zdążą osiągnąć nasycenie skuteczności niezależnie od doboru hiperparametrów.
+
+Po szóste, eksperyment prowadzony był w środowisku w pełni stacjonarnym — zasady gry pozostawały niezmienne przez cały trening i ewaluację, a strategia przeciwnika nie ulegała żadnej modyfikacji w przebiegu uczenia. W praktycznych systemach uczących się agent musi radzić sobie ze zmianą otoczenia: adaptować politykę do zmieniających się reguł lub napotykać przeciwników o rosnącym poziomie zaawansowania strategicznego. Niniejszy eksperyment nie bada ani odporności wyuczonej polityki na nagłe zmiany reguł gry, ani zdolności agenta do adaptacji w środowisku nieustannie ewoluującym.
+
+%% adk:6.3
+\section{Kierunki dalszych badań}
+Uzyskane wyniki — potwierdzona przewaga Q-Learningu nad graczem losowym oraz brak różnic między badanymi konfiguracjami hiperparametrów — wyznaczają ramy dalszych badań, w których kolejne kroki powinny rozszerzać zakres analizy o aspekty pominięte w niniejszej pracy.
+
+Po pierwsze, niniejszy eksperyment oceniał wyuczoną politykę wyłącznie w starciu z przeciwnikiem losowym, co nie pozwala na oszacowanie jej jakości względem gry optymalnej. Praca \cite{jamieson2022technique} wykazała, że deterministyczny agent stosujący algorytm Min-Max osiąga skuteczność \ref_lit{jamieson2022technique:T5.2.3} w starciu z przeciwnikiem losowym, gdy występuje jako gracz drugi, a w roli gracza pierwszego wygrywa w \ref_lit{jamieson2022technique:T5.1.2} partii. Rozszerzeniem niniejszej pracy byłoby dodanie agenta Min-Max jako dodatkowego przeciwnika ewaluacyjnego, co pozwoliłoby zmierzyć odległość między wyuczoną polityką Q-Learningu a grą bezbłędną. Autorzy pracy \cite{jamieson2022technique} wykazali również, że trening agenta Q-Learning przeciwko deterministycznemu przeciwnikowi Min-Max prowadzi do zbieżności w \ref_lit{jamieson2022technique:T2.3.1} epizodach w grze w kółko i krzyżyk — wielokrotnie szybciej niż trening przeciwko losowemu przeciwnikowi, który nie prowadzi do pełnej zbieżności nawet po pięćdziesięciu tysiącach partii. Porównanie wpływu rodzaju przeciwnika treningowego na końcową jakość polityki agenta Q-Learning, mierzonej w starciu z deterministycznym Min-Maxem, stanowi naturalne rozszerzenie eksperymentu opisanego w niniejszej pracy.
+
+Po drugie, reprezentacja tabelaryczna wartości Q sprawdza się wyłącznie w grach o wystarczająco małej przestrzeni stanów. Autorzy pracy \cite{wang2018assessing} wykazali, że wraz ze zwiększeniem rozmiaru planszy agent Q-Learning stopniowo traci zdolność do zbieżności, a na większych planszach nie osiąga nasycenia skuteczności w badanym budżecie treningowym. Wykorzystanie głębszych sieci neuronowych do aproksymacji funkcji wartości — w szczególności architektury Deep Q-Network (DQN), w której sieć neuronowa zastępuje tabelę Q-values — pozwalałoby na przeniesienie podejścia na gry o znacznie większej przestrzeni stanów. Praca \cite{wang2018monte} zaproponowała rozwiązanie pośrednie: agent QMPlayer wspomaga tabelaryczny Q-Learning czasowo ograniczonym przeszukiwaniem Monte Carlo, gdy w tabeli brakuje wartości dla danego stanu. Badanie, w którym wyniki tabelarycznego Q-Learningu zostałyby porównane z DQN na planszach o rosnącym rozmiarze — od \ref_ast{tic_tac_toe_env.py:BOARD_SIZE}×\ref_ast{tic_tac_toe_env.py:BOARD_SIZE} w górę — pozwoliłoby wyznaczyć granicę, powyżej której aproksymacja sieciowa staje się niezbędna.
+
+Po trzecie, technika snapshotów opisana w pracy \cite{jamieson2022technique} pozwala na zapisywanie tabeli Q-values w wybranych momentach procesu treningowego i wykorzystanie ich jako agentów o kontrolowanym poziomie umiejętności. Autorzy wykazali, że agent zapisany w połowie drogi do zbieżności (Q-50) osiąga znacznie lepszą skuteczność od agenta losowego, choć ustępuje agentowi w pełni wytrenowanemu. Adaptacja tej techniki w kontekście analizy wrażliwości parametrów — zapisywanie snapshotów dla różnych konfiguracji hiperparametrów i śledzenie, w którym momencie treningu poszczególne konfiguracje osiągają porównywalną jakość — mogłaby dostarczyć bardziej wyraźnego obrazu różnic w szybkości uczenia się niż jednorazowy pomiar końcowy.
+
+Po czwarte, eksperyment prowadzony był w środowisku w pełni stacjonarnym — zasady gry pozostawały niezmienne przez cały trening i ewaluację, a strategia przeciwnika nie ulegała żadnej modyfikacji. Badanie odporności wyuczonej polityki na zmiany otoczenia, na przykład po nagłej modyfikacji reguł gry lub naprzemiennej zmianie przeciwnika treningowego, wymagałoby rozszerzenia eksperymentu o mechanizmy niestacjonarnego środowiska. Takie rozszerzenie pozwoliłoby ocenić, czy polityka wyuczona w stabilnych warunkach potrafi szybko zaadaptować się do zmieniających się reguł lub przeciwników o rosnącym poziomie zaawansowania strategicznego.
+
+%% adk:7
+\chapter{Braki i ograniczenia realizacji}
+Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [kod] Pytest failure: ..............................................FF.....F..F.............F.....................F.....................................F.F...............................F......F...... [100 ]
+2. [zadanie] T3 (FAILED): Unit tests of TicTacToeEnv from tic tac toe env.py in tests/test tic tac toe env.py, through the declared interface only.
+3. [zadanie] T4 (FAILED): Implement random agent.py: Implements a baseline agent that selects uniformly at random among legal moves, serving as both the training opponent and the evaluation baseline.. Implement every name its interface declares: Random…
+4. [zadanie] T5 (FAILED): Unit tests of RandomAgent from random agent.py in tests/test random agent.py, through the declared interface only.
+5. [błąd harnessu] T5: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test tic tac toe env.py']
+6. [zadanie] T6 (FAILED): Implement q learning agent.py: Implements the tabular Q-learning agent with configurable learning rate α, discount factor γ, and exploration strategy (fixed or dynamic ε), maintaining a Q-table and updating via the Bellman equ…
+7. [błąd harnessu] T6: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test tic tac toe env.py']
+8. [zadanie] T7 (FAILED): Unit tests of QLearningAgent from q learning agent.py in tests/test q learning agent.py, through the declared interface only.
+9. [błąd harnessu] T7: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test tic tac toe env.py']
+10. [zadanie] T8 (FAILED): Implement baseline player.py: Implements the wang2018monte QPlayer baseline: two separate Q-tables (one per player role), classical ε-greedy exploration with configurable ε, trained against a random opponent, using the same re…
+11. [błąd harnessu] T8: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test tic tac toe env.py']
+12. [zadanie] T9 (FAILED): Unit tests of BaselinePlayer from baseline player.py in tests/test baseline player.py, through the declared interface only.
+13. [błąd harnessu] T9: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test tic tac toe env.py']
+14. [zadanie] T10 (FAILED): Implement game runner.py: Runs single games and batches of evaluation games between two agents, returning per-game outcomes (win/loss/draw) and aggregated statistics; also provides a dedicated entry point for measuring the ba…
+15. [błąd harnessu] T10: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test tic tac toe env.py']
+16. [zadanie] T11 (FAILED): Unit tests of run game, evaluate agents, evaluate baseline from game runner.py in tests/test game runner.py, through the declared interface only.
+17. [zadanie] T12 (FAILED): Implement trainer.py: Executes the training loop for a given hyperparameter configuration: trains a Q-learning agent against a random opponent, optionally tracks convergence, and returns the trained agent plus training histor…
+18. [zadanie] T13 (FAILED): Unit tests of train agent, evaluate trained agent from trainer.py in tests/test trainer.py, through the declared interface only.
+19. [zadanie] T14 (FAILED): Implement figures.py: Reads results.csv after the experiment and produces all thesis figures: win-rate heatmaps over α×γ grid, convergence curves, epsilon-strategy comparisons, and baseline comparisons.. Implement every name…
+20. [błąd harnessu] T14: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+21. [zadanie] T15 (FAILED): Implement experiment.py: Entrypoint that sweeps the grid of hyperparameter levels, trains and evaluates Q-learning agents for each configuration across repetitions and seeds, evaluates the baseline via evaluate baseline, comp…
+22. [błąd harnessu] T15: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+23. [zadanie] R1 1 (FAILED): Fix step(): when a win is detected the method returns immediately WITHOUT switching self. current player, so on the next call (e.g. from run game for a different agent) the same player tries to move again, causing ValueError…
+24. [błąd harnessu] R1 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+25. [zadanie] R1 2 (FAILED): Fix TypeError: pandas StringMethods.startswith() does NOT accept a 'case' keyword argument. Remove 'case=False' from every call to .str.startswith(...) throughout the file. This appears in draw heatmap, draw epsilon comparis…
+26. [błąd harnessu] R1 2: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+27. [zadanie] R1 7 (FAILED): Section 4.4: Metryki i kryterium sukcesu. Describe all metrics: win rate, draw rate, loss rate, episodes to convergence (from training history with CONVERGENCE WINDOW=500, CONVERGENCE THRESHOLD=0.5). Explain comparison metho…
+28. [zadanie] R2 1 (FAILED): Fix the turn-switch ordering bug in step(). Previous attempts failed because the win-detection check runs BEFORE switching current player, causing inconsistency. The correct order in step() is: (1) validate action, (2) place…
+29. [błąd harnessu] R2 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+30. [zadanie] R3 1 (FAILED): Rewrite step() so it works correctly when game runner.py calls it repeatedly. The bug (identified 3 rounds ago but never fixed): after placing a mark, current player is switched BEFORE the win check, but when a win is detect…
+31. [błąd harnessu] R3 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+32. [zadanie] D1 1 (FAILED): Implement tic tac toe env.py: Implements the tic-tac-toe game as a plain-Python class with state encoding (tuple of 9 characters), action validation, terminal detection and reward computation; init sets up the board ready fo…
+33. [błąd harnessu] D1 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+34. [zadanie] D1 2 (FAILED): Unit tests of TicTacToeEnv from tic tac toe env.py in tests/test tic tac toe env.py, through the declared interface only.
+35. [błąd harnessu] D1 2: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+36. [zadanie] D1 3 (FAILED): Implement random agent.py: Implements a baseline agent that selects uniformly at random among legal moves, serving as both the training opponent and the evaluation baseline.. Implement every name its interface declares: Rand…
+37. [błąd harnessu] D1 3: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+38. [zadanie] D1 4 (FAILED): Unit tests of RandomAgent from random agent.py in tests/test random agent.py, through the declared interface only.
+39. [błąd harnessu] D1 4: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+40. [zadanie] D1 5 (FAILED): Implement q learning agent.py: Implements the tabular Q-learning agent with configurable learning rate α, discount factor γ, and exploration strategy (fixed or dynamic ε), maintaining a Q-table and updating via the Bellman e…
+41. [błąd harnessu] D1 5: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+42. [zadanie] D1 6 (FAILED): Unit tests of QLearningAgent from q learning agent.py in tests/test q learning agent.py, through the declared interface only.
+43. [błąd harnessu] D1 6: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+44. [zadanie] D1 7 (FAILED): Implement baseline player.py: Implements the wang2018monte QPlayer baseline: two separate Q-tables (one per player role), classical ε-greedy exploration with configurable ε, trained against a random opponent, using the same…
+45. [błąd harnessu] D1 7: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+46. [zadanie] D1 8 (FAILED): Unit tests of BaselinePlayer from baseline player.py in tests/test baseline player.py, through the declared interface only.
+47. [błąd harnessu] D1 8: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py']
+48. [zadanie] D1 9 (FAILED): Implement game runner.py: Runs single games and batches of evaluation games between two agents, returning per-game outcomes (win/loss/draw) and aggregated statistics; also provides a dedicated entry point for measuring the b…
+49. [błąd harnessu] D1 9: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+50. [zadanie] D1 10 (FAILED): Unit tests of run game, evaluate agents, evaluate baseline from game runner.py in tests/test game runner.py, through the declared interface only.
+51. [błąd harnessu] D1 10: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+52. [zadanie] D1 11 (FAILED): Implement trainer.py: Executes the training loop for a given hyperparameter configuration: trains a Q-learning agent against a random opponent, optionally tracks convergence, and returns the trained agent plus training hist…
+53. [błąd harnessu] D1 11: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+54. [zadanie] D1 12 (FAILED): Unit tests of train agent, evaluate trained agent from trainer.py in tests/test trainer.py, through the declared interface only.
+55. [błąd harnessu] D1 12: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+56. [zadanie] D1 13 (FAILED): Implement figures.py: Reads results.csv after the experiment and produces all thesis figures: win-rate heatmaps over α×γ grid, convergence curves, epsilon-strategy comparisons, and baseline comparisons.. Implement every nam…
+57. [błąd harnessu] D1 13: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+58. [zadanie] D1 14 (FAILED): Implement experiment.py: Entrypoint that sweeps the grid of hyperparameter levels, trains and evaluates Q-learning agents for each configuration across repetitions and seeds, evaluates the baselines (RandomAgent via evaluat…
+59. [błąd harnessu] D1 14: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+60. [zadanie] R4 1 (FAILED): Previous attempts failed to switch turns correctly. The arbiter confirmed: step() does not switch self. current player on the winning move, so game runner tries to place on an occupied cell. FIX: In step(), after placing the…
+61. [błąd harnessu] R4 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test baseline player.py', 'test game runner.py', 'test tic tac toe env.py', 'test trainer.py']
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

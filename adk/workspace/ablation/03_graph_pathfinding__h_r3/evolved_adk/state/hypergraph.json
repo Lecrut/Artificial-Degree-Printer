@@ -1,0 +1,1640 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Central repository for all research parameters: grid sizes, obstacle densities, WA* weight levels, number of repetitions, seeds, metric labels, and smoke-test overrides. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "grid_env.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement grid_env.py: Provide a uniform interface to grid generation and coordinate representation for the experiment, wrapping the existing core.py generator. Implement every name its interface declares: generate_grid, find_start_goal.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "weighted_astar.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement weighted_astar.py: Implement Weighted A* pathfinding on 8-connected grids with configurable octile heuristic weight w, returning the path cost, number of expanded nodes, and the path itself. Implement every name its interface declares: octile_heuristic, weighted_astar.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "V1_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): On line `h0: float = weight * octile_heuristic(dx, dy)`, the initial priority for the start node is set to w·h(start,goal) rather than the standard f = g + w·h = 0 + w·h(start,goal), which happens to be numerically identical only when g(start)=0. However, the more critical issue is that identical cost_ratio and expansion_ratio values appear across multiple distinct weight levels in the results CSV. For example, at grid_size=128 density=0.1, weights 1.25, 1.5 and 2.0 all yield cost_ratio 1.009627569587714 and expansion_ratio 0.009237050016485934. The same pattern holds for grid_size=32 density=0.1 (weights 1.1–2.0), grid_size=32 density=0.3 (w"
+          ],
+          "version": "73250346d151"
+        },
+        {
+          "task_id": "REPLAN",
+          "issues": [
+            "Interface of weighted_astar.py changed by the re-plan."
+          ]
+        },
+        {
+          "task_id": "V2_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): On line `h0: float = weight * octile_heuristic(dx, dy)`, the initial priority for the start node is set to w·h(start,goal) rather than the standard f = g + w·h = 0 + w·h(start,goal), which happens to be numerically identical only when g(start)=0. However, the more critical issue is that identical cost_ratio and expansion_ratio values appear across multiple distinct weight levels in the results CSV. For example, at grid_size=128 density=0.1, weights 1.25, 1.5 and 2.0 all yield cost_ratio 1.009627569587714 and expansion_ratio 0.009237050016485934. The same pattern holds for grid_size=32 density=0.1 (weights 1.1–2.0), grid_size=32 density=0.3 (w"
+          ],
+          "version": "a4cc6736da8b"
+        },
+        {
+          "task_id": "V2_M2",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): On siatkach 32×32 przy gęstości 0.1, wagi 1.1, 1.25, 1.5 i 2.0 dają identyczne wartości expansion_ratio (0.03622932595814518) i cost_ratio (1.0). Analogicznie: 128×0.1 dla wag 1.25/1.5/2.0 (expansion 0.009237…); 32×0.3 dla wag 1.1–2.0 (expansion 0.05154256178323373); 64×0.1 dla wag 1.5/2.0 (expansion 0.01857383169599466). Różne wagi heurystyki na tej samej siatce powinny w ogólnym przypadku prowadzić do innego porządku rozszerzeń i innych kosztów. Rozrozstrzygnięcie: albo (a) implementacja nie skaluje heurystyki wagą w pętli głównej (tylko przy inicjalizacji węzła startowego), albo (b) na tych rozmiarach i gęstościach ścieżka wzdłuż FRONTIER "
+          ],
+          "version": "a4cc6736da8b"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R4_2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "evaluator.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement evaluator.py: Orchestrate the full experimental sweep: for each grid configuration and weight level, generate grids, run Dijkstra (baseline via core.search_grid) and Weighted A*, compute per-instance metrics, and aggregate over repetitions and seeds into results.csv. Implement every name its interface declares: run_experiment.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T7",
+          "issues": [
+            "NOT_IMPLEMENTED [evaluator.py]: still without an implementation (only a stub body): run_experiment"
+          ],
+          "version": "32f7371bf34d"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [evaluator.py > run_experiment]: On line `if math.isinf(dijkstra_cost) or astar_cost is None:` the code only checks whether `dijkstra_cost` is infinity but not whether it is `None`, while separately checking `astar_cost is None` but not whether it is infinity. If `search_grid` returns `None` for cost (indicating failure), comparing or dividing by `None` will raise a TypeError or produce an undefined result; if `astar_cost` is infinity the cost_ratio becomes infinity rather than being skipped as the docstring requires ('If either algorithm fails to find a path (cost is None or cost is infinity), that instance is skipped'). Fix: Guard against both `None` and infinity for each cost independently: skip the instance when `dijkstra_cost` is None or infinite, or when `astar_cost` is None or infinite. (the tests pass; this is what they do not check — keep the pl"
+          ],
+          "version": "0b2746bb7b89"
+        },
+        {
+          "task_id": "V2_M3",
+          "issues": [
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Rozdział 4 i 5 konfrontują wyniki ważonego A* (WA*) z osiągnięciami uczonego A* (TransPath: 4× redukcja rozszerzeń, <0.3% wzrost kosztu; UPath: 2.2× redukcja, ~3% wzrost kosztu). TransPath i UPath używają however czystego A* (waga 1.0) jako punktu odniesienia rozszerzeń, podczas gdy niniejsza praca używa Dijkstry (ekspansja wszystkich węzłów w promieniu). Bez porównania WA*(w) vs A*(octile) na tych samych siatkach nie jest możliwa bezpośrednia konfrontacja z liczbami literatury — stosunekWA*/Dijkstra = 0.037 nie odpowiada stosunkowi WA*/A*, który jest jedyną miarą porównywalną z TransPath/UPath. What is needed: Dodać do eksperymentu pomiar czystego A* z heurystyką oktylową (waga 1.0) na tych samych siatkach i ziarnach losowości, zapisując expansion_ratio_wzgledem_A* i co"
+          ],
+          "version": "bfcfcb4e2434"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T7_FIX2"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Read results.csv and produce publication-quality figures showing the trade-off between expansion ratio and cost ratio across weight levels and obstacle densities. Implement every name its interface declares: create_figures.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > create_figures]: The docstring specifies the y-axis should show 'median expansion_ratio' (and median cost_ratio), but the plotting code computes the arithmetic mean via weight_data['value'].mean() instead of the median. Fix: Replace .mean() with .median() when computing the bar heights so the figures display the median as the docstring promises. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT metric_mismatch [figures.py > create_figures]: The CSV contains a pre-computed std_dev column (per the docstring), but the plotting code ignores it and instead computes std using pandas' default ddof=1 sample standard deviation across whatever rows happen to share the same (weight, density, metric) group. This yields a different error-bar value than the one recorded in the CSV and is inconsistent when only one run exists (producing std=0 via the len check rather than reading the stored std_dev). Fix: Use the std_dev column from the CSV to draw error bars instead of recomputing standard deviation from the value column. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "2dabf1b34d98"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T6_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "core.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_M2",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): search_grid returns (cost, expanded) but the docstring claims (path_cost, expanded_nodes) or (inf, expanded_nodes) — there is no path returned. Meanwhile weighted_astar returns (cost, expanded, path). This asymmetry is fine for the experiment (only cost and expanded are needed), but the thesis in section 2.1 describes Dijkstra as also producing a path ('znalezienie ścieżki optymalnej — koszt znalezionej ścieżki od s do t jest minimalny'), implying a path is reconstructed. The code never reconstructs it. What is needed: This is a documentation mismatch in the code, not a thesis error. The thesis describes Dijkstra's algorithmic guarantee, not "
+          ],
+          "version": "5197c995eebd"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R4_1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_grid_env.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_grid, find_start_goal from grid_env.py in tests/test_grid_env.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_weighted_astar.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of octile_heuristic, weighted_astar from weighted_astar.py in tests/test_weighted_astar.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ TestOctileHeuristic.test_sign_irrelevant _________________________________________________________________________________________________________________________________\ntests/test_weighted_astar.py:50: in test_sign_irrelevant\nassert octile_heuristic(-4, 3) == pytest.approx(octile_heuristic(4, 3))\nE assert 1.3431457505076194 == 5.242640687119286 ± 5.2e-06\nE\nE comparison failed\nE Obtained: 1.3431457505076194\nE Expected: 5.242640687119286 ± 5.2e-06\nFAILED tests/test_weighted_astar.py::TestOctileHeuristic::test_sign_irrelevant - assert 1.3431457505076194 == 5.242640687119286 ± 5.2e-06\n1 failed, 28 passed in 0.12s"
+          ],
+          "version": "771c2e2c026b"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ TestOctileHeuristic.test_sign_irrelevant _________________________________________________________________________________________________________________________________\ntests/test_weighted_astar.py:34: in test_sign_irrelevant\nassert octile_heuristic(-4, 3) == pytest.approx(octile_heuristic(4, 3))\nE assert 1.3431457505076194 == 5.242640687119286 ± 5.2e-06\nE\nE comparison failed\nE Obtained: 1.3431457505076194\nE Expected: 5.242640687119286 ± 5.2e-06\nFAILED tests/test_weighted_astar.py::TestOctileHeuristic::test_sign_irrelevant - assert 1.3431457505076194 == 5.242640687119286 ± 5.2e-06\n1 failed, 28 passed in 0.12s"
+          ],
+          "version": "54c8a52d48ba"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and weighted_astar.py wrong: The interface correctly states that only absolute values of dx and dy matter and the sign is irrelevant. The implementation fails to take absolute values before applying the formula: `max(dx, dy) + SQRT2_MINUS_1 * min(dx, dy)` with dx=-4, dy=3 yields max(-4,3)+0.4142*min(-4,3) = 3 + 0.4142*(-4) ≈ 1.34 instead of the correct max(4,3)+0.4142*min(4,3) = 4 + 0.4142*3 ≈ 5.24. The implementation must apply `abs()` to both dx and dy at the start of the function body (e.g., `dx = abs(dx); dy = abs(dy)`) before computing the formula, as the docstring promises."
+          ]
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ TestOctileHeuristic.test_sign_irrelevant _________________________________________________________________________________________________________________________________\ntests/test_weighted_astar.py:36: in test_sign_irrelevant\nassert octile_heuristic(-dx, -dy) == pytest.approx(expected)\nE assert -4.656854249492381 == 5.242640687119286 ± 5.2e-06\nE\nE comparison failed\nE Obtained: -4.656854249492381\nE Expected: 5.242640687119286 ± 5.2e-06\nFAILED tests/test_weighted_astar.py::TestOctileHeuristic::test_sign_irrelevant - assert -4.656854249492381 == 5.242640687119286 ± 5.2e-06\n1 failed, 28 passed in 0.13s"
+          ],
+          "version": "d9a1e602d55f"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu (porównanie WA* z heurystyką oktylową vs. Dijkstra), teza badawcza i kryterium sukcesu, zakres pracy",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, zastosowania w robotyce i grach, wyzwanie dużych przestrzeni siatkowych z przeszkodami",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.1 — „na obszerzym zbiorze instancji” — błąd ortograficzny: „obszerzym” to staropolska forma; we współczesnej polszczyźnie poprawna forma narzędnika przymiotnika „szeroki” to „obszernym” (z „n” po „sz”). — Zastąpić „obszerzym” przez „obserwnym” — tj. poprawnie: „na obszernym zbiorze instancji”."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.1 zawiera wtrącone, anglojęzyczne odnośniki tekstowe w treści zdania: „nawet czterokrotnie przy wzroście kosztu ścieżki o ułamek procenta 4x [kirilenko2022transpath]” — fragment „4x [kirilenko2022transpath]” jest redundancją i brzmieniem nie中文 — poprawna forma to wyłącznie \\cite{kirilenko2022transpath}; podobnie „do 2.2 [ananikian2026upath] razy przy wzroście kosztu o 3% [ananikian2026upath]\\%” — podwójne cytowanie z surowym odnośnikiem w treści. — Usunąć wtrącone odnośniki tekstowe z treści zdań, zostawiając wyłącznie poprawne \\cite{...}: zdanie powinno brzmielić „…redukują wysiłek obliczeniowy A* nawet czterokrotnie przy wzroście kosztu ścieżki o ułamek procenta \\cite{kirilenko2022transpath}. Ananikian i in. rozwinęli tę ideę w systemie UPath, osiągając redukcję rozszerzeń do 2,2 raza przy wzroście kosztu o 3% \\cite{ananikian2026upath}).”"
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.3 — „Przegląd identyfikuje ograniczenia istniejących podejść, w szczególności zależność nowoczesnych metod od wyszkolonych modeli uczenia maszynowego i zasobów obliczeniowych akceleracyjnych” — słowo „wyszkolonych” jest kalką z angielskiego „trained”. W polszczyźnie w odniesieniu do modeli uczenia maszynowego naturalne jest „wytrenowanych” lub „wyuczonych” — „wyszkolonych” odnosi się do ludzi (szkolenie zawodowe), nie do modeli statystycznych. To samo slovo pojawia się w sekcji 1.1 („sieć transformatorową wyszkoloną na obszerzym zbiorze instancji”) i 1.2 („wymagają wyszkolonych modeli uczenia maszynowego”). — Zastąpić „wyszkolonych” przez „wytrenowanych” lub „wyuczonych” konsekwentnie w całym tekście (sekcja 1.1: „sieć transformatorową wytrenowaną na obszerzym zbiorze instancji”; sekcja 1.2: „wymagają wytrenowanych modeli uczenia maszynowego”; sekcja 1.3: analogicznie)."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.1 — „na obszerzym zbiorze instancji” — błąd ortograficzny: „obszerzym” to staropolska forma; we współczesnej polszczyźnie poprawna forma narzędnika przymiotnika „szeroki” to „obszernym” (z „n” po „sz”). — Zastąpić „obszerzym” przez „obserwnym” — tj. poprawnie: „na obszernym zbiorze instancji”."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel, teza i zakres badawczy — Sformułowanie tezy: WA* z wagą redukuje liczbę rozszerzeń węzłów kosztem suboptymalności; kryterium sukcesu (expansion_ratio < 0.5 przy cost_ratio ≤ 1.2) i granice zakresu",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.2 — błąd ortograficzny: „liczba rozszerzeń rośnie szybciarnie” — słowo „szybciarnie” nie istnieje w polszczyźnie; poprawna forma to „szybiarnie” (od przymiotnika „szybki”, z przymiotnikową końcówką „-arnie” tworzącą przysłówek sposobu). — Zastąpić „szybciarnie” przez „szybiarnie”."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.2 — zdanie „Dla każdej kombinacji rozmiaru i gęstości przeprowadzono serię powtórzeń z kontrolowanymi ziarnami losowości, a dla każdej instancji uruchomiono pięć poziomów wagi heurystyki, od wartości neutralnej (reprodukującej klasyczny algorytm A* z heurystyką dopuszczalną) po wartość znacznie przewyższającą dopuszczalność heurystyki.” — opis zakresu wag jest nieprecyzyjny: „wartość neutralna (reprodukująca klasyczny algorytm A*)” sugeruje $w = 1$, ale w sekcji 1.2 wcześniej zapisano wagę jako $w > 1$. Zakres wag w wynikach to $\\{1{,}0; 1{,}1; 1{,}25; 1{,}5; 2{,}0\\}$, co oznacza, że $w = 1$ jest włączone do eksperymentu. Niespójność między definicją ($w > 1$) a zakresem eksperymentalnym ($w \\ge 1$). — Albo poprawić definicję w sekcji 1.2 na $w \\ge 1$ z wyjaśnieniem, że $w = 1$ odpowiada klasycznemu A* z heurystyką oktylową (heurystyka dopuszczalna), lub jasno zaznaczyć, że $w = 1$ jest punktem odniesienia (kontrolą), a prawdziwa waga WA* zaczyna się powyżej jedności."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.3 — „Przegląd identyfikuje ograniczenia istniejących podejść, w szczególności zależność nowoczesnych metod od wyszkolonych modeli uczenia maszynowego i zasobów obliczeniowych akceleracyjnych” — słowo „wyszkolonych” jest kalką z angielskiego „trained”. W polszczyźnie w odniesieniu do modeli uczenia maszynowego naturalne jest „wytrenowanych” lub „wyuczonych” — „wyszkolonych” odnosi się do ludzi (szkolenie zawodowe), nie do modeli statystycznych. To samo slovo pojawia się w sekcji 1.1 („sieć transformatorową wyszkoloną na obszerzym zbiorze instancji”) i 1.2 („wymagają wyszkolonych modeli uczenia maszynowego”). — Zastąpić „wyszkolonych” przez „wytrenowanych” lub „wyuczonych” konsekwentnie w całym tekście (sekcja 1.1: „sieć transformatorową wytrenowaną na obszerzym zbiorze instancji”; sekcja 1.2: „wymagają wytrenowanych modeli uczenia maszynowego”; sekcja 1.3: analogicznie)."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.2 — ostatni akapit sekcji: „Nie rozważano siatek trójwymiarowych, kosztów zróżnicowanych typename komórek ani algorytmów równoległych. celem nie jest też…” — zdanie zaczyna się od małej litery („celem” po kropce), co jest błędem interpunkcyjnym/ortograficznym. — Zastąpić „. celem” przez „. Celem” — Zdanie musi zaczynać się wielką literą."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura artykułu — Krótki przegląd rozdziałów artykułu i ich zawartości — roadmap guide reader through the paper",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.3 — narracyjna proza metatekstowa: cały rozdział 1.3 składa się z zapowiedzi tego, co „obejmuje”, „przegląda”, „prezentuje”, „formułuje” kolejne rozdziały, zamiast opisywać strukturę merytoryczną pracy. Typowe dla promotorowskiego返wu: „Artykuł obejmuje cztery kolejne części poza niniejszym wstępem. Rozdział~2 przeglądaje…”, „Rozdział~3 opisuje…”, „Rozdział~4 prezentuje…”, „Rozdział~5 formułuje…”. To klasyczny wzorzec „the text narrating itself” — zapowiedzi zamiast treści. Ten sam wzorzec powtarza się w czterech kolejnych akapitach z identyczną strukturą zdania. — Przepisać sekcję 1.3 tak, aby opisowała logikę struktury pracy — dlaczego Badany problem wymaga najpierw przeglądu literatury (ch. 2), potem formalizacji metody (ch. 3), eksperymentu (ch. 4) i wyciągnięcia wniosków (ch. 5) — a nie byle jakie streszczenie treści każdego rozdziału. Uniknąć szablonu „Rozdział N czasowniki…” — zamiast tego wskazać zależności między rozdziałami i to, co czytelnik z każdego z nich wyniesie."
+          ]
+        },
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.3 — „Przegląd identyfikuje ograniczenia istniejących podejść, w szczególności zależność nowoczesnych metod od wyszkolonych modeli uczenia maszynowego i zasobów obliczeniowych akceleracyjnych” — słowo „wyszkolonych” jest kalką z angielskiego „trained”. W polszczyźnie w odniesieniu do modeli uczenia maszynowego naturalne jest „wytrenowanych” lub „wyuczonych” — „wyszkolonych” odnosi się do ludzi (szkolenie zawodowe), nie do modeli statystycznych. To samo slovo pojawia się w sekcji 1.1 („sieć transformatorową wyszkoloną na obszerzym zbiorze instancji”) i 1.2 („wymagają wyszkolonych modeli uczenia maszynowego”). — Zastąpić „wyszkolonych” przez „wytrenowanych” lub „wyuczonych” konsekwentnie w całym tekście (sekcja 1.1: „sieć transformatorową wytrenowaną na obszerzym zbiorze instancji”; sekcja 1.2: „wymagają wytrenowanych modeli uczenia maszynowego”; sekcja 1.3: analogicznie)."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.3 — narracyjna proza metatekstowa: cały rozdział 1.3 składa się z zapowiedzi tego, co „obejmuje”, „przegląda”, „prezentuje”, „formułuje” kolejne rozdziały, zamiast opisywać strukturę merytoryczną pracy. Typowe dla promotorowskiego返wu: „Artykuł obejmuje cztery kolejne części poza niniejszym wstępem. Rozdział~2 przeglądaje…”, „Rozdział~3 opisuje…”, „Rozdział~4 prezentuje…”, „Rozdział~5 formułuje…”. To klasyczny wzorzec „the text narrating itself” — zapowiedzi zamiast treści. Ten sam wzorzec powtarza się w czterech kolejnych akapitach z identyczną strukturą zdania. — Przepisać sekcję 1.3 tak, aby opisowała logikę struktury pracy — dlaczego Badany problem wymaga najpierw przeglądu literatury (ch. 2), potem formalizacji metody (ch. 3), eksperymentu (ch. 4) i wyciągnięcia wniosków (ch. 5) — a nie byle jakie streszczenie treści każdego rozdziału. Uniknąć szablonu „Rozdział N czasowniki…” — zamiast tego wskazać zależności między rozdziałami i to, co czytelnik z każdego z nich wyniesie."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.3 — „Przegląd identyfikuje ograniczenia istniejących podejść, w szczególności zależność nowoczesnych metod od wyszkolonych modeli uczenia maszynowego i zasobów obliczeniowych akceleracyjnych” — słowo „wyszkolonych” jest kalką z angielskiego „trained”. W polszczyźnie w odniesieniu do modeli uczenia maszynowego naturalne jest „wytrenowanych” lub „wyuczonych” — „wyszkolonych” odnosi się do ludzi (szkolenie zawodowe), nie do modeli statystycznych. To samo slovo pojawia się w sekcji 1.1 („sieć transformatorową wyszkoloną na obszerzym zbiorze instancji”) i 1.2 („wymagają wyszkolonych modeli uczenia maszynowego”). — Zastąpić „wyszkolonych” przez „wytrenowanych” lub „wyuczonych” konsekwentnie w całym tekście (sekcja 1.1: „sieć transformatorową wytrenowaną na obszerzym zbiorze instancji”; sekcja 1.2: „wymagają wytrenowanych modeli uczenia maszynowego”; sekcja 1.3: analogicznie)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd literatury — Algorytmy Dijkstry i A*, heurystyka oktylowa, ważony A* i bounded-suboptimal search, metody uczenia heurystyk (TransPath, UPath, SLOPE), luki w badaniach",
+      "attempts": 4,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Algorytmy wyszukiwania na siatkach — Dijkstra i A* — formuły priorytetów, kolejność rozszerzeń węzłów, złożoność czasowa i przestrzenna, porównanie zachowania na siatkach 8-kierunkowych z przeszkodami",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.3 references \\ref{eq:astar-f} for the classical A* priority function, but no equation with that label is defined anywhere in the chapter. The A* priority function f(n) = g(n) + h(n) appears in section 2.1 as equation (1) but is not given a \\label. A reader following the cross-reference finds nothing. — Add \\label{eq:astar-f} to the A* priority equation in section 2.1 (the f(n) = g(n) + h(n) equation), so that the reference from section 2.3 resolves correctly."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Heurystyka oktylowa i jej właściwości — Wzór h_octile(n) = max(|dx|,|dy|) + (√2−1)·min(|dx|,|dy|), dowód dopuszczalności i spójności, porównanie z heurystyką Manhattana i euklidesową na siatkach o niejednorodnych kosztach ruchu",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.2 contains a mathematical contradiction in the admissibility argument. The text states: \"w otoczeniu braku przeszkód wartość h(n) pokrywa się z h*(n), co oznacza, że heurystyka ta nie zaniża szacowanego kosztu — jest to jej najważniejsza cecha wyróżniająca spośród alternatywnych funkcji oceny stosowanych na siatkach.\" First, \"nie zaniża\" (does not underestimate) is the definition of inadmissibility, not admissibility — it contradicts the property just proven. Second, \"najważniejsza cecha wyróżniająca\" (most important distinguishing feature) is factually wrong: Manhattan heuristic, Chebyshev heuristic, Euclidean heuristic, and many others are equally admissible; exactness on empty grids does not uniquely distinguish the octile heuristic. — Replace the passage with: \"W otoczeniu braku przeszkód wartość h(n) pokrywa się z h*(n), co oznacza, że heurystyka ta jest dokładnie niedoszacowana — jest to jej kluczowa cecha, wśród heurystyk geometrycznych wyróżniająca ją spośród np. heurystyki manhattańskiej czy euklidesowej, które na siatkach ośmiokierunkowych systematycznie zaniżają koszt.\""
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ważony A* i bounded-suboptimal search — Formuła WA* f(n)=g(n)+w·h(n), twierdzenie o ograniczeniu suboptymalności (cost ≤ w·optimal), porównanie z Focal Search, Weighted ARA*, i innymi podejściami bounded-suboptimal",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.3 references \\ref{eq:astar-f} for the classical A* priority function, but no equation with that label is defined anywhere in the chapter. The A* priority function f(n) = g(n) + h(n) appears in section 2.1 as equation (1) but is not given a \\label. A reader following the cross-reference finds nothing. — Add \\label{eq:astar-f} to the A* priority equation in section 2.1 (the f(n) = g(n) + h(n) equation), so that the reference from section 2.3 resolves correctly."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.3 reports PFS results from \\cite{duc2026probabilisti} as \"podnosi skuteczność z 44.3% [duc2026probabilisti] do 83.6% [duc2026probabilisti] i redukuje średnią liczbę rozszerzeń z 1 [duc2026probabilisti] do 748 [duc2026probabilisti].\" The phrase \"redukuje … z 1 do 748\" literally states an increase (from 1 to 748), contradicting the word \"redukuje\". The original state_of_the_art data reports \"mean penalized expansions from 1.902M to 748.0K\", so the correct values are ~1.9M to ~748K. The pointer-resolved values have lost the magnitude suffixes, but the text as written is nonsensical. — Rewrite the sentence with correct magnitudes and wording: \"Na łamigłówce N-Puzzle PFS podnosi skuteczność z 44,3% do 83,6% \\cite{duc2026probabilisti} i redukuje średnią liczbę rozszerzeń z około 1,9 miliona do około 748 tysięcy \\ref{duc2026probabilisti}.\""
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.3 uses \"wjakczasowe\" twice (\"algorytmy wszakczasowe\" and later \"podejście wszakczasowe\"). The established Polish term for \"anytime\" in the algorithms literature is \"algorytmy wszechczasowe\" or the borrowed English \"anytime\" italicised as a technical term. \"Wszakczasowy\" does not appear in standard Polish and reads as a typographical error or calque. Since both forms appear, the term must be standardised. — Replace all occurrences of \"wszakczasowe\"/\"wszachczasowe\" with the italicised borrowed term: \"algorytmy anytime\" or with the Polish \"algorytmy wszechczasowe\", chosen once and applied consistently throughout the thesis."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział 2 nie wykorzystano dostarczonych prac: veerapaneni2022nonblocking (Non-Blocking Batch A*, 2022), nezmolina2023using (Truncated Gaussian heuristics, 2023) i ahmadi2024resource (RCEBDA*, 2024) są wspomniane lub cytowane pobieżnie, ale nie zaprezentowano ich wkładu w stan wiedzy. Szczególnie: (1) Non-Blocking Batch A* łączy heurystykę NN z heurystyką klasyczną w bounded-suboptimal search — bezpośrednio dotyczy relacji między ważeniem heurystyki a efektywnością wyszukiwania; (2) Nez Molina 2023 formułuje, jak używać dopuszczalnych heurystyk (w tym geometrycznych) jako dolnych granic w uczeniu heurystyk — co jest kontekstem dla oceny, kiedy prosta heurystyka geometryczna (oktylowa) jest wystarczająca; (3) Ahmadi 2024 rozwiązuje wariant poszukiwania ścieżek z ograniczeniami zasobów — pokazuje zakres trudności w poszukiwaniu ścieżek poza standardowym modelem Dijkstry/A*. — W sekcji 2.3 lub 2.4 dodać krótki akapit (3–5 zdań na każdą pracę) charakteryzujący wkład Non-Blocking Batch A*, Truncated Gaussian heuristics i RCEBDA* w kontekście ograniczonej suboptymalności i heurystyk na siatkach, a następnie miejscu niniejszej pracy względem nich — jako prostego, nieuczącego się punktu odniesienia dla tych bardziej zaawansowanych podejść."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R3_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Nowoczesne metody uczenia heurystyk i luka badawcza — TransPath, UPath, SLOPE — uczenie heurystyk przez sieci neuronowe, wymagania GPU, problemy z generalizacją; paralelizacja A*; luka: brak prostego, powtarzalnego eksperymentu WA* vs Dijkstra na siatkach o kontrolowanej gęstości",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.4 announces coverage of SLOPE in its opening: \"Trzy podejścia — TransPath \\cite{...}, UPath \\cite{...} oraz architektura zrównoleglonego wyszukiwania opisana przez Burns i in. \\cite{...} — reprezentują kolejne iteracje tego nurtu.\" However, SLOPE \\cite{bokan2024slope} is listed in the literature pool and in the chapter's introductory paragraph (\"przedstawia nowoczesne metody uczenia heurystyk — TransPath, UPath i SLOPE\") but is never presented, discussed, or cited in section 2.4. This is a structural gap: the chapter promises SLOPE but does not deliver it. — Add a paragraph in section 2.4 presenting SLOPE \\cite{bokan2024slope}: its approach (learning an optimality rating to prune expansions, rather than a cost-to-go heuristic), its findings (SLOPEr achieves the lowest relative error in expanded nodes across eight map types), its evaluation domain (32×32 grids, eight domains), and its weaknesses acknowledged by the authors (small maps, simple architecture, no statistical spread, manual threshold tuning). Position it relative to TransPath and UPath as an orthogonal pruning approach. Also fix the opening sentence to say \"cztery podejścia\" or restructure."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział 2 nie wykorzystano dostarczonych prac: veerapaneni2022nonblocking (Non-Blocking Batch A*, 2022), nezmolina2023using (Truncated Gaussian heuristics, 2023) i ahmadi2024resource (RCEBDA*, 2024) są wspomniane lub cytowane pobieżnie, ale nie zaprezentowano ich wkładu w stan wiedzy. Szczególnie: (1) Non-Blocking Batch A* łączy heurystykę NN z heurystyką klasyczną w bounded-suboptimal search — bezpośrednio dotyczy relacji między ważeniem heurystyki a efektywnością wyszukiwania; (2) Nez Molina 2023 formułuje, jak używać dopuszczalnych heurystyk (w tym geometrycznych) jako dolnych granic w uczeniu heurystyk — co jest kontekstem dla oceny, kiedy prosta heurystyka geometryczna (oktylowa) jest wystarczająca; (3) Ahmadi 2024 rozwiązuje wariant poszukiwania ścieżek z ograniczeniami zasobów — pokazuje zakres trudności w poszukiwaniu ścieżek poza standardowym modelem Dijkstry/A*. — W sekcji 2.3 lub 2.4 dodać krótki akapit (3–5 zdań na każdą pracę) charakteryzujący wkład Non-Blocking Batch A*, Truncated Gaussian heuristics i RCEBDA* w kontekście ograniczonej suboptymalności i heurystyk na siatkach, a następnie miejscu niniejszej pracy względem nich — jako prostego, nieuczącego się punktu odniesienia dla tych bardziej zaawansowanych podejść."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metodyka — Opis implementacji WA* z heurystyką oktylową, generator siatek, protokół eksperymentu, metryki i parametry",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Implementacja algorytmów — Opis WA* (f(n)=g(n)+w·h_octile(n)), wzór heurystyki oktylowej, istniejący Dijkstra z core.py, struktura modułów i ich zależności",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1: the word 'kardiinalne' (should be 'kartezjańskie' or 'prostokątne') appears twice in section 3.1 and once in section 3.2 — this is not a Polish word. Additionally: 'funkcja ważonego algorytmu A* zwraca trójkę składającą się z kosztu znalezionej ścieżki (lub \\texttt{None}, gdy meta jest nieosiągalna)' — using raw code term 'None' in the thesis text. Also 'jedokierunkowych zależnościach' should be 'jednokierunkowych'. In section 3.2: 'kompromis między liczbą rozszerzeń aSuboptymalnością' — missing space. 'W eksperymentie' should be 'W eksperymencie'. 'Ważony algorytm A* rozszerza klasyczny algorytm A* o współczynnik wagowy' — 'rozszerza' is misleading (means 'expands' rather than 'extends'). — Replace all occurrences of 'kardiinalny/kardiinalne/kardiinalnych' with 'prostokątny/prostokątne/prostokątnych' (or 'kartezjański'). Replace '\\texttt{None}' with descriptive text: 'wartość brakująca'. Fix 'jedokierunkowych' → 'jednokierunkowych'. Add missing space in 'aSuboptymalnością' → 'a suboptymalnością'. Fix 'eksperymentie' → 'eksperymentie' → 'eksperymencie'. Replace 'rozszerza klasyczny algorytm A*' with 'rozszerza funkcjonalność klasycznego algorytmu A*' or 'stanowi rozszerzenie klasycznego algorytmu A*'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1: The thesis names seven code modules (Centralny moduł konfiguracyjny, Moduł bazowy, Moduł środowiska siatki, Moduł ważonego algorytmu A*, Moduł parametrów eksperymentu, Moduł ewaluatora eksperymentu, Moduł wizualizacji) and describes their internal responsibilities at code-level detail (what each function returns, what types it uses). The architecture description reads as a code tour mapping 1-to-1 onto the seven Python files rather than presenting the system design conceptually. Libraries are listed by name (numpy, pandas, matplotlib, seaborn) which is acceptable, but the module descriptions go far beyond what a methodology chapter needs. — Restructure the architecture description around the conceptual flow (configuration → grid generation → algorithm execution → evaluation → visualization) rather than listing code modules. Use the architecture diagram (already present) as the primary reference and describe the logical components, their inputs/outputs, and design rationale. Remove function-level return type descriptions. Keep library mentions brief. The goal is to describe the experiment system, not the codebase."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1: The text about the octile heuristic states: 'Heurystyka szacuje minimalny koszt dotarcia do mety przy założeniu braku przeszkód' followed by 'Aby heurystyka gwarantowała optymalność, musi spełniać dwa warunki: \\emph{dopuszczalność}... oraz \\emph{spójność}...' and then 'Odległość oktylowa spełnia oba warunki na siatce bez przeszkód przy wspomnianych kosztach ruchu'. This is inaccurate — the octile heuristic satisfies admissibility and consistency even on grids WITH obstacles (it ignores obstacles and thus underestimates the true cost). The claim 'na siatce bez przeszkód' incorrectly restricts the property. — Replace 'Odległość oktylowa spełnia oba warunki na siatce bez przeszkód przy wspomnianych kosztach ruchu, ponieważ każdy krok heurystyczny zaniża lub dokładnie odpowiada rzeczywistemu kosztowi pojedynczego kroku.' with: 'Odległość oktylowa spełnia oba warunki na siatce z przeszkodami przy wspomnianych kosztach ruchu, ponieważ heurystyka ignoruje przeszkody i szacuje koszt dolnej granicy — rzeczywista ścieżka może być dłuższa, nigdy krótsza od wartości heurystycznej.'"
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Rozdział 3 wymienia nazwy modułów oprogramowania jako strukturę opisu: 'architektura i zależności między modułami oprogramowania', oraz w sekcji 3.4 opisuje przepływ przez diagram z nazwami typów danych ('Wybór startu i mety', 'Algorytm Dijkstry'). Praca opisana jest jako lista modułów, nie jako konceptualny protokół. Brak formalnego pseudokodu obu algorytmów (WA* z wagą, Dijkstra) — rozdział opisuje implementację, ale nie formułuje algorytmu w sposób niezależny od kodu. Sekcja 3.1 nazywa konkretne wartości zmiennych implementacyjnych (c_card, c_diag), co jest OK dla metryki kosztu, ale brakuje formalnej definicji funkcji priorytetu f(n) = g(n) + w·h_octile(n) w języku matematycznym z wyjaśnieniem, jak waga modyfikuje zachowanie algorytmu (gwarantowana w-bound suboptymalność vs brak gwarancji). — Dodać do sekcji 3.1 formalny pseudokod obu algorytmów (WA* i Dijkstra) z matematyczną definicją funkcji priorytetową f(n) = g(n) + w·h_octile(n) i wyjaśnieniem, że przy w>1 algorytm traci dopuszczalność heurystyki, ale zyskuje gwarancję w-suboptymalności (koszt ścieżki ≤ w·koszt_optymalny — przy założeniu spójnej heurystyki oktylowej). Zamiast opisu zależności między modułami oprogramowania opisać konceptualny protokół eksperymentu: generator → solver referencyjny → solver badany → metryki → agregacja."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Generowanie siatek i parametry eksperymentu — Proces generowania siatek z przeszkodami (core.generate_obstacle_grid), semantyka gęstości, protokół ziaren losowości, rozmiary siatek, konfiguracja smoke-testu",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.2 (707 words) describes the grid generation and experiment protocol. The smoke-test description uses raw Python dict syntax for parameter values ({'NUM_REPEATS': 2, 'NUM_SEEDS': 2}). Additionally, the protocol section describes a Mermaid-style flowchart in raw text (Generator siatek -> Parametry: …) which is a code artifact, not a proper figure or description. — Replace the Mermaid-style text block with either a proper figure reference or a prose description of the flow. Replace the Python dict with readable text describing the smoke-test parameters."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1: the word 'kardiinalne' (should be 'kartezjańskie' or 'prostokątne') appears twice in section 3.1 and once in section 3.2 — this is not a Polish word. Additionally: 'funkcja ważonego algorytmu A* zwraca trójkę składającą się z kosztu znalezionej ścieżki (lub \\texttt{None}, gdy meta jest nieosiągalna)' — using raw code term 'None' in the thesis text. Also 'jedokierunkowych zależnościach' should be 'jednokierunkowych'. In section 3.2: 'kompromis między liczbą rozszerzeń aSuboptymalnością' — missing space. 'W eksperymentie' should be 'W eksperymencie'. 'Ważony algorytm A* rozszerza klasyczny algorytm A* o współczynnik wagowy' — 'rozszerza' is misleading (means 'expands' rather than 'extends'). — Replace all occurrences of 'kardiinalny/kardiinalne/kardiinalnych' with 'prostokątny/prostokątne/prostokątnych' (or 'kartezjański'). Replace '\\texttt{None}' with descriptive text: 'wartość brakująca'. Fix 'jedokierunkowych' → 'jednokierunkowych'. Add missing space in 'aSuboptymalnością' → 'a suboptymalnością'. Fix 'eksperymentie' → 'eksperymentie' → 'eksperymencie'. Replace 'rozszerza klasyczny algorytm A*' with 'rozszerza funkcjonalność klasycznego algorytmu A*' or 'stanowi rozszerzenie klasycznego algorytmu A*'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.2: The paragraph about grid sizes and weight levels contains a nonsensical sentence: 'Wartość 1.0, 1.1, 1.25, 1.5, 2.0 na pozycji pierwszej odpowiada klasycznemu algorytmowi A* (heurystyka nieskalowana) i pełni rolę punktu odniesienia wewnątrz badanej rodziny algorytmów.' This sentence starts by listing all weight values but then says only the first corresponds to classical A*. The enumeration of all values in the subject of 'odpowiada' is incorrect. — Rewrite: 'Wartość 1.0 odpowiada klasycznemu algorytmowi A* (heurystyka nieskalowana) i pełni rolę punktu odniesienia wewnątrz badanej rodziny algorytmów. Pozostałe wartości (1.1, 1.25, 1.5, 2.0) definiują kolejne poziomy ważenia heurystyki.'"
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.2: The description of the seed protocol says 'liczba powtórzeń wynosi 10. Ziarna losowości są sekwencją kolejnych liczb naturalnych: list(range(10)).' Using raw Python syntax 'list(range(10))' in the thesis text is a code artifact. — Replace with descriptive text: 'liczba powtórzeń wynosi 10, a ziarna losowości tworzą sekwencję kolejnych liczb naturalnych od 0 do 9.'"
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metryki i procedura statystyczna — Definicje expansion_ratio i cost_ratio, sposób agregacji wyników (mediana, odchylenie standardowe), procedura testowania hipotezy lub przedziałów ufności",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Protokół eksperymentu — Siatki 64×64, gęstości {0.1–0.4}, wagi {1.0–2.0}, 10 powtórzeń per konfiguracja, 10 ziaren losowości, zapis wyników do results.csv, zapewnienie powtarzalności",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Rozdział 3 wymienia nazwy modułów oprogramowania jako strukturę opisu: 'architektura i zależności między modułami oprogramowania', oraz w sekcji 3.4 opisuje przepływ przez diagram z nazwami typów danych ('Wybór startu i mety', 'Algorytm Dijkstry'). Praca opisana jest jako lista modułów, nie jako konceptualny protokół. Brak formalnego pseudokodu obu algorytmów (WA* z wagą, Dijkstra) — rozdział opisuje implementację, ale nie formułuje algorytmu w sposób niezależny od kodu. Sekcja 3.1 nazywa konkretne wartości zmiennych implementacyjnych (c_card, c_diag), co jest OK dla metryki kosztu, ale brakuje formalnej definicji funkcji priorytetu f(n) = g(n) + w·h_octile(n) w języku matematycznym z wyjaśnieniem, jak waga modyfikuje zachowanie algorytmu (gwarantowana w-bound suboptymalność vs brak gwarancji). — Dodać do sekcji 3.1 formalny pseudokod obu algorytmów (WA* i Dijkstra) z matematyczną definicją funkcji priorytetową f(n) = g(n) + w·h_octile(n) i wyjaśnieniem, że przy w>1 algorytm traci dopuszczalność heurystyki, ale zyskuje gwarancję w-suboptymalności (koszt ścieżki ≤ w·koszt_optymalny — przy założeniu spójnej heurystyki oktylowej). Zamiast opisu zależności między modułami oprogramowania opisać konceptualny protokół eksperymentu: generator → solver referencyjny → solver badany → metryki → agregacja."
+          ]
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki — Prezentacja i analiza wyników eksperymentu: wykresy expansion_ratio i cost_ratio vs. waga i gęstość, obserwacje kluczowe",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Wyniki numeryczne i graficzne — Tabele i wykresy z results.csv: rozkład expansion_ratio i cost_ratio per waga i gęstość, mediany i odchylenia standardowe",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The success criterion for cost_ratio is stated inconsistently across the chapter. The thesis statement specifies cost ratio ≤1.2× optimal. Section 4.1 references 'Stosunek kosztu ścieżki (WA*/optymalny) nieprzekraczający 0.41421356237309515 wartości optymalnej' — a threshold of 0.414 that would mean the path cost must be LESS than 41.4% of optimal, which is nonsensical (suboptimal paths cost MORE than optimal). The same 0.41421356237309515 value appears in sections 4.3 and 4.4. Additionally, section 4.2 refers to 'progu połowy wartości referencyjnych algorytmu Dijkstry' (0.5 threshold) for expansion_ratio, while section 4.1 uses '3.7%' — both inconsistent with the thesis statement's 0.5 threshold, though the 3.7% threshold (0.037) matches the observed value rather than the stated criterion. — Use the thesis statement's criterion consistently throughout: expansion_ratio < 0.5 and cost_ratio ≤ 1.2×. Remove the 0.41421356237309515 value entirely (it appears to be a leaked constant). In section 4.1 replace 'poniżej 3.7% wartości referencyjnej' with 'poniżej 0.5 wartości referencyjnej'. In all sections state: 'Stosunek rozszerzonych węzłów poniżej 0.5 oraz Stosunek kosztu ścieżki nieprzekraczający 1.2 wartości optymalnej'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Figure 1 description in section 4.1 contains garbled text: 'Najbardziej uderzającą cechą wykresu jest skokowa zmiana między najniższą wagą (1.0, 1.1, 1.25, 1.5, 2.0) a najbliższą wyższą (1.0, 1.1, 1.25, 1.5, 2.0)' — both parentheticals list ALL weight values instead of naming the specific weights. The subsequent sentence 'przy wadze 1.0, 1.1, 1.25, 1.5, 2.0' and 'dla wag od 1.0, 1.1, 1.25, 1.5, 2.0 wzwyż' are equally unreadable. — Rewrite: 'Najbardziej uderzającą cechą wykresu jest skokowa zmiana między wagą 1.0 a wagą 1.1: przy wadze 1.0 — odpowiadającej klasycznemu algorytmowi A* z heurystyką oktylową — Stosunek rozszerzonych węzłów jest istotnie wyższy niż dla wszystkich pozostałych wag. Natomiast dla wag od 1.1 wzwyż słupki przyjmują porównywalnie niskie wartości niezależnie od gęstości przeszkód.'"
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W sekcji 4.1 i 4.3 pojawia się literalny fragment kodu Python 'list(range(10))' w zdaniu 'Każdy wariant eksperymentalny powtórzono 10 razy dla list(range(10)) ziaren losowości'. Jest to nazwa wywołania funkcji języka Python wtrącona do teksu naukowy — narusza zasadę 'thesis, not a code tour'. — Zastąpić dosłownie: 'Każdy wariant eksperymentalny powtórzono 10 razy dla list(range(10)) ziaren losowości' → 'Każdy wariant eksperymentalny powtórzono 10 razy — dla 10 różnych ziaren losowości.' lub, jeśli liczba powtórzeń jest inna niż 10 (results.csv pokazuje n_runs=2), podać rzeczywistą liczbę."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W sekcji 4.1 tekst zawiera słowo 'kvantyfikujący' — jest to kalka z rosyjskiego lub pisownia bez polskich znaków; poprawna forma polska to 'kwantyfikujący'. — Zastąpić: 'kvantyfikujący narzut kosztu' → 'kwantyfikujący narzut kosztu'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R4_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Wyniki wg gęstości przeszkód — Expansion_ratio i cost_ratio rozbite per poziom gęstości (0.1, 0.2, 0.3, 0.4), analiza wpływu zagęszczenia na efektywność WA* vs Dijkstra",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The success criterion for cost_ratio is stated inconsistently across the chapter. The thesis statement specifies cost ratio ≤1.2× optimal. Section 4.1 references 'Stosunek kosztu ścieżki (WA*/optymalny) nieprzekraczający 0.41421356237309515 wartości optymalnej' — a threshold of 0.414 that would mean the path cost must be LESS than 41.4% of optimal, which is nonsensical (suboptimal paths cost MORE than optimal). The same 0.41421356237309515 value appears in sections 4.3 and 4.4. Additionally, section 4.2 refers to 'progu połowy wartości referencyjnych algorytmu Dijkstry' (0.5 threshold) for expansion_ratio, while section 4.1 uses '3.7%' — both inconsistent with the thesis statement's 0.5 threshold, though the 3.7% threshold (0.037) matches the observed value rather than the stated criterion. — Use the thesis statement's criterion consistently throughout: expansion_ratio < 0.5 and cost_ratio ≤ 1.2×. Remove the 0.41421356237309515 value entirely (it appears to be a leaked constant). In section 4.1 replace 'poniżej 3.7% wartości referencyjnej' with 'poniżej 0.5 wartości referencyjnej'. In all sections state: 'Stosunek rozszerzonych węzłów poniżej 0.5 oraz Stosunek kosztu ścieżki nieprzekraczający 1.2 wartości optymalnej'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 contains contradictory density ranges: 'od najniższego (0.1, 0.2, 0.3, 0.4) do najwyższego (0.1, 0.2, 0.3, 0.4) poziomu' and 'od 0.1, 0.2, 0.3, 0.4 do 0.1, 0.2, 0.3, 0.4' — the same full list appears in both the 'lowest' and 'highest' positions, making the sentence meaningless. — Replace with: 'od najniższego poziomu (gęstość 0.1) do najwyższego (gęstość 0.4)' and 'od 0.1 do 0.4'. Audit all range expressions in the chapter for similar issues where list renderings replace specific endpoint values."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 discusses a 'formalny test statystyczny' and states it was not performed 'ze względu na ograniczoną liczbę przebiegów (po {'NUM_REPEATS': 2, 'NUM_SEEDS': 2} na każdą kombinację Rozmiar siatki, Gęstość przeszkód i Waga heurystyki)'. This raw dict is a Python object leaked into the text. Additionally, 'kombinację Rozmiar siatki, Gęstość przeszkód i Waga heurystyki' uses capitalized parameter names that appear to be code variable names rather than Polish text. — Replace with: 'ze względu na ograniczoną liczbę przebiegów (2 powtórzenia na każdą kombinację rozmiaru siatki, gęstości przeszkód i wagi heurystyki)'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Rozdział 4 w sekcjach 4.2–4.4 nie porównuje uzyskanych wyników z liczbami raportowanymi w literaturze. TransPath raportuje redukcję rozszerzeń do 4× względem A* przy wzroście kosztu <0.3%, a UPath — 2.2× redukcji przy ~3% wzrostu kosztu. Uzyskane wyniki (WA* redukuje rozszerzenia 27× względem Dijkstry) nie są konfrontowane z tymi liczbami w rozdziale z wynikami — porównanie pojawia się dopiero w rozdziale 5, co odrywa je od kontekstu danych. Brakuje też omówienia, że rozmiary siatek i gęstości przeszkód różnią się od benchmarków TransPath (TMP 64×64) i UPath (UPF 64×64). — W rozdziale 4 (po prezentacji wyników numerycznych, np. w sekcji 4.3 lub jako nowa sekcja 4.5) dodać akapit porównawczy: podać redukcję rozszerzeń WA*/Dijkstra obok redukcji TransPath/A* i UPath/A*, z wyraźnym zastrzeżeniem, że punkty odniesienia są różne (Dijkstra vs A*), zbiory danych inne (losowe siatki vs TMP/UPF) i że porównanie ma charakter jakościowy. Uwzględnić różnice w kosztie ścieżki: <0.3% (TransPath), ~3% (UPath), ~0.6% (niniejsza praca)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R4_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Wyniki wg wagi heurystyki — Expansion_ratio i cost_ratio rozbite per poziom wagi w (1.0, 1.1, 1.25, 1.5, 2.0), identyfikacja punktu zwrotu (inflection point) na krzywej trade-off",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.3 contains the non-existent Polish word 'kwantytatywnie' (should be 'kwantytatywnie' → 'ilościowo' or 'kwantytatywnie' does not exist; the correct term is 'ilościowo' or 'kwantytarnie' — neither is standard; the established Polish term is 'ilościowo'). The same sentence reads: 'Kolejne przyrosty Wagi heurystyki działają już wyłącznie kwantytatywnie'. Also 'w porównaniu z 1 rozszerzeniami Algorytmu Dijkstry' is garbled — '1 rozszerzeniami' is not grammatical Polish. — Replace 'kwantytatywnie' with 'ilościowo'. Replace 'w porównaniu z 1 rozszerzeniami Algorytmu Dijkstry' with 'w porównaniu z liczbą rozszerzeń Algorytmu Dijkstry'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W sekcji 4.1 i 4.3 pojawia się literalny fragment kodu Python 'list(range(10))' w zdaniu 'Każdy wariant eksperymentalny powtórzono 10 razy dla list(range(10)) ziaren losowości'. Jest to nazwa wywołania funkcji języka Python wtrącona do teksu naukowy — narusza zasadę 'thesis, not a code tour'. — Zastąpić dosłownie: 'Każdy wariant eksperymentalny powtórzono 10 razy dla list(range(10)) ziaren losowości' → 'Każdy wariant eksperymentalny powtórzono 10 razy — dla 10 różnych ziaren losowości.' lub, jeśli liczba powtórzeń jest inna niż 10 (results.csv pokazuje n_runs=2), podać rzeczywistą liczbę."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W rozdziale 4 tekst wielokrotnie używa listy wag jako list wartości liczbowych zamiast konkretnych wartości: '(waga 1.0, 1.1, 1.25, 1.5, 2.0)' pojawia się trzykrotnie w sekcji 4.3 w zdaniach, które mają wskazywać na konkretny punkt przejścia (np. 'Przejście od heurystyki dopuszczalnej (waga 1.0, 1.1, 1.25, 1.5, 2.0) do pierwszej wagi większej od jedności (1.0, 1.1, 1.25, 1.5, 2.0)…'). Te nawiasy zawierają pełną listę wszystkich badanych wag zamiast wartości granicznych, przez co zdania są niezrozumiałe — 'przejście od [wszystkie wagi] do [wszystkie wagi]' nie niesie treści. Prawdopodobnie są to literały unresolved_ref lub błędnie wstawione wywołania. — Zastąpić za każdym razem, gdy chodzi o konkretny punkt przejścia, odpowiednią wartością: 'Przejście od heurystyki dopuszczalnej (waga ≤ 1.0) do pierwszej wagi większej od jedności (waga 1.1)…' oraz 'Dalszy wzrost wagi heurystyki — aż do najwyższej badanej wartości (waga 2.0)…'. Upewnić się, że w thesis.md użyto \\ref_csv lub \\ref_ast do wskazania wartości zamiast literalnych list."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Rozdział 4 w sekcjach 4.2–4.4 nie porównuje uzyskanych wyników z liczbami raportowanymi w literaturze. TransPath raportuje redukcję rozszerzeń do 4× względem A* przy wzroście kosztu <0.3%, a UPath — 2.2× redukcji przy ~3% wzrostu kosztu. Uzyskane wyniki (WA* redukuje rozszerzenia 27× względem Dijkstry) nie są konfrontowane z tymi liczbami w rozdziale z wynikami — porównanie pojawia się dopiero w rozdziale 5, co odrywa je od kontekstu danych. Brakuje też omówienia, że rozmiary siatek i gęstości przeszkód różnią się od benchmarków TransPath (TMP 64×64) i UPath (UPF 64×64). — W rozdziale 4 (po prezentacji wyników numerycznych, np. w sekcji 4.3 lub jako nowa sekcja 4.5) dodać akapit porównawczy: podać redukcję rozszerzeń WA*/Dijkstra obok redukcji TransPath/A* i UPath/A*, z wyraźnym zastrzeżeniem, że punkty odniesienia są różne (Dijkstra vs A*), zbiory danych inne (losowe siatki vs TMP/UPF) i że porównanie ma charakter jakościowy. Uwzględnić różnice w kosztie ścieżki: <0.3% (TransPath), ~3% (UPath), ~0.6% (niniejsza praca)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R4_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Testy statystyczne i interpretacja — Istotność różnic między WA* a Dijkstra, przedziały ufności lub testy nieparametryczne, interpretacja trade-off: dla jakich wag i gęstości WA* redukuje rozszerzenia kosztem akceptowalnej suboptymalności",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The text still claims '10 powtórzeń dla list(range(10)) ziaren losowości' in the chapter introduction and 'Każda kombinacja … została powtórzona 10 razy' in section 4.4. The results CSV shows n_runs=2 for every configuration cell. The aggregate of 120 runs is 3 sizes × 4 densities × 5 weights × 2 runs. The text also claims '120 przebiegów na każdą kombinację rozmiaru siatki, gęstości i wagi', but 120 is the TOTAL across all 60 combinations (3×4×5), not the number per combination. With only 2 runs per cell, the standard deviations reported in the table (e.g. 0.057 for expansion_ratio) are computed from n=2 and are unreliable. — State accurately: 'Każdą kombinację rozmiaru siatki, gęstości przeszkód i wagi heurystyki powtórzono 2 razy na różnych ziarenach losowości, co daje łącznie 120 przebiegów (3×4×5×2 = 120) dla całego eksperymentu.' In section 4.4, acknowledge that with only 2 repetitions per cell, standard deviations are indicative rather than precise, and temper any claims about statistical significance accordingly."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The success criterion for cost_ratio is stated inconsistently across the chapter. The thesis statement specifies cost ratio ≤1.2× optimal. Section 4.1 references 'Stosunek kosztu ścieżki (WA*/optymalny) nieprzekraczający 0.41421356237309515 wartości optymalnej' — a threshold of 0.414 that would mean the path cost must be LESS than 41.4% of optimal, which is nonsensical (suboptimal paths cost MORE than optimal). The same 0.41421356237309515 value appears in sections 4.3 and 4.4. Additionally, section 4.2 refers to 'progu połowy wartości referencyjnych algorytmu Dijkstry' (0.5 threshold) for expansion_ratio, while section 4.1 uses '3.7%' — both inconsistent with the thesis statement's 0.5 threshold, though the 3.7% threshold (0.037) matches the observed value rather than the stated criterion. — Use the thesis statement's criterion consistently throughout: expansion_ratio < 0.5 and cost_ratio ≤ 1.2×. Remove the 0.41421356237309515 value entirely (it appears to be a leaked constant). In section 4.1 replace 'poniżej 3.7% wartości referencyjnej' with 'poniżej 0.5 wartości referencyjnej'. In all sections state: 'Stosunek rozszerzonych węzłów poniżej 0.5 oraz Stosunek kosztu ścieżki nieprzekraczający 1.2 wartości optymalnej'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 contains 'Przejście od heurystyki dopuszczalnej (waga 1.0, 1.1, 1.25, 1.5, 2.0) do pierwszej wagi większej od jedności (1.0, 1.1, 1.25, 1.5, 2.0)' — both parentheticals contain the full weight list. 'Dalszy wzrost Wagi heurystyki — aż do najwyższej badanej wartości 1.0, 1.1, 1.25, 1.5, 2.0' and 'Średni Stosunek kosztu ścieżki (WA*/optymalny) dla najważniejszej wagi 1.006' are equally garbled ('najważniejszej wagi 1.006' conflates the mean cost ratio 1.006 with a weight value). — Replace: 'Przejście od heurystyki dopuszczalnej (waga 1.0) do pierwszej wagi większej od jedności (waga 1.1)'. Replace 'aż do najwyższej badanej wartości 1.0, 1.1, 1.25, 1.5, 2.0' with 'aż do wagi 2.0'. Replace 'dla najważniejszej wagi 1.006' with 'wynoszący 1.006 dla całego eksperymentu'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Rozdział 4 w sekcjach 4.2–4.4 nie porównuje uzyskanych wyników z liczbami raportowanymi w literaturze. TransPath raportuje redukcję rozszerzeń do 4× względem A* przy wzroście kosztu <0.3%, a UPath — 2.2× redukcji przy ~3% wzrostu kosztu. Uzyskane wyniki (WA* redukuje rozszerzenia 27× względem Dijkstry) nie są konfrontowane z tymi liczbami w rozdziale z wynikami — porównanie pojawia się dopiero w rozdziale 5, co odrywa je od kontekstu danych. Brakuje też omówienia, że rozmiary siatek i gęstości przeszkód różnią się od benchmarków TransPath (TMP 64×64) i UPath (UPF 64×64). — W rozdziale 4 (po prezentacji wyników numerycznych, np. w sekcji 4.3 lub jako nowa sekcja 4.5) dodać akapit porównawczy: podać redukcję rozszerzeń WA*/Dijkstra obok redukcji TransPath/A* i UPath/A*, z wyraźnym zastrzeżeniem, że punkty odniesienia są różne (Dijkstra vs A*), zbiory danych inne (losowe siatki vs TMP/UPF) i że porównanie ma charakter jakościowy. Uwzględnić różnice w kosztie ścieżki: <0.3% (TransPath), ~3% (UPath), ~0.6% (niniejsza praca)."
+          ]
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski — Potwierdzenie lub odrzucenie tezy, ograniczenia badania, kierunki dalszych prac",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Podsumowanie i weryfikacja tezy — Czy WA* spełnia kryterium sukcesu (expansion_ratio < 0.5, cost_ratio ≤ 1.2); porównanie z wnioskami literatury (TransPath, UPath) w kontekście prostoty metody",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1 quotes from literature contain redundant pointer brackets that render as duplicate references: 'o czynnik 4 [kirilenko2022transpath]' immediately after '\\cite{kirilenko2022transpath}', and similarly for UPath: 'o czynnik 2.2 [ananikian2026upath]', 'o około 3% [ananikian2026upath] procenta', 'przetworzenia 2.2 [ananikian2026upath] zadań'. These appear to be artifacts where \\ref_csv pointers were resolved inline alongside \\cite — the text should use pointers cleanly, not raw bracketed keys. — Remove the duplicate bracketed citation keys; keep only the \\cite{} commands. Also fix 'o około 3% ... procenta' which is redundant (either '3%' or '3 procenta', not both). Rewrite the UPath training-cost sentence: 'trening wymagał przetworzenia 512 000 zadań i trwał około dwóch i pół godziny'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1 states the success criterion for expansion ratio as 'wartości poniżej {'NUM_REPEATS': 2, 'NUM_SEEDS': 2}' — raw Python dict syntax leaks into the conclusions. The thesis_statement specifies the criterion as Expansion Ratio < 0.5. — Replace the dict with the correct threshold from the thesis statement, e.g. 'wartości poniżej 0.5'. Audit the entire conclusions chapter for any other unresolved pointers."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1 contains an unresolved pointer: 'poniżej {\"NUM_REPEATS\": 2, \"NUM_SEEDS\": 2}' appears where the success criterion for expansion_ratio should be stated (e.g. a numeric threshold). The raw SMOKE_OVERRIDES dictionary value has leaked into the thesis text. — Replace the literal '{\"NUM_REPEATS\": 2, \"NUM_SEEDS\": 2}' with the correct success-criterion description using the appropriate thesis pointer reference. The writer should consult the experiment plan for the intended threshold value and insert the correct \\ref pointer."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1 states '10 powtórzeń na każdym z 120 przypadków testowych' (10 repetitions), but the results.csv shows n_runs=2 per setting (120 settings, 240 rows per method-metric) and n_runs=120 in the aggregate rows, consistent with SMOKE_OVERRIDES {NUM_REPEATS: 2} overriding the planned NUM_REPEATS=10. The thesis overstates the number of repetitions by a factor of five. — Correct the stated number of repetitions to match the actual experimental run (2 repetitions per instance). The writer should either re-run the experiment with the full 10 repetitions or update the text to reflect the 2-repetition smoke run, adjusting any claims about statistical reliability accordingly."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "drafted",
+      "description": "Ograniczenia i przyszłe kierunki — Ograniczenia: stały rozmiar siatek, brak uczenia heurystyk, jednorodny koszt ruchu; propozycje: większe siatki, heurystyki szkolone, algorytmy anytime, koszt asymetryczny",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "The conclusions chapter (735 words) is very thin for a degree thesis. Section 5.2 is only 276 words. The discussion of limitations does not address the fact that only 2 random seeds per configuration were used (as shown in results n_runs=2), that the grids are uniformly random with no structured obstacles, or that the comparison is against Dijkstra alone rather than also against vanilla A* (w=1.0), which is the standard baseline in the cited literature (TransPath, UPath). — Expand section 5.2 to discuss: (1) the limited number of random seeds (2 per configuration) and its effect on statistical power; (2) the absence of structured obstacle layouts (corridors, mazes) where octile heuristic accuracy degrades; (3) the lack of direct comparison with vanilla A* (w=1.0) as a baseline, which is how the cited works (TransPath, UPath) report their results; (4) the generalizability of results from small grids (32–128) to larger practical instances."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.2 states 'diagonalny 0.41421356237309515' (the value of sqrt(2)-1) as the diagonal move cost. The code defines DIAG_COST = 1.4142135623730951 (sqrt(2) ≈ 1.414). The thesis confuses the constant SQRT2_MINUS_1 with the diagonal movement cost DIAG_COST. — Change the diagonal cost from '0.41421356237309515' to the correct value sqrt(2) (approximately 1.414), matching DIAG_COST in weighted_astar.py."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Rozdział 5 nie omawia ograniczeń eksperymentu w kontekście realnych zastosowań. Wynik expansion_ratio=0.037 oznacza 27× mniej rozszerzeń niż Dijkstra na siatkach do 128×128 z losowymi przeszkodami, ale nie wiadomo, jak metoda zachowuje się na większych siatkach (w literaturze TransPath i UPath testują 64×64, a SLOPE 32×32 — ale A-MHA* operuje na przestrzeniach 3D), ani jak redukcja rozszerzeń przekłada się na realny zysk czasowy w systemach, gdzie wąskim gardłem może być operacja na liście priorytetowej, a nie sama liczba rozszerzeń. Rozdział 5.2 wspomina o ograniczeniach (jednokierunkowe wyszukiwanie, statyczne przeszkody), ale nie mówi o braku pomiaru czasu rzeczywistego ani o skalowaniu poza 128×128. — W sekcji 5.2 dodać akapit omawiający: (1) brak pomiaru czasu obliczeniowego (wall-clock) — sama liczba rozszerzeń nie bezpośrednio przekłada się na czas na różnych sprzętach i implementacjach kopców priorytetowych; (2) skalowanie — wyniki dotyczą siatek do 128×128, a w praktyce (np. nawigacja budynków, mapy game) siatki mogą być rzędu tysięcy na tysiąc komórek, gdzie propagacja efektu redukcji rozszerzeń jest inna; (3) sens praktyczny — w kontekście gier cyfrowych (wzmiankowanym w rozdziale 1) redukcja rozszerzeń o rząd wielkości może przełożyć się na możliwość obsługi większej liczby agentów w tym samym budżecie obliczeniowym, ale wymaga to potwierdzenia pomiarem czasowym."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "W sekcji 5.2 tekst zawiera słowo 'obviousny' — jest to zapożyczenie z angielskiego 'obvious' z polską końcówką. Poprawna polska forma to 'oczywisty' lub 'naturalny'. — Zastąpić: 'stanowi obviousny kierunek dalszych badań' → 'stanowi oczywisty kierunek dalszych badań'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "config.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/expansion_ratio_by_weight_and_density.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/cost_ratio_by_weight_and_density.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "evaluator.py": "C",
+        "figures.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "GRID_SIZES": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "DENSITY_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "WEIGHT_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "NUM_REPEATS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "NUM_SEEDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Central repository for all research parameters: grid sizes, obstacle densities, WA* weight levels, repetitions, seeds, smoke-test overrides, and human-readable labels for metrics and methods.\"\"\"\n\n\nGRID_SIZES: list[int] = [64]\nDENSITY_LEVELS: list[float] = [0.1, 0.2, 0.3, 0.4]\nWEIGHT_LEVELS: list[float] = [1.0, 1.1, 1.25, 1.5, 2.0]\nNUM_REPEATS: int = 10\nNUM_SEEDS: int = 10\nSEEDS: list[int] = list(range(10))\nSMOKE_OVERRIDES: dict[str, int] = {\"NUM_REPEATS\": 2, \"NUM_SEEDS\": 2}\nLABELS: dict[str, str] = {\"expansion_ratio\": \"Stosunek rozszerzonych węzłów (WA*/Dijkstra)\", \"cost_ratio\": \"Stosunek kosztu ścieżki (WA*/optymalny)\", \"weighted_astar\": \"Ważony A*\", \"dijkstra\": \"Algorytm Dijkstry\", \"density\": \"Gęstość przeszkód\", \"weight\": \"Waga heurystyki\", \"grid_size\": \"Rozmiar siatki\"}\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:grid_env.py": {
+      "type": "I",
+      "members": {
+        "grid_env.py": "P",
+        "evaluator.py": "C",
+        "tests/test_grid_env.py": "T"
+      },
+      "spec": {
+        "import": "grid_env",
+        "symbols": {
+          "generate_grid": {
+            "kind": "func",
+            "params": [
+              "size",
+              "density",
+              "seed"
+            ],
+            "required": [
+              "size",
+              "density",
+              "seed"
+            ]
+          },
+          "find_start_goal": {
+            "kind": "func",
+            "params": [
+              "grid"
+            ],
+            "required": [
+              "grid"
+            ]
+          }
+        },
+        "uses": {
+          "core.py": [
+            "generate_obstacle_grid"
+          ]
+        },
+        "packages": [],
+        "interface": "\"\"\"Provide a uniform interface for grid generation and start/goal coordinate extraction by wrapping the existing core.py generator for the pathfinding experiment.\"\"\"\n\n\nfrom core import generate_obstacle_grid\n\n\ndef generate_grid(size: int, density: float, seed: int) -> list[list[int]]:\n    \"\"\"Generate a size x size grid with obstacle density and return it as a list of lists of ints (1 = obstacle, 0 = free cell). Delegates to core.generate_obstacle_grid(size, density, seed) which guarantees the top row and right column remain free. The same (size, density, seed) triple always produces the identical grid. The grid is passed directly to search_grid (from core) and weighted_astar (from weighted_astar) without further conversion.\"\"\"\n    ...\n\n\ndef find_start_goal(grid: list[list[int]]) -> tuple[tuple[int, int], tuple[int, int]]:\n    \"\"\"Scan the grid (list of lists of ints, 0 = free, 1 = obstacle) and return (start, goal) as ((row, col), (row, col)) where start is the first free cell in row-major order (top-left, scanning left-to-right then top-to-bottom) and goal is the last free cell in the same order. Uses the convention that the top-left region is the start area and the bottom-right region is the goal area, consistent with core.generate_obstacle_grid keeping the top row and right column free. Raises ValueError if the grid contains no free cells. Returns tuples of ints; coordinates are (row, col) with row indexing the outer list and col indexing the inner list.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:weighted_astar.py": {
+      "type": "I",
+      "members": {
+        "weighted_astar.py": "P",
+        "evaluator.py": "C",
+        "tests/test_weighted_astar.py": "T"
+      },
+      "spec": {
+        "import": "weighted_astar",
+        "symbols": {
+          "DIAG_COST": {
+            "kind": "const",
+            "type": "float"
+          },
+          "CARD_COST": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SQRT2_MINUS_1": {
+            "kind": "const",
+            "type": "float"
+          },
+          "octile_heuristic": {
+            "kind": "func",
+            "params": [
+              "dx",
+              "dy"
+            ],
+            "required": [
+              "dx",
+              "dy"
+            ]
+          },
+          "weighted_astar": {
+            "kind": "func",
+            "params": [
+              "grid",
+              "start",
+              "goal",
+              "weight"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal",
+              "weight"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Implement Weighted A* pathfinding on 8-connected grids with a configurable octile heuristic weight, returning path cost, expanded node count, and the path itself.\n\nNote on weight differentiation: on uniform-random grids the octile heuristic is highly\naccurate (it closely approximates the true shortest-path cost), so Weighted A* with any\nweight >= 1.0 expands very few nodes and often produces the same optimal path. The\ndifferentiation between weight levels (1.1, 1.25, 1.5, 2.0) is more pronounced on grids\nwith structured obstacles (corridors, mazes) where the heuristic can mislead the search.\nThis is a property of the problem domain, not a limitation of the algorithm.\n\"\"\"\nDIAG_COST: float = 1.4142135623730951\nCARD_COST: float = 1.0\nSQRT2_MINUS_1: float = 0.41421356237309515\n\ndef octile_heuristic(dx: int, dy: int) -> float:\n    \"\"\"Compute the octile distance heuristic between two grid positions given their coordinate differences dx = |x_goal - x_current| and dy = |y_goal - y_current|. Returns a non-negative float equal to max(dx, dy) + (sqrt(2) - 1) * min(dx, dy). The heuristic is admissible and consistent for 8-connected grids where cardinal moves cost 1 and diagonal moves cost sqrt(2). When dx == 0 and dy == 0 the function returns 0.0. Only the absolute values of dx and dy matter; the sign is irrelevant.\"\"\"\n    ...\ndef weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float | None, int, list[tuple[int, int]]]:\n    \"\"\"Run Weighted A* on an 8-connected grid from start to goal. The grid is a list of rows, each row a list of ints where 0 means passable and 1 means obstacle. start and goal are (row, col) tuples of passable cells. weight is the heuristic weight w >= 1.0 controlling suboptimality: priority f(n) = g(n) + w * h_octile(n). When w == 1.0 the algorithm returns an optimal path (same cost as Dijkstra). Returns a 3-tuple (cost, expanded, path) where: cost is the total path cost as a float, or None if no path exists between start and goal; expanded is the number of nodes expanded (popped from the open set) as an int, counting the goal node if it was expanded; path is the list of (row, col) coordinates from start to goal inclusive, or an empty list if no path was found. When start == goal the function returns (0.0, 1, [start]). Diagonal moves between (r, c) and (r+dr, c+dc) where |dr|==1 and |dc|==1 cost DIAG_COST (sqrt(2)); cardinal moves where exactly one of |dr|, |dc| is 1 and the other is 0 cost CARD_COST (1.0). Movement into obstacle cells or outside grid bounds is forbidden.\"\"\"\n    ..."
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:evaluator.py": {
+      "type": "I",
+      "members": {
+        "evaluator.py": "P"
+      },
+      "spec": {
+        "import": "evaluator",
+        "symbols": {
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "grid_env.py": [
+            "find_start_goal",
+            "generate_grid"
+          ],
+          "weighted_astar.py": [
+            "weighted_astar"
+          ],
+          "core.py": [
+            "search_grid"
+          ],
+          "parameters.py": [
+            "DENSITY_LEVELS",
+            "GRID_SIZES",
+            "NUM_REPEATS",
+            "SEEDS",
+            "SMOKE_OVERRIDES",
+            "WEIGHT_LEVELS"
+          ]
+        },
+        "packages": [
+          "csv",
+          "numpy",
+          "os"
+        ],
+        "interface": "\"\"\"Entrypoint that orchestrates the full experimental sweep over grid sizes, obstacle densities, and WA* weight levels, runs Dijkstra and Weighted A* on identical grids, and writes aggregated per-instance and summary metrics to results.csv.\"\"\"\n\n\nimport csv\nimport os\nimport numpy as np\nfrom grid_env import generate_grid, find_start_goal\nfrom weighted_astar import weighted_astar\nfrom core import search_grid\nfrom parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, NUM_REPEATS, SEEDS, SMOKE_OVERRIDES\n\n\n_RESULTS_FILE: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Entrypoint for the full experimental sweep. Iterates over every combination of grid size from GRID_SIZES, obstacle density from DENSITY_LEVELS, and heuristic weight from WEIGHT_LEVELS. For each (size, density) pair, generates NUM_REPEATS grids using the seed sequence SEEDS (seed = SEEDS[rep % len(SEEDS)] for repetition rep). For each grid, calls find_start_goal to obtain start and goal coordinates, then runs core.search_grid(grid, start, goal) to obtain the Dijkstra baseline (optimal cost and expanded-node count) and weighted_astar(grid, start, goal, weight) to obtain the WA* result (path cost, expanded-node count, path). If either algorithm fails to find a path (cost is None or cost is infinity), that instance is skipped. Otherwise computes per-instance metrics: expansion_ratio = astar_expanded / dijkstra_expanded (float in (0, inf]; lower is better for WA*) and cost_ratio = astar_cost / dijkstra_cost (float >= 1.0; 1.0 means optimal). All rows are collected and written to results.csv in the workspace root. The CSV has columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). For each unique (method, metric) pair, one row contains the aggregated statistics across all settings and repetitions (setting column is empty). Additional rows break down by setting, where setting is a semicolon-delimited string of key=value pairs with keys 'grid_size', 'density', 'weight' in that order, e.g. 'grid_size=64;density=0.2;weight=1.5'. The two methods written are 'weighted_astar' and 'dijkstra'. The two metrics written are 'expansion_ratio' and 'cost_ratio'. For method 'dijkstra', expansion_ratio is 1.0 (reference) and cost_ratio is 1.0 (by definition optimal); both are recorded so consumers have a complete comparison frame. Dijkstra's own expanded count is recorded via expansion_ratio only (its value is always 1.0 relative to itself); the raw Dijkstra cost and expanded counts are not separate metrics. Aggregation uses median as value and standard deviation as std_dev. n_runs counts the number of successful instances contributing to each row. When SMOKE_OVERRIDES contains 'NUM_REPEATS', that value replaces NUM_REPEATS for the duration of the sweep; likewise for 'NUM_SEEDS' replacing len(SEEDS). This allows a fast smoke run. The function produces no return value; it writes results.csv and has no side effects beyond that file.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/expansion_ratio_by_weight_and_density.png": "O",
+        "figures/cost_ratio_by_weight_and_density.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "RESULTS_PATH": {
+            "kind": "const",
+            "type": "str"
+          },
+          "FIGURES_DIR": {
+            "kind": "const",
+            "type": "str"
+          },
+          "create_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "DENSITY_LEVELS",
+            "LABELS",
+            "WEIGHT_LEVELS"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Read results.csv from the workspace root and produce publication-quality figures into figures/ showing the trade-off between expansion ratio and cost ratio across weight levels and obstacle densities.\"\"\"\n\n\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nimport pandas as pd\nimport os\nfrom parameters import LABELS, DENSITY_LEVELS, WEIGHT_LEVELS\n\n\nRESULTS_PATH: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\n\n\ndef create_figures() -> None:\n    \"\"\"Read results.csv from RESULTS_PATH, create the FIGURES_DIR directory if it does not exist, and produce publication-quality PNG figures inside FIGURES_DIR. Expects results.csv to contain at least columns: method (str, e.g. 'weighted_astar' or 'dijkstra'), metric (str, one of 'expansion_ratio' or 'cost_ratio'), value (float), setting (str, semicolon-delimited key=value pairs with keys density and weight, empty string for aggregate rows), n_runs (int), and std_dev (float). Aggregated rows are identified by an empty setting string. For each non-empty setting row the function parses density (float) and weight (float) from the setting string. The function produces: (1) figures/expansion_ratio_by_weight_and_density.png — a grouped bar chart with weight levels on the x-axis, bar groups coloured by density level, and y-axis showing median expansion_ratio, using LABELS['expansion_ratio'] as the y-axis label; (2) figures/cost_ratio_by_weight_and_density.png — the same layout but for cost_ratio, using LABELS['cost_ratio'] as the y-axis label. All axis labels, legends, and titles use human-readable strings from the LABELS dictionary. The function returns None. If results.csv does not exist or contains no relevant rows the function raises FileNotFoundError or ValueError respectively.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:core.py": {
+      "type": "I",
+      "members": {
+        "core.py": "P",
+        "grid_env.py": "C",
+        "evaluator.py": "C"
+      },
+      "spec": {
+        "import": "core",
+        "symbols": {
+          "generate_obstacle_grid": {
+            "kind": "func",
+            "params": [
+              "size",
+              "density",
+              "seed"
+            ],
+            "required": []
+          },
+          "search_grid": {
+            "kind": "func",
+            "params": [
+              "grid",
+              "start",
+              "goal"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "config",
+          "heapq",
+          "math",
+          "random"
+        ],
+        "existing": true
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "evaluator.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "core.py": "C",
+        "grid_env.py": "C",
+        "parameters.py": "C",
+        "weighted_astar.py": "C",
+        "config.py": "C"
+      },
+      "spec": {
+        "entry": "evaluator.py:run_experiment",
+        "metrics": [
+          "expansion_ratio",
+          "cost_ratio"
+        ],
+        "plots": "figures.py:create_figures",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "bdc8cb969f22051673d7e47cdb799ed5a7573af4d18d84ee6663081a0335f599",
+      "observed": [
+        "config.py"
+      ]
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu (porównanie WA* z heurystyką oktylową vs. Dijkstra), teza badawcza i kryterium sukcesu, zakres pracy",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, zastosowania w robotyce i grach, wyzwanie dużych przestrzeni siatkowych z przeszkodami"
+          },
+          {
+            "title": "Cel, teza i zakres badawczy",
+            "focus": "Sformułowanie tezy: WA* z wagą redukuje liczbę rozszerzeń węzłów kosztem suboptymalności; kryterium sukcesu (expansion_ratio < 0.5 przy cost_ratio ≤ 1.2) i granice zakresu"
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd rozdziałów artykułu i ich zawartości — roadmap guide reader through the paper"
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": []
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Przegląd literatury",
+        "focus": "Algorytmy Dijkstry i A*, heurystyka oktylowa, ważony A* i bounded-suboptimal search, metody uczenia heurystyk (TransPath, UPath, SLOPE), luki w badaniach",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytmy wyszukiwania na siatkach",
+            "focus": "Dijkstra i A* — formuły priorytetów, kolejność rozszerzeń węzłów, złożoność czasowa i przestrzenna, porównanie zachowania na siatkach 8-kierunkowych z przeszkodami"
+          },
+          {
+            "title": "Heurystyka oktylowa i jej właściwości",
+            "focus": "Wzór h_octile(n) = max(|dx|,|dy|) + (√2−1)·min(|dx|,|dy|), dowód dopuszczalności i spójności, porównanie z heurystyką Manhattana i euklidesową na siatkach o niejednorodnych kosztach ruchu"
+          },
+          {
+            "title": "Ważony A* i bounded-suboptimal search",
+            "focus": "Formuła WA* f(n)=g(n)+w·h(n), twierdzenie o ograniczeniu suboptymalności (cost ≤ w·optimal), porównanie z Focal Search, Weighted ARA*, i innymi podejściami bounded-suboptimal"
+          },
+          {
+            "title": "Nowoczesne metody uczenia heurystyk i luka badawcza",
+            "focus": "TransPath, UPath, SLOPE — uczenie heurystyk przez sieci neuronowe, wymagania GPU, problemy z generalizacją; paralelizacja A*; luka: brak prostego, powtarzalnego eksperymentu WA* vs Dijkstra na siatkach o kontrolowanej gęstości"
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "weighted_astar.py": "C",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Metodyka",
+        "focus": "Opis implementacji WA* z heurystyką oktylową, generator siatek, protokół eksperymentu, metryki i parametry",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja algorytmów",
+            "focus": "Opis WA* (f(n)=g(n)+w·h_octile(n)), wzór heurystyki oktylowej, istniejący Dijkstra z core.py, struktura modułów i ich zależności"
+          },
+          {
+            "title": "Generowanie siatek i parametry eksperymentu",
+            "focus": "Proces generowania siatek z przeszkodami (core.generate_obstacle_grid), semantyka gęstości, protokół ziaren losowości, rozmiary siatek, konfiguracja smoke-testu"
+          },
+          {
+            "title": "Metryki i procedura statystyczna",
+            "focus": "Definicje expansion_ratio i cost_ratio, sposób agregacji wyników (mediana, odchylenie standardowe), procedura testowania hipotezy lub przedziałów ufności"
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Siatki 64×64, gęstości {0.1–0.4}, wagi {1.0–2.0}, 10 powtórzeń per konfiguracja, 10 ziaren losowości, zapis wyników do results.csv, zapewnienie powtarzalności"
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DENSITY_LEVELS}\": \"[0.1, 0.2, 0.3, 0.4]\", \"\\\\ref_ast{parameters.py:GRID_SIZES}\": \"[32, 64, 128]\", \"\\\\ref_ast{parameters.py:NUM_REPEATS}\": \"10\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"list(range(10))\", \"\\\\ref_ast{parameters.py:SMOKE_OVERRIDES}\": \"{'NUM_REPEATS': 2, 'NUM_SEEDS': 2}\", \"\\\\ref_ast{parameters.py:WEIGHT_LEVELS}\": \"[1.0, 1.1, 1.25, 1.5, 2.0]\", \"\\\\ref_ast{weighted_astar.py:CARD_COST}\": \"1.0\", \"\\\\ref_ast{weighted_astar.py:DIAG_COST}\": \"1.4142135623730951\", \"\\\\ref_ast{weighted_astar.py:SQRT2_MINUS_1}\": \"0.41421356237309515\"}",
+      "observed": [
+        "parameters.py",
+        "weighted_astar.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "figures/expansion_ratio_by_weight_and_density.png": "C",
+        "figures/cost_ratio_by_weight_and_density.png": "C",
+        "parameters.py": "C",
+        "weighted_astar.py": "C"
+      },
+      "spec": {
+        "title": "Wyniki",
+        "focus": "Prezentacja i analiza wyników eksperymentu: wykresy expansion_ratio i cost_ratio vs. waga i gęstość, obserwacje kluczowe",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki numeryczne i graficzne",
+            "focus": "Tabele i wykresy z results.csv: rozkład expansion_ratio i cost_ratio per waga i gęstość, mediany i odchylenia standardowe"
+          },
+          {
+            "title": "Wyniki wg gęstości przeszkód",
+            "focus": "Expansion_ratio i cost_ratio rozbite per poziom gęstości (0.1, 0.2, 0.3, 0.4), analiza wpływu zagęszczenia na efektywność WA* vs Dijkstra"
+          },
+          {
+            "title": "Wyniki wg wagi heurystyki",
+            "focus": "Expansion_ratio i cost_ratio rozbite per poziom wagi w (1.0, 1.1, 1.25, 1.5, 2.0), identyfikacja punktu zwrotu (inflection point) na krzywej trade-off"
+          },
+          {
+            "title": "Testy statystyczne i interpretacja",
+            "focus": "Istotność różnic między WA* a Dijkstra, przedziały ufności lub testy nieparametryczne, interpretacja trade-off: dla jakich wag i gęstości WA* redukuje rozszerzenia kosztem akceptowalnej suboptymalności"
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DENSITY_LEVELS}\": \"[0.1, 0.2, 0.3, 0.4]\", \"\\\\ref_ast{parameters.py:GRID_SIZES}\": \"[32, 64, 128]\", \"\\\\ref_ast{parameters.py:NUM_REPEATS}\": \"10\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"list(range(10))\", \"\\\\ref_ast{parameters.py:SMOKE_OVERRIDES}\": \"{'NUM_REPEATS': 2, 'NUM_SEEDS': 2}\", \"\\\\ref_ast{parameters.py:WEIGHT_LEVELS}\": \"[1.0, 1.1, 1.25, 1.5, 2.0]\", \"\\\\ref_ast{weighted_astar.py:SQRT2_MINUS_1}\": \"0.41421356237309515\", \"\\\\ref_csv{results.csv:dijkstra+cost_ratio:value}\": \"1.0\", \"\\\\ref_csv{results.csv:dijkstra+expansion_ratio:n_runs}\": \"120\", \"\\\\ref_csv{results.csv:dijkstra+expansion_ratio:value}\": \"1.0\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}\": \"0.014046380325287457\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:value}\": \"1.0061009014223639\", \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:n_runs}\": \"120\", \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}\": \"0.05658038014744039\", \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:value:pct}\": null, \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:value}\": \"0.03723986856516977\"}",
+      "observed": [
+        "figures/cost_ratio_by_weight_and_density.png",
+        "figures/expansion_ratio_by_weight_and_density.png",
+        "parameters.py",
+        "weighted_astar.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "weighted_astar.py": "C",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski",
+        "focus": "Potwierdzenie lub odrzucenie tezy, ograniczenia badania, kierunki dalszych prac",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy WA* spełnia kryterium sukcesu (expansion_ratio < 0.5, cost_ratio ≤ 1.2); porównanie z wnioskami literatury (TransPath, UPath) w kontekście prostoty metody"
+          },
+          {
+            "title": "Ograniczenia i przyszłe kierunki",
+            "focus": "Ograniczenia: stały rozmiar siatek, brak uczenia heurystyk, jednorodny koszt ruchu; propozycje: większe siatki, heurystyki szkolone, algorytmy anytime, koszt asymetryczny"
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DENSITY_LEVELS}\": \"[0.1, 0.2, 0.3, 0.4]\", \"\\\\ref_ast{parameters.py:GRID_SIZES}\": \"[32, 64, 128]\", \"\\\\ref_ast{parameters.py:NUM_REPEATS}\": \"10\", \"\\\\ref_ast{parameters.py:SMOKE_OVERRIDES}\": \"{'NUM_REPEATS': 2, 'NUM_SEEDS': 2}\", \"\\\\ref_ast{weighted_astar.py:SQRT2_MINUS_1}\": \"0.41421356237309515\", \"\\\\ref_csv{results.csv:dijkstra+cost_ratio:value}\": \"1.0\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}\": \"0.014046380325287457\", \"\\\\ref_csv{results.csv:weighted_astar+cost_ratio:value}\": \"1.0061009014223639\", \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:n_runs}\": \"120\", \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}\": \"0.05658038014744039\", \"\\\\ref_csv{results.csv:weighted_astar+expansion_ratio:value}\": \"0.03723986856516977\"}",
+      "observed": [
+        "parameters.py",
+        "weighted_astar.py"
+      ]
+    },
+    "I:config.py": {
+      "type": "I",
+      "members": {
+        "config.py": "P",
+        "core.py": "C"
+      },
+      "spec": {
+        "import": "config",
+        "symbols": {
+          "SEED": {
+            "kind": "const",
+            "type": null
+          },
+          "GRID_SIZE": {
+            "kind": "const",
+            "type": null
+          },
+          "OBSTACLE_DENSITY": {
+            "kind": "const",
+            "type": null
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "existing": true
+      },
+      "fingerprint": null,
+      "observed": [
+        "core.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:config.py",
+      "I:core.py"
+    ],
+    [
+      "I:config.py",
+      "R:run"
+    ],
+    [
+      "I:core.py",
+      "I:evaluator.py"
+    ],
+    [
+      "I:core.py",
+      "I:grid_env.py"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:core.py",
+      "R:run"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:evaluator.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:grid_env.py",
+      "I:evaluator.py"
+    ],
+    [
+      "I:grid_env.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:grid_env.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:grid_env.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:grid_env.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:grid_env.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:grid_env.py",
+      "R:run"
+    ],
+    [
+      "I:parameters.py",
+      "I:evaluator.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:figures.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:weighted_astar.py",
+      "I:evaluator.py"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:weighted_astar.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

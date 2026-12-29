@@ -1,0 +1,1949 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Holds every research parameter for the experiment: data generation settings, anomaly types, detector hyperparameters, experiment repetitions, seeds, factor levels for the anomaly_fraction sweep, smoke overrides and display labels.. Implement every name its interface declares: its constants.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "data_generator.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement data_generator.py: Generates synthetic multi-channel physiological telemetry data (respiratory and cardiac sinusoidal components, slow trend, Gaussian noise) and injects three types of anomalies (amplitude shift, variance change, signal dropout) on random channel subsets with known ground-truth labels.. Implement every name its interface declares: generate_dataset.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: For the 'variance_change' anomaly, the docstring states the noise standard deviation equals the original channel noise std multiplied by a scale factor, but the code uses the global DEFAULT_NOISE_STD (0.05) instead of the per-channel value noise_stds[ch] that was drawn uniformly from [0, DEFAULT_NOISE_STD] for that channel. Fix: Replace DEFAULT_NOISE_STD in the variance_change branch with noise_stds[ch] so the replacement noise std is scaled relative to that channel's own baseline noise level. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: For the 'amplitude_shift' anomaly, the docstring says it multiplies the clean signal by a scale factor, but the code multiplies the already-noisy signal (resp + card + trend + noise) by the scale factor, so the noise is also amplified. Fix: Either multiply only the clean component by the scale factor (computing the clean signal without noise for that segment), or update the docstring to reflect that the entire signal (including noise) is scaled. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: noise_stds[ch] is computed per channel (line: noise_stds[ch] = rng.uniform(0.0, DEFAULT_NOISE_STD)) but is never used anywhere: the noise generation always uses the global DEFAULT_NOISE_STD rather than the per-channel value, making the per-channel noise standard deviation computation dead code. Fix: Use noise_stds[ch] in the rng.normal call for generating channel noise, or remove the unused per-channel noise_stds array if per-channel noise variation is not intended. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "742c152874b3"
+        },
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: For the 'amplitude_shift' anomaly, the docstring says it multiplies the clean signal by a scale factor, but the code multiplies the already-noisy signal (resp + card + trend + noise) by the scale factor, so the noise is also amplified. Fix: Either multiply only the clean component by the scale factor (computing the clean signal without noise for that segment), or update the docstring to reflect that the entire signal (including noise) is scaled. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > generate_dataset]: ANOMALY_REGION_MIN_LENGTH (10), ANOMALY_REGION_MAX_FRACTION (0.15), AMPLITUDE_SHIFT_MIN_SCALE (2.0), AMPLITUDE_SHIFT_MAX_SCALE (4.0), VARIANCE_CHANGE_MIN_SCALE (3.0), and VARIANCE_CHANGE_MAX_SCALE (6.0) are defined as local constants in this module and used in generate_dataset instead of being read from parameters_module, so the experiment does not follow the centralized settings. Fix: Move these constants into parameters.py and import them, so that all experiment-controllable anomaly and signal parameters are centrally managed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "bf98791d0e75"
+        },
+        {
+          "task_id": "T3",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________________________ test_single_sample_output _________________________________________________________________________________________________________________________________________\ntests/test_data_generator.py:87: in test_single_sample_output\ndata, labels = generate_dataset(\ndata_generator.py:51: in generate_dataset\nseg_start = rng.integers(0, baseline_length - seg_length + 1)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nnumpy/random/_generator.pyx:682: in numpy.random._generator.Generator.integers\n???\nnumpy/random/_bounded_integers.pyx:1334: in numpy.random._bounded_integers._rand_int64\n???\nE ValueError: high <= 0\n__________________________________________________________________________________________________________________________ test_variance"
+          ],
+          "version": "d21f84d9a64d"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX2"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "baseline_detector.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement baseline_detector.py: Implements the AAG (Agglomerative Attribute Grouping) baseline detector from Bacher 2021: performs agglomerative subspace analysis using multi-attribute information-theoretic distance (d_MA) to identify correlated attribute subspaces, pairs each with a per-subspace Z-score detector, and aggregates anomaly flags by union voting across identified subspaces.. Implement every name its interface declares: AAGDetector, AAGDetector.__init__, AAGDetector.fit, AAGDetector.predict.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "D1_1",
+          "issues": [
+            "API_MISSING [baseline_detector.py]: the interface declares AAGDetector.__init__, the file lacks them",
+            "IMPORT_OUTSIDE_SPEC [experiment.py]: imports RSdetector from rse_detector.py; its interface has RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_AGGREGATION_PERCENTILE, RSE_CALIBRATION_PERCENTILE",
+            "API_MISSING [rse_detector.py]: the interface declares RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_CALIBRATION_PERCENTILE, the file lacks them"
+          ],
+          "version": "8fa5f8f76b7f"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_3"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "rse_detector.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement rse_detector.py: Implements the proposed Random Subspace Ensemble (RSE) anomaly detector: builds an ensemble of per-subspace Z-score detectors on random channel subsets, aggregates their anomaly scores via median, and thresholds the aggregated score for final detection, calibrated on training data to ensure non-trivial detection performance.. Implement every name its interface declares: RSEDetector, RSEDetector.__init__, RSEDetector.fit, RSEDetector.predict.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D1_3_FIX2",
+          "issues": [
+            "ANSWER_REJECTED: The answer for 'rse_detector.py' was not saved: the fields ['test_code'] match no allowed shape. Allowed: ('files[{filename, content}]', 'ast_edits[{symbol, code, file?}]', 'source_code (Python target only)', 'test_code + test_file', 'section_title + section_content', 'sections[{section_title, section_content}]', 'edits[{find, replace}] (thesis.md)'). Return files in 'files' as a list of {'filename', 'content'}."
+          ],
+          "version": "3aae84757a9f"
+        },
+        {
+          "task_id": "D1_3",
+          "issues": [
+            "Pytest failure:\n_______________________________________________________________________________________________________________________ TestRSEDetectorPredict.test_predict_clean_data_no_anomalies ________________________________________________________________________________________________________________________\ntests/test_rse_detector.py:65: in test_predict_clean_data_no_anomalies\nassert all((p == 0 for p in predictions))\nE assert False\nE + where False = all(<generator object TestRSEDetectorPredict.test_predict_clean_data_no_anomalies.<locals>.<genexpr> at 0x72ca3ea3f030>)\nFAILED tests/test_rse_detector.py::TestRSEDetectorPredict::test_predict_clean_data_no_anomalies - assert False\n1 failed, 54 passed in 1.40s"
+          ],
+          "version": "3aae84757a9f"
+        },
+        {
+          "task_id": "D1_4",
+          "issues": [
+            "Pytest failure:\n_______________________________________________________________________________________________________________________ TestRSEDetectorPredict.test_predict_clean_data_no_anomalies ________________________________________________________________________________________________________________________\ntests/test_rse_detector.py:65: in test_predict_clean_data_no_anomalies\nassert all((p == 0 for p in predictions))\nE assert False\nE + where False = all(<generator object TestRSEDetectorPredict.test_predict_clean_data_no_anomalies.<locals>.<genexpr> at 0x7a8925db0110>)\nFAILED tests/test_rse_detector.py::TestRSEDetectorPredict::test_predict_clean_data_no_anomalies - assert False\n1 failed, 56 passed in 1.45s"
+          ],
+          "version": "3aae84757a9f"
+        },
+        {
+          "task_id": "D1_4",
+          "issues": [
+            "Pytest failure:\n_______________________________________________________________________________________________________________________ TestRSEDetectorPredict.test_predict_clean_data_no_anomalies ________________________________________________________________________________________________________________________\ntests/test_rse_detector.py:65: in test_predict_clean_data_no_anomalies\nassert all((p == 0 for p in predictions))\nE assert False\nE + where False = all(<generator object TestRSEDetectorPredict.test_predict_clean_data_no_anomalies.<locals>.<genexpr> at 0x7ccdd59c8110>)\nFAILED tests/test_rse_detector.py::TestRSEDetectorPredict::test_predict_clean_data_no_anomalies - assert False\n1 failed, 56 passed in 1.40s"
+          ],
+          "version": "e4268a095d4a"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_rse_detector.py wrong, not the module: The test `test_predict_clean_data_no_anomalies` fits on the same data it then predicts on, using the default aggregation_percentile=50 (median across subspaces). The median across 20 random 3-channel subsets is a robust statistic: for any single observation where most subspaces have low anomaly scores but a minority of subspaces happen to include channels with above-median Z-scores, the median can still land at or above the calibration threshold (even at calibration_percentile=99). This is an inherent property of the algorithm — predicting on training data with a robust aggregation does not guarantee zero anomalies. The test should instead predict on fresh normal data drawn from the same distribution (e.g., generate a separate test set with `rng.randn(20, 6)` after fitting) and use a less aggressive calibration_percentile (e.g., 95), mirroring how `test_fit_replaces_state` correctly predicts on fresh data. Alternatively, replace the strict `all(... == 0)` assertion with a soft bound such as `sum(predictions) <= 5` to tolerate the few training points whose robust aggregated score sits at the tail."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_5"
+      },
+      "files": [],
+      "failures": 10,
+      "debt": []
+    },
+    "evaluator.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement evaluator.py: Evaluates detectors by computing point-wise precision, recall and F1-score from predicted vs. ground-truth anomaly labels, and supports multi-repetition aggregation (mean and standard deviation across seeds).. Implement every name its interface declares: compute_metrics, aggregate_results.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement experiment.py: Entrypoint module that orchestrates the full experiment: for each repetition and each anomaly-fraction level, generates data, fits and evaluates both detectors, collects metrics, aggregates across repetitions, and writes results.csv with required public names and correct iteration over all ANOMALY_FRACTION_LEVELS.. Implement every name its interface declares: run_experiment.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D1_1",
+          "issues": [
+            "IMPORT_OUTSIDE_SPEC [experiment.py]: imports RSdetector from rse_detector.py; its interface has RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_AGGREGATION_PERCENTILE, RSE_CALIBRATION_PERCENTILE",
+            "API_MISSING [rse_detector.py]: the interface declares RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_CALIBRATION_PERCENTILE, the file lacks them",
+            "IMPORT_OUTSIDE_SPEC [tests/test_rse_detector.py]: imports RSdetector from rse_detector.py; its interface has RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_AGGREGATION_PERCENTILE, RSE_CALIBRATION_PERCENTILE"
+          ],
+          "version": "e2b6486e12b1"
+        },
+        {
+          "task_id": "D1_7",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [experiment.py > run_experiment]: The 'f1_std' metric rows set both 'value' and 'std_dev' to agg['f1_score_std'] (e.g. rows.append({'method': method, 'metric': 'f1_std', 'value': agg['f1_score_std'], 'std_dev': agg['f1_score_std'], ...})). The std_dev column should not duplicate the value for the f1_std metric; it misleadingly reports the standard deviation as its own variability measure. Fix: Leave std_dev empty or set it to None/NaN for 'f1_std' rows, since the f1_std value already is the standard deviation and does not have a separate variability measure. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: The constant 2 on line 40 (split: int = params.BASELINE_LENGTH // 2) hardcodes the train/eval split fraction instead of reading it from the parameters module, so the split ratio is not controlled by the experiment's settings. Fix: Define a parameter such as EVAL_SPLIT_FRACTION (or TRAIN_FRACTION) in parameters.py and use it in the split computation instead of the literal 2. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "d0b891552e93"
+        },
+        {
+          "task_id": "D1_7",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: The constant 2 on line 40 (split: int = params.BASELINE_LENGTH // 2) hardcodes the train/eval split fraction instead of reading it from the parameters module, so the split ratio is not controlled by the experiment's settings. Fix: Define a parameter such as EVAL_SPLIT_FRACTION (or TRAIN_FRACTION) in parameters.py and use it in the split computation instead of the literal 2. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [experiment.py > run_experiment]: The planned interface specifies the split as 'baseline_length // 2' (integer division), but the code uses int(params.BASELINE_LENGTH * _TRAIN_FRACTION), which for odd BASELINE_LENGTH values (e.g. 101 → int(50.5)=50 vs 101//2=50) or certain float imprecisions can differ from the planned split, and more importantly introduces the local constant as the control mechanism rather than the planned integer-division semantics. Fix: Use params.BASELINE_LENGTH // 2 (or read a named parameter from the parameters module) to match the planned split logic described in the interface. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "191b5daaf608"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_7_FIX2"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Reads results.csv after the experiment and produces figures (F1 comparison bar chart, variance comparison, F1 vs anomaly fraction line plot) into the figures/ directory.. Implement every name its interface declares: generate_figures.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_data_generator.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_dataset from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "T3",
+          "issues": [
+            "Pytest failure:\n__________________________________________________________________________________________________________________________ test_variance_change_anomaly_increases_local_variance ___________________________________________________________________________________________________________________________\ntests/test_data_generator.py:123: in test_variance_change_anomaly_increases_local_variance\nassert best_ratio > 2.0\nE assert 0.9023642940294152 > 2.0\nFAILED tests/test_data_generator.py::test_variance_change_anomaly_increases_local_variance - assert 0.9023642940294152 > 2.0\n1 failed, 14 passed in 0.23s"
+          ],
+          "version": "18e811a25a9f"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D1_2"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_baseline_detector.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of AAGDetector from baseline_detector.py in tests/test_baseline_detector.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_rse_detector.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of RSEDetector from rse_detector.py in tests/test_rse_detector.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D1_2",
+          "issues": [
+            "IMPORT_OUTSIDE_SPEC [tests/test_rse_detector.py]: imports RSdetector from rse_detector.py; its interface has RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_AGGREGATION_PERCENTILE, RSE_CALIBRATION_PERCENTILE",
+            "Pytest failure: ================================================================================================================================================== ERRORS ==================================================================================================================================================\n_____________________________________________________________________________________ ERROR collecting adk/workspace/ablation/_evolved_adk_state/02_ml_anomaly_detection__none_r2/workspace/tests/test_rse_detector.py _____________________________________________________________________________________\nImportError while importing test module 'tests/test_rse_detector.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\ntests/test_rse_detector.py:3: in <module>\nfrom rse_detector import RSdetector, RSE_AGGREGATION_PERCENTILE\nE ImportError: cannot impor"
+          ],
+          "version": "90dfd5e4bed4"
+        },
+        {
+          "task_id": "D1_3",
+          "issues": [
+            "IMPORT_OUTSIDE_SPEC [tests/test_rse_detector.py]: imports RSdetector from rse_detector.py; its interface has RSEDetector, RSEDetector.__init__, RSEDetector.aggregation_percentile, RSEDetector.calibration_percentile, RSEDetector.fit, RSEDetector.n_subspaces, RSEDetector.predict, RSEDetector.subspace_dim, RSE_AGGREGATION_PERCENTILE, RSE_CALIBRATION_PERCENTILE",
+            "Pytest failure: ================================================================================================================================================== ERRORS ==================================================================================================================================================\n_____________________________________________________________________________________ ERROR collecting adk/workspace/ablation/_evolved_adk_state/02_ml_anomaly_detection__none_r2/workspace/tests/test_rse_detector.py _____________________________________________________________________________________\nImportError while importing test module 'tests/test_rse_detector.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\ntests/test_rse_detector.py:3: in <module>\nfrom rse_detector import RSdetector, RSE_AGGREGATION_PERCENTILE\nE ImportError: cannot impor"
+          ],
+          "version": "90dfd5e4bed4"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D1_6"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_evaluator.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of compute_metrics, aggregate_results from evaluator.py in tests/test_evaluator.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T9",
+          "issues": [
+            "Pytest failure:\n_______________________________________________________________________________________________________________________ TestComputeMetrics.test_correct_precision_recall_computation _______________________________________________________________________________________________________________________\ntests/test_evaluator.py:72: in test_correct_precision_recall_computation\nassert result[\"recall\"] == pytest.approx(0.5)\nE assert 0.6666666666666666 == 0.5 ± 5.0e-07\nE\nE comparison failed\nE Obtained: 0.6666666666666666\nE Expected: 0.5 ± 5.0e-07\nFAILED tests/test_evaluator.py::TestComputeMetrics::test_correct_precision_recall_computation - assert 0.6666666666666666 == 0.5 ± 5.0e-07\n1 failed, 41 passed in 0.29s"
+          ],
+          "version": "427ada4c0790"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T9_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Postawienie problemu detekcji anomalii w telemetrii fizjologicznej, sformułowanie tezy i kryterium sukcesu, zakres pracy i struktura.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja problemu — Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, wyzwania wielokanałowej telemetrii, potrzeba odpornych i stabilnych metod.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.1 zawiera zdanie: \"badanie porównawcze obejmujące 344 [zhou2025mtsbench] oznaczonych szeregów czasowych z 19 [zhou2025mtsbench] domen zastosowania wykazało, że żadna z ocenianych 24 [zhou2025mtsbench] metod detekcji anomalii nie uzyskuje konsekwentnie najlepszych wyników na wszystkich zbiorach danych\" — liczby 344, 19, 24 są wpisanymi wartościami zamiast pointerów \\ref_lit{zhou2025mtsbench}, co narusza konwencję \\ref i uniemożliwia automatyczną weryfikację spójności. — Zastąpić literalne liczby pointerami \\ref_lit{zhou2025mtsbench} zgodnie z konwencją pracy magisterskiej — liczby te pochodzą z tabeli w pracy zhou2025mtsbench i powinny być referencyjne."
+          ]
+        },
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Section 1.2 presents the hypothesis (RSE outperforms AAG in effectiveness and stability) without noting its outcome. The abstract explicitly states 'teza badawcza … nie została potwierdzona' (the research hypothesis was not confirmed) — hypothesis_status confirms this with RSE overall F1-score 0.0925 vs. AAG 0.2287. Section 1.3 promises the outcome discussion is deferred to Chapter 4, but the abstract already reveals it. The thesis therefore contradicts itself: Section 1.2 (and 1.1) read as if the hypothesis is an open, untested proposition, while the abstract declares it refuted. A reader encountering Chapter 1 in isolation would form a fundamentally wrong expectation of the thesis's conclusion. — Add a concise closing sentence or short paragraph at the end of Section 1.2 stating that the results presented later show the hypothesis was not confirmed in its original formulation, and that the thesis therefore pivots to analysing the components (precision, recall) and discussing adaptive thresholding as a direction for further work. This must align the framing of Chapter 1 with the abstract's conclusion. Do not hard-code numerical values — use \\ref_csv pointers."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.1 zawiera zdanie: \"badanie porównawcze obejmujące 344 [zhou2025mtsbench] oznaczonych szeregów czasowych z 19 [zhou2025mtsbench] domen zastosowania wykazało, że żadna z ocenianych 24 [zhou2025mtsbench] metod detekcji anomalii nie uzyskuje konsekwentnie najlepszych wyników na wszystkich zbiorach danych\" — liczby 344, 19, 24 są wpisanymi wartościami zamiast pointerów \\ref_lit{zhou2025mtsbench}, co narusza konwencję \\ref i uniemożliwia automatyczną weryfikację spójności. — Zastąpić literalne liczby pointerami \\ref_lit{zhou2025mtsbench} zgodnie z konwencją pracy magisterskiej — liczby te pochodzą z tabeli w pracy zhou2025mtsbench i powinny być referencyjne."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 presents the hypothesis (RSE outperforms AAG in effectiveness and stability) without noting its outcome. The abstract explicitly states 'teza badawcza … nie została potwierdzona' (the research hypothesis was not confirmed) — hypothesis_status confirms this with RSE overall F1-score 0.0925 vs. AAG 0.2287. Section 1.3 promises the outcome discussion is deferred to Chapter 4, but the abstract already reveals it. The thesis therefore contradicts itself: Section 1.2 (and 1.1) read as if the hypothesis is an open, untested proposition, while the abstract declares it refuted. A reader encountering Chapter 1 in isolation would form a fundamentally wrong expectation of the thesis's conclusion. — Add a concise closing sentence or short paragraph at the end of Section 1.2 stating that the results presented later show the hypothesis was not confirmed in its original formulation, and that the thesis therefore pivots to analysing the components (precision, recall) and discussing adaptive thresholding as a direction for further work. This must align the framing of Chapter 1 with the abstract's conclusion. Do not hard-code numerical values — use \\ref_csv pointers."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel pracy i teza badawcza — Sformułowanie tezy o przewadze komitetu losowych podprzestrzeni nad AAG, kryterium sukcesu (F1-score), zakres eksperymentów.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Section 1.2 presents the hypothesis (RSE outperforms AAG in effectiveness and stability) without noting its outcome. The abstract explicitly states 'teza badawcza … nie została potwierdzona' (the research hypothesis was not confirmed) — hypothesis_status confirms this with RSE overall F1-score 0.0925 vs. AAG 0.2287. Section 1.3 promises the outcome discussion is deferred to Chapter 4, but the abstract already reveals it. The thesis therefore contradicts itself: Section 1.2 (and 1.1) read as if the hypothesis is an open, untested proposition, while the abstract declares it refuted. A reader encountering Chapter 1 in isolation would form a fundamentally wrong expectation of the thesis's conclusion. — Add a concise closing sentence or short paragraph at the end of Section 1.2 stating that the results presented later show the hypothesis was not confirmed in its original formulation, and that the thesis therefore pivots to analysing the components (precision, recall) and discussing adaptive thresholding as a direction for further work. This must align the framing of Chapter 1 with the abstract's conclusion. Do not hard-code numerical values — use \\ref_csv pointers."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 presents the hypothesis (RSE outperforms AAG in effectiveness and stability) without noting its outcome. The abstract explicitly states 'teza badawcza … nie została potwierdzona' (the research hypothesis was not confirmed) — hypothesis_status confirms this with RSE overall F1-score 0.0925 vs. AAG 0.2287. Section 1.3 promises the outcome discussion is deferred to Chapter 4, but the abstract already reveals it. The thesis therefore contradicts itself: Section 1.2 (and 1.1) read as if the hypothesis is an open, untested proposition, while the abstract declares it refuted. A reader encountering Chapter 1 in isolation would form a fundamentally wrong expectation of the thesis's conclusion. — Add a concise closing sentence or short paragraph at the end of Section 1.2 stating that the results presented later show the hypothesis was not confirmed in its original formulation, and that the thesis therefore pivots to analysing the components (precision, recall) and discussing adaptive thresholding as a direction for further work. This must align the framing of Chapter 1 with the abstract's conclusion. Do not hard-code numerical values — use \\ref_csv pointers."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura pracy — Krótki przegląd rozdziałów i ich zawartości.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "W sekcji 1.3: \"Rozdział precyzuje również protokół eksperymentu: liczbę powtórzeń, poziomy udziału kanałów objętych anomaliami oraz metryki oceny (F1-score, precision, recall) wraz z rozrzutem między powtórzeniami. Detektor AAG wykorzystuje aglomeracyjną analizie podprzestrzeni\" — błąd odmiany: \"analizie\" (miejscownik) zamiast \"analizy\" (dopełniacz) wymagany po \"wykorzystuje\". W sekcji 1.3: \"Przegląd Identyfikuje lukę badawczą\" — \"Identyfikuje\" z wielkiej litery w środku zdania. W sekcji 1.3: \"mogłyby rozszerzyć lub zweryfikować obtaine wyniki\" — \"obecte\" nie jest polskim słowem, powinno być \"uzyskane\". — Poprawić: (1) \"aglomeracyjnej analizy podprzestrzeni\" (dopełniacz), (2) \"Przegląd identyfikuje lukę badawczą\" (mała litera), (3) \"mogłyby rozszerzyć lub zweryfikować uzyskane wyniki\"."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.3: 'obtee wyniki' — nie istnieje w języku polskim; powinno być 'uzyskane wyniki' lub 'otrzymane wyniki'. — Zamienić 'obtee wyniki' na 'uzyskane wyniki'."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 presents the hypothesis (RSE outperforms AAG in effectiveness and stability) without noting its outcome. The abstract explicitly states 'teza badawcza … nie została potwierdzona' (the research hypothesis was not confirmed) — hypothesis_status confirms this with RSE overall F1-score 0.0925 vs. AAG 0.2287. Section 1.3 promises the outcome discussion is deferred to Chapter 4, but the abstract already reveals it. The thesis therefore contradicts itself: Section 1.2 (and 1.1) read as if the hypothesis is an open, untested proposition, while the abstract declares it refuted. A reader encountering Chapter 1 in isolation would form a fundamentally wrong expectation of the thesis's conclusion. — Add a concise closing sentence or short paragraph at the end of Section 1.2 stating that the results presented later show the hypothesis was not confirmed in its original formulation, and that the thesis therefore pivots to analysing the components (precision, recall) and discussing adaptive thresholding as a direction for further work. This must align the framing of Chapter 1 with the abstract's conclusion. Do not hard-code numerical values — use \\ref_csv pointers."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.3 (rozdział 5 opis) zawiera anglicyzm \"obte\": \"...które mogłyby rozszerzyć lub zweryfikować obtaine wyniki...\" — słowo \"obte\" nie istnieje w języku polskim. — Zamienić \"obte\" na właściwy polski termin, np. \"uzyskane\" lub \"otrzymane\": \"...które mogłyby rozszerzyć lub zweryfikować uzyskane wyniki...\"."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D1_8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd metod detekcji anomalii — Stan wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregach czasowych, w tym podejścia oparte na podprzestrzeniach i komitety.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metody statystyczne detekcji anomalii — Z-score, IQR, MCD, PCA — klasyczne podejścia i ich ograniczenia w wielowymiarowych danych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T13"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detekcja anomalii w podprzestrzeniach — AAG (Bacher 2021), SOD, iForest — analiza podprzestrzeni atrybutów, anomalie ukryte w wymiarach, miara d_MA i aglomeracja.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "In Table tab:podprzestrzeniowe, the DIF paper's iForest auprc is listed as 0.836±0.013, which is identical to the iForest auROC value in the same row. This contradicts the thesis text in section 2.2, which states that DIF's AUC-PR improved over iForest by 144%, meaning iForest's AUC-PR should be approximately 0.351/2.44 ≈ 0.144, not 0.836. The value 0.836 is clearly the auROC number duplicated into the auprc column. — Correct the iForest auprc value in Table tab:podprzestrzeniowe (row sourced from \\cite{xu2022deep}) to the value reported in Xu et al. (2022), which should be approximately 0.144 based on the stated 144% AUC-PR improvement over iForest and the DIF auprc of 0.351. Do not leave it identical to the auROC figure."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "In Table tab:podprzestrzeniowe, the DIF paper's iForest auprc is listed as 0.836±0.013, which is identical to the iForest auROC value in the same row. This contradicts the thesis text in section 2.2, which states that DIF's AUC-PR improved over iForest by 144%, meaning iForest's AUC-PR should be approximately 0.351/2.44 ≈ 0.144, not 0.836. The value 0.836 is clearly the auROC number duplicated into the auprc column. — Correct the iForest auprc value in Table tab:podprzestrzeniowe (row sourced from \\cite{xu2022deep}) to the value reported in Xu et al. (2022), which should be approximately 0.144 based on the stated 144% AUC-PR improvement over iForest and the DIF auprc of 0.351. Do not leave it identical to the auROC figure."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "In Section 2.2, the AAG algorithm description states that the agglomeration process merges the pair of subspaces with the 'minimal' normalized distance ('scala parę podprzestrzeni o minimalnej znormalizowanej odległości'), and the same word 'minimalnej' appears when explaining the pairwise/triple approximation for subspaces with more than three attributes ('aproksymuje się przez minimalną wartość po wszystkich parach i trójkach składowych'). The code in baseline_detector.py uses scipy.cluster.hierarchy.linkage(condensed, method='average'), which merges clusters by average (mean) pairwise distance, not minimum. The entire AAG detection pipeline (fit, predict) is exercised on every run in experiment.py, so this discrepancy directly affects the method as evaluated. — Replace 'minimalnej znormalizowanej odległości' with 'przeciętnej znormalizowanej odległości' (average normalized distance) to match the average-linkage criterion used in the code, and verify whether the minimum-over-pairs approximation for higher-order subspaces is also correctly described or should reference average distance."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.2 contains a garbled numerical sentence about the LENS ablation: 'usunięcie filtra wkładowego obniża auROC o 73.48 ( 3.01%) [kim2026lens] względem LENS, a usunięcie wagowania niezawodności o 73.32 ( 3.22%) [kim2026lens]'. Reading these as auROC values, removing filters would reduce auROC from 75.76 to 73.48 (a 2.28-point drop) and removing reliability weighting to 73.32 (a 2.44-point drop). However, the sentence is structured as if 73.48 and 73.32 are the drops themselves ('obniża auROC o 73.48'), which would imply auROC drops to near zero — clearly wrong. The sentence is ungrammatical and numerically misleading. — Rewrite the sentence to unambiguously express the drops relative to the full LENS auROC. For example, state that removing the contribution filter reduces auROC by approximately 2.28 percentage points (from 75.76 to 73.48) and removing reliability weighting by approximately 2.44 percentage points (from 75.76 to 73.32), or rephrase so the pointer-resolved values are correctly interpreted as absolute auROC figures rather than drop magnitudes."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Komitety detektorów w detekcji anomalii — Feature Bagging, RandNet, BAE, RoSAE, LENS — idea zespołowa, agregacja score'ów, zalety i wady.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detekcja anomalii w szeregach czasowych wielowymiarowych — TranAD, AD-NEv, CLEANet, ARTA — metody głębokie i hybrydowe dla telemetrii, wnioski z mTSBench.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metodyka badawcza — Opis proponowanej metody RSE, rozwiązania bazowego AAG, generatora danych syntetycznych i protokołu eksperymentu.",
+      "attempts": 7,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "PDF compilation failed. The LaTeX error 'Missing $ inserted' is in thesis.md#ch3 (Chapter 3), at the text that compiles to: «». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title).\n! Missing $ inserted.\n<inserted text> \n                $\nl.499 \n      \nOutput written on thesis.xdv (27 pages, 670852 bytes)."
+          ],
+          "sections": [
+            3
+          ],
+          "pdf": true,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Generator syntetycznej telemetrii fizjologicznej — Model danych: składowe cykliczne (oddech, tętno), trend, szum; typy anomalii (skok amplitudy, zmiana wariancji, dropout) i ich wstrzykiwanie na podziorze kanałów.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detektor bazowy: AAG — aglomeracyjna analiza podprzestrzeni — Algorytm AAG, miara d_MA (odległość Rokhlina + informacja wzajemna), aglomeracyjna klasterizacja podprzestrzeni, reguła przycinania TC, detektory w podprzestrzeniach, głosowanie unii.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.2 describes the AAG baseline as a 'jednowymiarowy detektor oparty na statystyce Z, działający niezależnie na każdym kanale z osobna' (one-dimensional Z-score detector operating independently on each channel). The code in baseline_detector.py (class AAGDetector) performs agglomerative hierarchical clustering of channels using a multi-attribute information-theoretic distance d_MA, groups channels into correlated subspaces, fits per-subspace Z-score detectors, and aggregates via union voting across those subspaces. This is a subspace-based method, not a per-channel detector. The entire discussion of the 'dilution effect' and the contrast drawn between the proposed RSE (subspace-based) and the baseline (channel-independent) rests on this incorrect characterisation. The comparison table (tab:rse_vs_aag) likewise lists AAG's 'Sposób wyznaczania podprzestrzeni' as 'Aglomeracyjny (danych)' and 'Rozmiar podprzestrzeni' as 'Zmienny' — properties that the prose in 3.2 never acknowledges for the baseline. — Rewrite section 3.2 to accurately describe the AAG method as implemented: agglomerative subspace analysis using d_MA (combining Spearman rank-correlation and normalised mutual information), determination of cluster count via a merge-height stopping criterion, fitting of per-subspace Z-score detectors using union voting, and the fixed threshold τ=3.0. Revisit the 'dilution effect' discussion so it contrasts AAG's data-driven subspace grouping with RSE's random subspace selection, rather than contrasting a non-existent per-channel baseline with RSE."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Proponowany detektor: komitet losowych podprzestrzeni (RSE) — Budowa komitetu, losowy wybór podzbiorów kanałów, detektory bazowe w podprzestrzeniach, medianowa agregacja score'ów, wyznaczanie progu.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.3 states the RSE detector computes Z-scores as Z_{j,t} = (x_{j,t} - x̃_j) / MAD_j, using the median (x̃_j) and Median Absolute Deviation (MAD_j) as reference statistics, and emphasises that this is a 'zasadnicza różnica' (fundamental difference) from the baseline's mean/std approach. The code in rse_detector.py (fit method, lines computing _channel_mean and _channel_std) uses np.mean(train_data, axis=0) and np.std(train_data, axis=0), i.e. the arithmetic mean and standard deviation — the same robust-unresistant statistics as the AAG baseline. The equation and the claim that RSE uses robust (median/MAD) statistics are factually incorrect. — Replace the Z-score equation in section 3.3 with Z_{j,t} = (x_{j,t} - μ_j) / σ_j using the arithmetic mean μ_j and standard deviation σ_j (with an epsilon floor to prevent division by zero), matching the code. Remove or correct the claims about robustness of median/MAD reference statistics and the 'zasadnicza różnica' relative to the baseline's reference statistics, since both methods use the same statistics."
+          ]
+        },
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.3 states the RSE decision threshold is τ = 3.0, 'współdzielony z detektorem bazowym' (shared with the baseline detector), and claims this ensures a fair comparison by eliminating additional tuning. The code in rse_detector.py (fit method, last two lines) computes a data-adaptive threshold: self._threshold = float(np.percentile(aggregated_train, self.calibration_percentile)) where calibration_percentile defaults to 95.0. The threshold is the 95th percentile of the aggregated anomaly scores on the training data, not a fixed value of 3.0. This is described in the code's own docstring as 'data-adaptive' and 'ensuring non-trivial detection performance'. — Correct the description of the RSE decision threshold in section 3.3. State that the threshold is calibrated on training data as the calibration_percentile-th percentile (default 95th) of the aggregated anomaly-score distribution computed during fit, making it data-adaptive. Remove the claim that both methods share the same fixed threshold, and discuss the implications for fair comparison (one method uses a fixed τ=3.0, the other a calibrated percentile)."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "In section 3.4, paragraph 'Podział danych na zbiór treningowy i ewaluacyjny': 'W RSE statystyki oparte na medianie i średnim odchyleniu bezwzględnym są z natury odporne na takie zanieczyszczenie' — this contradicts section 3.3, which correctly describes RSE as using the arithmetic mean (μ_j) and standard deviation (σ_j), and also contradicts the code in rse_detector.py which uses np.mean and np.std. This is a remnant of the pre-revision text (the issue fixed in R21) that was corrected in section 3.3 but left uncorrected in section 3.4. — Replace the sentence about 'medianie i średnim odchyleniu bezwzględnym' in section 3.4 with a statement consistent with section 3.3: RSE uses the arithmetic mean and standard deviation, which are sensitive to outliers. Acknowledge that both AAG and RSE share the same vulnerability to contaminated training data, or remove the claim of inherent robustness."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.3 defines the per-subspace anomaly score inside the aggregation formula as the arithmetic mean of per-channel absolute Z-scores: 's_t = med( (1/m) Σ |Z_j| : b=1,...,B )'. The code in rse_detector.py computes the median of per-channel absolute Z-scores within each subspace (np.median(abs_z_train[:, subset], axis=1)), not the arithmetic mean. The per-subspace aggregation statistic is median in the code but mean in the thesis formula. — Replace '(1/m) Σ |Z_j|' in the aggregation formula with 'med(|Z_j| : j ∈ S_b)' to match the code's use of median within each subspace. Update any surrounding explanatory text accordingly."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Protokół eksperymentu — Powtórzenia z ziarnami losowymi, warstwy ułamka zanomaliowanych kanałów, metryki (F1, precision, recall, odchylenie standardowe F1), akceptacja czasowa eksperymentu.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "In section 3.4, paragraph 'Podział danych na zbiór treningowy i ewaluacyjny': 'W RSE statystyki oparte na medianie i średnim odchyleniu bezwzględnym są z natury odporne na takie zanieczyszczenie' — this contradicts section 3.3, which correctly describes RSE as using the arithmetic mean (μ_j) and standard deviation (σ_j), and also contradicts the code in rse_detector.py which uses np.mean and np.std. This is a remnant of the pre-revision text (the issue fixed in R21) that was corrected in section 3.3 but left uncorrected in section 3.4. — Replace the sentence about 'medianie i średnim odchyleniu bezwzględnym' in section 3.4 with a statement consistent with section 3.3: RSE uses the arithmetic mean and standard deviation, which are sensitive to outliers. Acknowledge that both AAG and RSE share the same vulnerability to contaminated training data, or remove the claim of inherent robustness."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 states 'Każdy eksperyment jest powtórzony 10 niezależnych razy' with seeds 42–51. However, results.csv shows n_runs=2 for each anomaly_fraction setting (0.1, 0.3, 0.5) and n_runs=6 overall. The protocol described in the thesis does not match the experiment that was actually run. — Either correct the protocol description to match the actual number of repetitions performed (2 per setting, 6 total), or if the intention was 10, re-run the experiment. The text must describe what was actually done, not what was planned but not executed."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 lists seeds as '42, 43, 44, 45, 46, 47, 48, 49, 50, 51' (10 seeds), but with only 2 runs per anomaly_fraction level, at most 2 seeds were used. The specific seed list gives a false impression of the experimental scope. — Replace the explicit seed list with a description consistent with the actual number of repetitions. If only 2 seeds were used per setting, state which ones and why 2 repetitions are insufficient for the stability analysis claimed (standard deviation from 2 data points is highly unreliable — ddof=0 on n=2 yields a degenerate estimate)."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 states: 'W RSE statystyki oparte na medianie i średnim odchyleniu bezwzględnym są z natury odporne na takie zanieczyszczenie.' The code in rse_detector.py fit() computes mean and standard deviation (np.mean, np.std), not median and MAD. The RSE detector uses the same mean/std statistics as AAG and is equally susceptible to contamination from anomalies in the training data. — Remove the claim that RSE uses median-based or MAD-based statistics. Replace with an accurate statement that RSE also uses mean and standard deviation, and therefore has comparable sensitivity to training-data contamination, with robustness provided only at the aggregation stage (median across subspaces)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wyniki eksperymentów — Prezentacja i analiza wyników numerycznych i graficznych, porównanie RSE z AAG, ocena rozrzutu między powtórzeniami.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "LANGUAGE_WORDS [thesis.md, Chapter 4]: words of the other language stand in Polish sentences: stemming. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places."
+          ],
+          "sections": [],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wyniki detekcji: porównanie F1-score — Tabela i wykres F1 dla obu detektorów, wartości średnie i odchylenia standardowe, warianty bezwzględne i względne.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "AAG osiąga precision=1.0, std=0.0 przy anomaly_fraction=0.1 i 0.5 (0 fałszywych alarmów w 4 uruchomieniach na poziom). Sekcja nie omawia, czy ta idealna precyzja oznacza, że AAG jest bardzo restrykcyjny (progowany), ani jak strategia progowania AAG (głos unii) w porównaniu z medianową agregacją RSE wpływa na rozkład precision/recall. Tekst odnotowuje różnice precision bez pogłębionej analizy mechanizmu, który je produkuje. — Rozszerzyć sekcję 4.4 (lub 4.1–4.2) o analizę strategii progowania obu metod: jak AAG (głos unii / d_MA threshold) generuje wyższą precyzję kosztem recall, a RSE (mediana Z-score) odwrotnie. Wyjaśnić, czy precision=1.0 przy niskim recall oznacza, że AAG działa jak klasfikator konserwatywny, i jakie są implikacje dla zastosowań medycznych."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.1: 'greaternej stabilności' — wtrącony angielski rdzeń w polskim zdaniu. Powinno być 'większej stabilności' lub 'wyższej stabilności'. — Zamienić 'greaternej stabilności' na 'większej stabilności'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Wyniki eksperymentu (AAG F1=0.229, RSE F1=0.092) nie są zestawione z żadną wartością raportowaną przez metody z rozdziału 2. Rozdział 4 cytuje wyłącznie w kontekście braku raportowania wariancji (sekcje 4.3 i 4.4), ale nie porównuje bezwzględnych wartości F1-score ani precision/recall z wynikami AAG (bacher2021nonparametri), TranAD (tuli2022tranad), CLEANet (zhang2025cleanet) czy AD-NEv (pietron2023adnev) na ich zbiorach. Czytelnik nie wie, czy F1≈0.23 jest typowe dla subspacespace-based detekcji anomalii, czy skrajnie niskie. — Dodać w sekcji 4.1 lub 4.2 krótki akapit porównujący uzyskane wartości z liczbami raportowanymi w literaturze, z wyraźnym zastrzeżeniem, że porównanie jest pośrednie ze względu na odmienne zbiory danych, metryki i protokoły (np. AAG w \\\\cite{bacher2021nonparametri} raportuje F1 na 25 zbiorach UCI w settingsach z gaussowskim szumem, podczas gdy niniejszy eksperyment używa syntetycznych danych z wstrzykniętymi anomaliami i 8 kanałów)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Błędy językowe i stylistyczne — sekcja 4.1: (1) 'przy jednoczesnie niskich wartościach' — brak accentu (powinno być 'jednocześnie'). (2) 'zestawiono w Tabeli~\\\\ref{tab:results}' — tabela nie jest widoczna w rozdziale jako odrębny element; należy dodać tabelę lub jasno wskazać, że wartości są przytoczone w tekście. Sekcja 4.2: (3) 'w kontekście medycznym' — brak końcówki fleksyjnej, poprawnie 'w kontekście medycznym' jest OK jako przydawka, ale 'w kontekście medycznym oznacza to' wymaga innej składni — poprawnie 'w kontekście medycznym' jest poprawne jako okolicznik, jednak powtórzone 'w kontekście medycznym' w nagłówku 4.4 brzmi nienaturalnie — poprawnym polskim nagłówkiem jest 'Precision i recall w kontekście medycznym' → 'Precision i recall w kontekście medycznym' jest OK. Sekcja 4.4: (4) 'w kontekście medycznym' powtarza się 4 razy — stylistycznie monotonne. (5) 'Aggregated precision AAG wynosi 0.833' — anglicyzm 'Aggregated precision' wtrącony w polskie zdanie; poprawnie 'Zbiorcza precyzja AAG wynosi 0.833' lub 'Łączna precyzja AAG wynosi 0.833'. (6) Sekcja 4.4: 'AAG dąży do wysokiej czułości kosztem precyzji' — to zdanie przeczy wynikiom: AAG osiąga precision=1.0 i recall=0.17, czyli dąży do wysokiej precyzji kosztem czułości, nie odwrotnie. (7) Sekcja 4.1: 'Przy najniższym poziomie zanomaliowania (frakcja kanałów z anomaliami równa wartości najmniejszej 0.1, 0.3, 0.5)' — nienaturalna, mechaniczna formuła; poprawnie 'Przy najniższym poziomie zanomaliowania (0.1)'. (8) Analogicznie 'wartość pośrednia 0.1, 0.3, 0.5' i 'wartość największa 0.1, 0.3, 0.5' — wszędzie należy podać bezpośrednio wartość (0.3, 0.5). — (1) Zmienić 'jednoczesnie' na 'jednocześnie'. (2–3) Uporządkować odniesienia do tabeli. (5) Zamienić 'Aggregated precision' na 'Zbiorcza precyzja' lub 'Łączna precyzja'. (6) Poprawić na: 'AAG dąży do wysokiej precyzji kosztem czułości, ponieważ głos unii wystarczy, by jedna podprzestrzeń zgłosiła anomalie' — i Analogicznie poprawić dalsze zdanie o RSE (RSE wymaga zgodności większości podprzestrzeni, co podnosi próg, zwiększa precyzję... — tu trzeba zweryfikować, czy opis RSE jest zgodny z danymi). (7–8) Zastąpić mechaniczne wyliczenia bezpośrednimi wartościami, np. '(0.1)', '(0.3)', '(0.5)'. (4) Zróżnicować sformułowania zamiast powtarzać 'w kontekście medycznym'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wpływ ułamka zanomaliowanych kanałów — Analiza zależności F1 od wielkości podprzestrzeni anomalii, identyfikacja scenariuszy przewagi RSE nad AAG.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "AAG osiąga precision=1.0, std=0.0 przy anomaly_fraction=0.1 i 0.5 (0 fałszywych alarmów w 4 uruchomieniach na poziom). Sekcja nie omawia, czy ta idealna precyzja oznacza, że AAG jest bardzo restrykcyjny (progowany), ani jak strategia progowania AAG (głos unii) w porównaniu z medianową agregacją RSE wpływa na rozkład precision/recall. Tekst odnotowuje różnice precision bez pogłębionej analizy mechanizmu, który je produkuje. — Rozszerzyć sekcję 4.4 (lub 4.1–4.2) o analizę strategii progowania obu metod: jak AAG (głos unii / d_MA threshold) generuje wyższą precyzję kosztem recall, a RSE (mediana Z-score) odwrotnie. Wyjaśnić, czy precision=1.0 przy niskim recall oznacza, że AAG działa jak klasfikator konserwatywny, i jakie są implikacje dla zastosowań medycznych."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Wyniki eksperymentu (AAG F1=0.229, RSE F1=0.092) nie są zestawione z żadną wartością raportowaną przez metody z rozdziału 2. Rozdział 4 cytuje wyłącznie w kontekście braku raportowania wariancji (sekcje 4.3 i 4.4), ale nie porównuje bezwzględnych wartości F1-score ani precision/recall z wynikami AAG (bacher2021nonparametri), TranAD (tuli2022tranad), CLEANet (zhang2025cleanet) czy AD-NEv (pietron2023adnev) na ich zbiorach. Czytelnik nie wie, czy F1≈0.23 jest typowe dla subspacespace-based detekcji anomalii, czy skrajnie niskie. — Dodać w sekcji 4.1 lub 4.2 krótki akapit porównujący uzyskane wartości z liczbami raportowanymi w literaturze, z wyraźnym zastrzeżeniem, że porównanie jest pośrednie ze względu na odmienne zbiory danych, metryki i protokoły (np. AAG w \\\\cite{bacher2021nonparametri} raportuje F1 na 25 zbiorach UCI w settingsach z gaussowskim szumem, podczas gdy niniejszy eksperyment używa syntetycznych danych z wstrzykniętymi anomaliami i 8 kanałów)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Błędy językowe i stylistyczne — sekcja 4.1: (1) 'przy jednoczesnie niskich wartościach' — brak accentu (powinno być 'jednocześnie'). (2) 'zestawiono w Tabeli~\\\\ref{tab:results}' — tabela nie jest widoczna w rozdziale jako odrębny element; należy dodać tabelę lub jasno wskazać, że wartości są przytoczone w tekście. Sekcja 4.2: (3) 'w kontekście medycznym' — brak końcówki fleksyjnej, poprawnie 'w kontekście medycznym' jest OK jako przydawka, ale 'w kontekście medycznym oznacza to' wymaga innej składni — poprawnie 'w kontekście medycznym' jest poprawne jako okolicznik, jednak powtórzone 'w kontekście medycznym' w nagłówku 4.4 brzmi nienaturalnie — poprawnym polskim nagłówkiem jest 'Precision i recall w kontekście medycznym' → 'Precision i recall w kontekście medycznym' jest OK. Sekcja 4.4: (4) 'w kontekście medycznym' powtarza się 4 razy — stylistycznie monotonne. (5) 'Aggregated precision AAG wynosi 0.833' — anglicyzm 'Aggregated precision' wtrącony w polskie zdanie; poprawnie 'Zbiorcza precyzja AAG wynosi 0.833' lub 'Łączna precyzja AAG wynosi 0.833'. (6) Sekcja 4.4: 'AAG dąży do wysokiej czułości kosztem precyzji' — to zdanie przeczy wynikiom: AAG osiąga precision=1.0 i recall=0.17, czyli dąży do wysokiej precyzji kosztem czułości, nie odwrotnie. (7) Sekcja 4.1: 'Przy najniższym poziomie zanomaliowania (frakcja kanałów z anomaliami równa wartości najmniejszej 0.1, 0.3, 0.5)' — nienaturalna, mechaniczna formuła; poprawnie 'Przy najniższym poziomie zanomaliowania (0.1)'. (8) Analogicznie 'wartość pośrednia 0.1, 0.3, 0.5' i 'wartość największa 0.1, 0.3, 0.5' — wszędzie należy podać bezpośrednio wartość (0.3, 0.5). — (1) Zmienić 'jednoczesnie' na 'jednocześnie'. (2–3) Uporządkować odniesienia do tabeli. (5) Zamienić 'Aggregated precision' na 'Zbiorcza precyzja' lub 'Łączna precyzja'. (6) Poprawić na: 'AAG dąży do wysokiej precyzji kosztem czułości, ponieważ głos unii wystarczy, by jedna podprzestrzeń zgłosiła anomalie' — i Analogicznie poprawić dalsze zdanie o RSE (RSE wymaga zgodności większości podprzestrzeni, co podnosi próg, zwiększa precyzję... — tu trzeba zweryfikować, czy opis RSE jest zgodny z danymi). (7–8) Zastąpić mechaniczne wyliczenia bezpośrednimi wartościami, np. '(0.1)', '(0.3)', '(0.5)'. (4) Zróżnicować sformułowania zamiast powtarzać 'w kontekście medycznym'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 misrepresents the AAG detection strategy. The text states: 'AAG dąży do wysokiej czułości kosztem precyzji, ponieważ głos unii wystarczy, by jedna podprzestrzeń zgłosiła anomalie.' This directly contradicts the code in baseline_detector.py predict() (which uses union voting via np.any, i.e. the most sensitive possible aggregation) and the experimental results (AAG precision 1.0 / 0.833 mean vs RSE 0.467 / 0.619; AAG recall 0.170 / 0.136 mean vs RSE 0.090 / 0.054). AAG has HIGHER precision AND HIGHER recall than RSE at every anomaly-fraction level. Section 4.2 of the same chapter correctly states: 'głos unii — flagujący anomalie, gdy którakolwiek podprzestrzeń wykryje odchylenie.' The statement in 4.4 that AAG trades recall for precision is the exact opposite of what the code implements and the results show. — Correct the characterization: AAG's union voting does not sacrifice precision for recall; instead it achieves both higher precision and higher recall than RSE in these experiments. The reason AAG's recall is still low despite union voting is not a precision-recall trade-off but the fixed Z-score threshold (3.0): most anomaly magnitudes in the affected channels do not exceed this threshold, so even the most sensitive aggregation cannot detect them. RSE's median aggregation and data-adaptive threshold yield even lower recall because the median requires majority agreement across subspaces."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Stabilność wyników między powtórzeniami — Porównanie rozrzutu F1 między ziarnami losowymi, interpretacja niższego/większego odchylenia w kontekście losowości podprzestrzeni.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Section 4.3 claims 'Różnica w odchyleniach standardowych nie mieści się w granicach rozrzutu większego z rozkładów, co wskazuje na systematycznie większą zmienność AAG względem RSE.' The text itself reports std(RSE)=0.062 and std(AAG)=0.143; the larger std is 0.143. The actual difference |0.143−0.062|=0.081 is less than 0.143, so the difference does fit within the larger spread. The claim directly contradicts the numbers given two sentences earlier. — Rewrite the sentence to correctly state that the difference between the two standard deviations (0.081) is smaller than the larger standard deviation (0.143), so the apparent greater instability of AAG is not clearly established beyond the spread of the larger distribution. Alternatively, perform a formal test (e.g. an F-test for equality of variances) before making a comparative stability claim."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Wyniki eksperymentu (AAG F1=0.229, RSE F1=0.092) nie są zestawione z żadną wartością raportowaną przez metody z rozdziału 2. Rozdział 4 cytuje wyłącznie w kontekście braku raportowania wariancji (sekcje 4.3 i 4.4), ale nie porównuje bezwzględnych wartości F1-score ani precision/recall z wynikami AAG (bacher2021nonparametri), TranAD (tuli2022tranad), CLEANet (zhang2025cleanet) czy AD-NEv (pietron2023adnev) na ich zbiorach. Czytelnik nie wie, czy F1≈0.23 jest typowe dla subspacespace-based detekcji anomalii, czy skrajnie niskie. — Dodać w sekcji 4.1 lub 4.2 krótki akapit porównujący uzyskane wartości z liczbami raportowanymi w literaturze, z wyraźnym zastrzeżeniem, że porównanie jest pośrednie ze względu na odmienne zbiory danych, metryki i protokoły (np. AAG w \\\\cite{bacher2021nonparametri} raportuje F1 na 25 zbiorach UCI w settingsach z gaussowskim szumem, podczas gdy niniejszy eksperyment używa syntetycznych danych z wstrzykniętymi anomaliami i 8 kanałów)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Sekcja 4.3: liczba powtórzeń jest niespójna. Tekst podaje 10 ziaren ('42, 43, 44, 45, 46, 47, 48, 49, 50, 51'), ale results.csv raportuje n_runs=6 dla agregatów i n_runs=2 per anomaly_fraction. Tekst powinien podawać faktyczną liczbę powtórzeń (6), nie 10 ziaren. — Zweryfikować z experiment.py i results.csv faktyczną liczbę powtórzeń. Jeśli rzeczywiście wykonano 6 powtórzeń, poprawić listing ziaren na rzeczywiste wartości i liczbę. Jeśli 10 — wyniki są niezgodne. Na podstawie results.csv: napisać 'sześciokrotne powtórzenia' zamiast 'wielokrotne' i podać rzeczywiste ziarna."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Precision i recall w kontekście medycznym — Analiza precision (bez fałszywych alarmów) i recall (czułość) dla obu metod, implikacje dla telemetrii fizjologicznej.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Błędy językowe i stylistyczne — sekcja 4.1: (1) 'przy jednoczesnie niskich wartościach' — brak accentu (powinno być 'jednocześnie'). (2) 'zestawiono w Tabeli~\\\\ref{tab:results}' — tabela nie jest widoczna w rozdziale jako odrębny element; należy dodać tabelę lub jasno wskazać, że wartości są przytoczone w tekście. Sekcja 4.2: (3) 'w kontekście medycznym' — brak końcówki fleksyjnej, poprawnie 'w kontekście medycznym' jest OK jako przydawka, ale 'w kontekście medycznym oznacza to' wymaga innej składni — poprawnie 'w kontekście medycznym' jest poprawne jako okolicznik, jednak powtórzone 'w kontekście medycznym' w nagłówku 4.4 brzmi nienaturalnie — poprawnym polskim nagłówkiem jest 'Precision i recall w kontekście medycznym' → 'Precision i recall w kontekście medycznym' jest OK. Sekcja 4.4: (4) 'w kontekście medycznym' powtarza się 4 razy — stylistycznie monotonne. (5) 'Aggregated precision AAG wynosi 0.833' — anglicyzm 'Aggregated precision' wtrącony w polskie zdanie; poprawnie 'Zbiorcza precyzja AAG wynosi 0.833' lub 'Łączna precyzja AAG wynosi 0.833'. (6) Sekcja 4.4: 'AAG dąży do wysokiej czułości kosztem precyzji' — to zdanie przeczy wynikiom: AAG osiąga precision=1.0 i recall=0.17, czyli dąży do wysokiej precyzji kosztem czułości, nie odwrotnie. (7) Sekcja 4.1: 'Przy najniższym poziomie zanomaliowania (frakcja kanałów z anomaliami równa wartości najmniejszej 0.1, 0.3, 0.5)' — nienaturalna, mechaniczna formuła; poprawnie 'Przy najniższym poziomie zanomaliowania (0.1)'. (8) Analogicznie 'wartość pośrednia 0.1, 0.3, 0.5' i 'wartość największa 0.1, 0.3, 0.5' — wszędzie należy podać bezpośrednio wartość (0.3, 0.5). — (1) Zmienić 'jednoczesnie' na 'jednocześnie'. (2–3) Uporządkować odniesienia do tabeli. (5) Zamienić 'Aggregated precision' na 'Zbiorcza precyzja' lub 'Łączna precyzja'. (6) Poprawić na: 'AAG dąży do wysokiej precyzji kosztem czułości, ponieważ głos unii wystarczy, by jedna podprzestrzeń zgłosiła anomalie' — i Analogicznie poprawić dalsze zdanie o RSE (RSE wymaga zgodności większości podprzestrzeni, co podnosi próg, zwiększa precyzję... — tu trzeba zweryfikować, czy opis RSE jest zgodny z danymi). (7–8) Zastąpić mechaniczne wyliczenia bezpośrednimi wartościami, np. '(0.1)', '(0.3)', '(0.5)'. (4) Zróżnicować sformułowania zamiast powtarzać 'w kontekście medycznym'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Sekcja 4.4, akapit zaczynający się 'Obie analizowane metody realizują odmienną strategię...': 'AAG dąży do wysokiej czułości kosztem precyzji, ponieważ głos unii wystarczy, by jedna podprzestrzeń zgłosiła anomalie. RSE z agregacją medianową wymaga, by większość podprzestrzeni potwierdziła odchylenie, co podnosi próg detekcji, zwiększa precyzję i obniża czułość.' — Te stwierdzenia są bezpośrednio sprzeczne z wynikami w results.csv: AAG osiąga precision=1.0 (najwyższa precyzja) i recall=0.17 (niska czułość), a RSE precision=0.62 i recall=0.05. AAG dąży do wysokiej PRECYZJI kosztem czułości, nie odwrotnie. Opis mechanizmu (głos unii powinien zwiększać czułość kosztem precyzji) jest teoretycznie poprawny jako uzasadnienie intencji projektu, ale wyniki pokazują przeciwne skutki — i tekst ten musi to odnieść do danych. — Przepisać cały akapit, aby był zgodny z wynikami: AAG w praktyce osiąga bardzo wysoką precyzję (1.0 przy skrajnych poziomach) kosztem niskiej czułości, ponieważ głos unii aktywuje się rzadko — tylko przy jednoznacznym dowodzie odchylenia. RSE przy medianowej agregacji osiąga niższą precyzję, ale też niższą czułość. Wskazać, że teoriia głosu unii zapowiadała odwrotny efekt, ale w praktyce konserwatywność grupowania aglomeracyjnego z progiem 3.0 sprawia, że alarmy są rzadkie ale pewne. Upewnić się, że cały dalszy tekst sekcji 4.4 nie powtarza błędnego przypisania."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Sekcja 4.4: 'Średnia precyzja RSE wykazuje przy tym znacznie większy rozrzut między warunkami (odchylenie standardowe 0.619), podczas gdy rozrzut precyzji AAG jest porównywalny (odchylenie standardowe 0.833)' — podane wartości są niewiarygodne jako odchylenia standardowe: 0.619 to średnia precision RSE z results.csv (0.6185), a 0.833 to średnia precision AAG (0.8333). Rzeczywiste odchylenia standardowe precision to 0.361 (RSE) i 0.373 (AAG). Tekst pomylił średnie z odchyleniami standardowymi. — Zamienić wartości na prawidłowe odchylenia standardowe z results.csv: RSE std=0.361, AAG std=0.373, i odpowiednio przeredagować zdanie o rozrzucie (rozrzuty obu metod są podobne, ~0.36–0.37)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 misrepresents the AAG detection strategy. The text states: 'AAG dąży do wysokiej czułości kosztem precyzji, ponieważ głos unii wystarczy, by jedna podprzestrzeń zgłosiła anomalie.' This directly contradicts the code in baseline_detector.py predict() (which uses union voting via np.any, i.e. the most sensitive possible aggregation) and the experimental results (AAG precision 1.0 / 0.833 mean vs RSE 0.467 / 0.619; AAG recall 0.170 / 0.136 mean vs RSE 0.090 / 0.054). AAG has HIGHER precision AND HIGHER recall than RSE at every anomaly-fraction level. Section 4.2 of the same chapter correctly states: 'głos unii — flagujący anomalie, gdy którakolwiek podprzestrzeń wykryje odchylenie.' The statement in 4.4 that AAG trades recall for precision is the exact opposite of what the code implements and the results show. — Correct the characterization: AAG's union voting does not sacrifice precision for recall; instead it achieves both higher precision and higher recall than RSE in these experiments. The reason AAG's recall is still low despite union voting is not a precision-recall trade-off but the fixed Z-score threshold (3.0): most anomaly magnitudes in the affected channels do not exceed this threshold, so even the most sensitive aggregation cannot detect them. RSE's median aggregation and data-adaptive threshold yield even lower recall because the median requires majority agreement across subspaces."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski i kierunki dalszych badań — Odpowiedź na tezę badawczą, ograniczenia pracy, propozycje rozszerzeń.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Odpowiedź na tezę i podsumowanie wyników — Konfrontacja wyników z tezą, potwierdzenie lub obalenie, kluczowe obserwacje.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.1 — liczba powtórzeń: tekst podaje 'nad 42, 43, 44, 45, 46, 47, 48, 49, 50, 51 ziarnami losowości (10 powtórzeń)', ale results.csv raportuje n_runs=6 w wierszach agregowanych. Jeśli część powtórzeń została odrzucona lub nie zawierała wszystkich poziomów ułamka anomalii, wyjaśnienie jest konieczne; jeśli 10 ziaren faktycznie zostało użytych, dane w results.csv są niezgodne z tekstem. — Uzgodnić liczbę powtórzeń z results.csv lub, jeśli odrzucono powtórzenia, podać kryterium odrzucenia i faktyczną liczbę uruchomień; jeśli results.csv jest błędny, naprawić evaluator.py."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.1 — błąd językowy: 'blska wartości zerowej' powinno być 'bliska wartości zerowej'. — Zmienić 'blska' na 'bliska'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1 states \"Średnia wartość F1-score dla komitetu RSE wyniosła 0.092, podczas gdy dla detektora AAG — 0.229.\" The actual mean F1-score values from results.csv are RSE=0.0925 (≈0.093) and AAG=0.2287 (≈0.229). RSE is rounded to 0.092 instead of the correct 0.093. — Correct the reported RSE mean F1-score to match the precise value from results (e.g., 0.093 or the three-decimal equivalent of 0.0925), ensuring consistency with the underlying data."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1 states: 'różnica średnich wartości F1-score między metodami AAG i RSE wyniosła 0.229 minus 0.092, co stanowi mniej niż odchylenie standardowe AAG (0.143) i mieści się w granicach rozrzutu obu metod. Nie można zatem stwierdzić, aby RSE skuteczniej wykrywał anomalie w badanych warunkach, choć wartość różnicy jest zbyt mała w stosunku do zmienności wyników, aby jednoznacznie przekonać o wyższości jednej z metod w ujęciu statystycznym.' The computed difference is 0.229 − 0.092 ≈ 0.136. The hypothesis_status reports the difference (0.136198) as exceeding the combined spread (0.127103 = (0.062 + 0.143)/2), and the status is 'obalona'. The chapter text describes the gap as inconclusive ('zbyt mała w stosunku do zmienności'), contradicting the computed outcome and the chapter's own claim that 'hipoteza została obalona'. — Revise the passage to align with the computed hypothesis outcome: state that the difference between AAG and RSE mean F1-scores exceeds the combined spread of the two methods and that this is one reason the hypothesis is refuted. Remove the hedging language that characterises the difference as statistically inconclusive or 'too small relative to variability'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ograniczenia badań — Syntetyczny charakter danych, prostota detektorów, rozmiar eksperymentu, brak danych rzeczywistych.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.2, trzeci akapit — '0.1, 0.3, 0.5 poziomów ułamka kanałów z anomaliami' — brak myślnika between '0.5' and 'poziomów'. Tekst powinien brzmieć: 'scenariusz obejmował poziomy ułamka kanałów z anomaliami 0.1, 0.3 i 0.5'. — Poprawić na: 'a scenariusz obejmował poziomy ułamka kanałów z anomaliami 0.1, 0.3 i 0.5'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.2, czwarty akapit — dwa błędy: (1) 'systematycznie obniża recall' — brak końcówki, powinno być 'systematycznie obniżając recall'; (2) 'decyzjębinarną' — brak spacji, powinno być 'decyzję binarną'. — Zmienić 'systematycznie obniża recall' na 'systematycznie obniżając recall' oraz 'decyzjębinarną' na 'decyzję binarną'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.2, czwarty akapit — 'przyczyna niskiego recall RSE pozostaje wyłącznie hipotezą' — brak łącznika. Powinno być: 'przyczyny niskiego recall RSE pozostają wyłącznie hipotezą' (liczba mnoga, bo wymienia trzy mechanizmy). — Zmienić na: 'Bez badań ablatorozróżniających wpływ każdego z tych czynników przyczyny niskiego recall RSE pozostają wyłącznie hipotezą.'"
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.2 states: 'przy przesunięciu amplitudy o skalę z zakresu 2.0–4.0 wartość Z pojedynczego kanału w oknie kalibracyjnym może nie przekraczać progu detekcji'. In data_generator.py the amplitude_shift anomaly replaces data[seg_start:seg_end, ch] with clean_signals[...] * scale (scale ∈ [2.0, 4.0]), which shifts the absolute value by a factor of 2–4× the clean signal amplitude (|clean| ≈ 2 on average given resp + cardiac + trend). With typical per-channel std ≈ 0.75–1.0 (sinusoidal signals with noise_stds ≤ 0.05), the Z-score of the shifted signal reaches approximately 4–8, which exceeds the ZSCORE_THRESHOLD of 3.0 by a wide margin. The hypothesis that single-channel Z-scores 'may not exceed the threshold' is therefore inconsistent with the data generation mechanism, since amplitude_shift anomalies should produce Z-scores well above 3.0. — Revise the explanation of why RSE's recall is low to focus on the dominant mechanisms — (1) random subspace selection dilutes coverage of anomalous channels and (2) median aggregation requires majority subspace agreement — rather than attributing low recall to insufficiently large Z-scores for amplitude_shift anomalies. If the Z-score argument is kept for other anomaly types (e.g. variance_change at low base noise), qualify it accordingly."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kierunki dalszych badań — Wykorzystanie danych rzeczywistych (MIT-BIH), bardziej zaawansowane detektory bazowe, adaptacyjne progi, kontekst temporalny.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Sekcja 5.3 mówi 'Realizacja powyższych kierunków badawczych pozwoli... na przeformułowaniesamej koncepcji' — brak spacji między słowami 'przeformułowania' i 'samej'. Dodatkowo 'range-based F1 lub VUS-PR, Stosowane' — przecinek przed 'Stosowane' z wielkiej litery w środku zdania jest błędem. — Poprawić na: 'na przeformułowaniu samej koncepcji' oraz 'range-based F1 lub VUS-PR, stosowane w dotychczasowych benchmarkach'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.3 — formatowanie liczb i znaków procentowych: '8.89% [zhang2025cleanet]\\% przewagą' — podwójne ujęcie znaku %, '344 [zhou2025mtsbench] oznaczone serie' i '19 [zhou2025mtsbench]dziesięciu domen' — numeracja z pointerem w połowie słowa 'dziesięciu', '57 [kim2026lens] zbiorach', '17% [tuli2022tranad] przy', '99% [tuli2022tranad]'. Te placeholdery literaturowe przerywają słowa i liczby w sposób uniemożliwiający poprawne składanie. — Uporządkować umieszczenie \\cite{} — cytat应当 stać po całym wyrażeniu liczbowym z jednostką, nie w jego środku. Np. '344 oznaczone serie czasowe z dziewiętnastu domen aplikacyjnych \\cite{zhou2025mtsbench}'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Sekcja 5.3 — 'losową ansamblaż niezdatych sieci neuronowych' — dwa błędy: (1) 'ansamblaż' jest niepoprawną transkrypcją z angielskiego 'ensemble' — polski termin to 'ansamblia' (lub po prostu 'komitet'); (2) 'niezdatych' powinno być 'nieuczonych' (untrained neural networks = sieci nieuczones, nie 'niezdare' w sensie statystycznym). — Zmienić na: 'losową ansamblię nieuczonych sieci neuronowych'."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.3 states: 'przy najmniejszym ułamku F1-score spadł u obu metod do wartości bliskich zeru'. According to results.csv, at anomaly_fraction=0.1 AAG achieved F1-score 0.284 and RSE 0.143 — neither value is close to zero. The values near zero (AAG 0.062, RSE 0.026) occur at anomaly_fraction=0.3 (the intermediate level), not at the smallest (0.1). — Correct the sentence to refer to the intermediate anomaly fraction (0.3) rather than the smallest (0.1), or restate the observation to match the actual per-setting values in results.csv."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/f1_comparison.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/f1_variance.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/f1_vs_anomaly_fraction.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "data_generator.py": "C",
+        "baseline_detector.py": "C",
+        "rse_detector.py": "C",
+        "experiment.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "N_CHANNELS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "BASELINE_LENGTH": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_REPETITIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "N_ANOMALY_FRACTIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_FRACTION_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "ANOMALY_TYPES": {
+            "kind": "const",
+            "type": "list[str]"
+          },
+          "RSE_N_SUBSPACES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "RSE_SUBSPACE_DIM": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ZSCORE_THRESHOLD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "AAG_N_CLUSTERS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "AAG_TC_THRESHOLD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "AAG_MERGE_STOP_PCT": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          },
+          "FIGURE_DPI": {
+            "kind": "const",
+            "type": "int"
+          },
+          "FIGURE_FORMAT": {
+            "kind": "const",
+            "type": "str"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Holds every research parameter for the anomaly-detection experiment: data generation settings, anomaly types, detector hyperparameters, experiment repetitions, seeds, factor levels for the anomaly_fraction sweep, smoke overrides and display labels.\"\"\"\n\n\nN_CHANNELS: int = 8\nBASELINE_LENGTH: int = 200\nN_REPETITIONS: int = 10\nSEEDS: list[int] = [42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\nN_ANOMALY_FRACTIONS: int = 3\nANOMALY_FRACTION_LEVELS: list[float] = [0.1, 0.3, 0.5]\nANOMALY_TYPES: list[str] = ['amplitude_shift', 'variance_change', 'signal_dropout']\nRSE_N_SUBSPACES: int = 20\nRSE_SUBSPACE_DIM: int = 3\nZSCORE_THRESHOLD: float = 3.0\nAAG_N_CLUSTERS: int = 3\nAAG_TC_THRESHOLD: float = 0.5\nAAG_MERGE_STOP_PCT: float = 25.0\nSMOKE_OVERRIDES: dict[str, int] = {'N_REPETITIONS': 2, 'BASELINE_LENGTH': 50}\nLABELS: dict[str, str] = {'f1_score': 'F1-score (harmonic mean of precision and recall)', 'precision': 'Precision (share of flagged anomalies that are true positives)', 'recall': 'Recall (share of true anomalies correctly detected)', 'f1_std': 'Standard deviation of F1 across repetitions', 'rse': 'Random Subspace Ensemble (RSE)', 'aag': 'Agglomerative Attribute Grouping (AAG)', 'anomaly_fraction': 'Fraction of channels with injected anomalies'}\nFIGURE_DPI: int = 150\nFIGURE_FORMAT: str = 'png'\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:data_generator.py": {
+      "type": "I",
+      "members": {
+        "data_generator.py": "P",
+        "experiment.py": "C",
+        "tests/test_data_generator.py": "T"
+      },
+      "spec": {
+        "import": "data_generator",
+        "symbols": {
+          "DEFAULT_RESPIRATORY_FREQ": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_CARDIAC_FREQ": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_TREND_SLOPE_RANGE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_NOISE_STD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "AMPLITUDE_SHIFT_MIN_SCALE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "AMPLITUDE_SHIFT_MAX_SCALE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "VARIANCE_CHANGE_MIN_SCALE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "VARIANCE_CHANGE_MAX_SCALE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SIGNAL_DROPOUT_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ANOMALY_REGION_MIN_LENGTH": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_REGION_MAX_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "generate_dataset": {
+            "kind": "func",
+            "params": [
+              "seed",
+              "n_channels",
+              "baseline_length",
+              "anomaly_fraction",
+              "anomaly_types"
+            ],
+            "required": [
+              "seed",
+              "n_channels",
+              "baseline_length",
+              "anomaly_fraction",
+              "anomaly_types"
+            ]
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ANOMALY_TYPES"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "typing"
+        ],
+        "interface": "\"\"\"Generates synthetic multi-channel physiological telemetry data with sinusoidal respiratory and cardiac components, a slow linear trend, and Gaussian noise, then injects configurable anomaly types on random channel subsets with known ground-truth labels.\"\"\"\n\n\nfrom typing import Any\nimport numpy as np\nfrom parameters import ANOMALY_TYPES\n\n\nDEFAULT_RESPIRATORY_FREQ: float = 0.3\nDEFAULT_CARDIAC_FREQ: float = 1.2\nDEFAULT_TREND_SLOPE_RANGE: float = 0.001\nDEFAULT_NOISE_STD: float = 0.05\nAMPLITUDE_SHIFT_MIN_SCALE: float = 2.0\nAMPLITUDE_SHIFT_MAX_SCALE: float = 4.0\nVARIANCE_CHANGE_MIN_SCALE: float = 3.0\nVARIANCE_CHANGE_MAX_SCALE: float = 6.0\nSIGNAL_DROPOUT_FRACTION: float = 0.5\nANOMALY_REGION_MIN_LENGTH: int = 10\nANOMALY_REGION_MAX_FRACTION: float = 0.15\n\n\ndef generate_dataset(seed: int, n_channels: int, baseline_length: int, anomaly_fraction: float, anomaly_types: list[str]) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generates a synthetic multi-channel physiological telemetry dataset and returns a 2-tuple (data, labels). data is a float64 ndarray of shape (baseline_length, n_channels) representing the telemetry time-series: each channel contains a sinusoidal respiratory component (frequency DEFAULT_RESPIRATORY_FREQ Hz, assuming a 1 Hz sampling rate), a sinusoidal cardiac component (frequency DEFAULT_CARDIAC_FREQ Hz), a slow linear trend with random per-channel slope drawn uniformly from [-DEFAULT_TREND_SLOPE_RANGE, DEFAULT_TREND_SLOPE_RANGE], and additive Gaussian noise with standard deviation DEFAULT_NOISE_STD, with per-channel random phase offsets. Labels is an int ndarray of shape (baseline_length,) whose entries are 0 for normal time-points and 1 for anomalous time-points. An anomaly_fraction of the channels (max(1, int(round(n_channels * anomaly_fraction))) channels) are selected uniformly at random; for each selected channel every anomaly type in anomaly_types is injected at a separate contiguous time-segment drawn uniformly at random. The segment length is drawn uniformly from [ANOMALY_REGION_MIN_LENGTH, int(baseline_length * ANOMALY_REGION_MAX_FRACTION)]. Anomaly types are applied as follows: 'amplitude_shift' multiplies the clean signal by a factor drawn uniformly from [AMPLITUDE_SHIFT_MIN_SCALE, AMPLITUDE_SHIFT_MAX_SCALE]; 'variance_change' replaces the time-segment with zero-mean Gaussian noise whose standard deviation equals the original channel noise std multiplied by a factor drawn uniformly from [VARIANCE_CHANGE_MIN_SCALE, VARIANCE_CHANGE_MAX_SCALE]; 'signal_dropout' replaces the time-segment with zeros. If multiple anomaly types target the same channel their segments are placed independently and may overlap; the ground-truth label at a time-point is 1 if any anomaly segment covers that index on any affected channel. Two calls with the same seed and identical arguments produce identical output (data and labels). An empty anomaly_types list produces data with no injected anomalies and a labels array of all zeros. An anomaly_fraction of 0.0 also yields all-zero labels. The function raises ValueError if anomaly_fraction is not in [0, 1], if baseline_length < 1, or if n_channels < 1.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:baseline_detector.py": {
+      "type": "I",
+      "members": {
+        "baseline_detector.py": "P",
+        "experiment.py": "C",
+        "tests/test_baseline_detector.py": "T"
+      },
+      "spec": {
+        "import": "baseline_detector",
+        "symbols": {
+          "AAGDetector": {
+            "kind": "class"
+          },
+          "AAGDetector.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "n_clusters",
+              "tc_threshold",
+              "merge_stop_pct"
+            ],
+            "required": []
+          },
+          "AAGDetector.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "train_data"
+            ],
+            "required": [
+              "train_data"
+            ]
+          },
+          "AAGDetector.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "data"
+            ],
+            "required": [
+              "data"
+            ]
+          },
+          "AAGDetector.n_clusters": {
+            "kind": "attr"
+          },
+          "AAGDetector.tc_threshold": {
+            "kind": "attr"
+          },
+          "AAGDetector.merge_stop_pct": {
+            "kind": "attr"
+          },
+          "AAGDetector.subspaces": {
+            "kind": "attr"
+          },
+          "AAGDetector.subspace_stats": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "AAG_MERGE_STOP_PCT",
+            "AAG_N_CLUSTERS",
+            "AAG_TC_THRESHOLD",
+            "ZSCORE_THRESHOLD"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "scipy"
+        ],
+        "interface": "\"\"\"Implements the AAG (Agglomerative Attribute Grouping) baseline detector from Bacher 2021: performs agglomerative subspace analysis using multi-attribute information-theoretic distance (d_MA) to identify correlated attribute subspaces, pairs each with a per-subspace Z-score detector, and aggregates anomaly flags by union voting across identified subspaces.\"\"\"\n\n\nimport numpy as np\nfrom scipy.spatial.distance import squareform\nfrom scipy.stats import rankdata\nfrom parameters import AAG_N_CLUSTERS, AAG_TC_THRESHOLD, AAG_MERGE_STOP_PCT, ZSCORE_THRESHOLD\n\n\n_MIN_SUBSPACE_SIZE: int = 2\n_DEFAULT_MU: float = 1e-08\n\n\nclass AAGDetector:\n    \"\"\"Implements the AAG (Agglomerative Attribute Grouping) baseline detector: performs agglomerative subspace analysis using multi-attribute information-theoretic distance to identify correlated channel groups, fits per-subspace Z-score detectors, and aggregates anomaly flags by union voting.\"\"\"\n    n_clusters: int\n    tc_threshold: float\n    merge_stop_pct: float\n    subspaces: list[list[int]] | None = None\n    subspace_stats: dict[int, tuple] | None = None\n\n    def __init__(self, n_clusters: int = AAG_N_CLUSTERS, tc_threshold: float = AAG_TC_THRESHOLD, merge_stop_pct: float = AAG_MERGE_STOP_PCT) -> None:\n        \"\"\"Initialises the AAGDetector with the given hyperparameters. n_clusters is the maximum number of attribute subspaces (channel groups) to identify via agglomerative clustering. tc_threshold is the stopping threshold for the merge process: if no remaining merge height exceeds tc_threshold times the first merge height, clustering stops early. merge_stop_pct is the percentage height at which the dendrogram is cut. Default values are taken from the parameters module constants AAG_N_CLUSTERS, AAG_TC_THRESHOLD, and AAG_MERGE_STOP_PCT respectively. After construction, subspaces is None and subspace_stats is None until fit is called.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Fits the AAG detector on training data. train_data has shape (n_samples, n_channels) where n_samples is the baseline period and n_channels is the number of telemetry channels. The method stores per-channel empirical mean and standard deviation (computed from train_data along axis 0, with _DEFAULT_MU added to standard deviations to avoid division by zero). It then computes a pairwise multi-attribute distance matrix d_MA between all channels: for each pair (i, j), d_MA = 1 - (rho_spearman(i, j) + rho_mutual_info(i, j)) / 2, where rho_spearman is the Spearman rank correlation coefficient and rho_mutual_info is an information-theoretic dependence measure estimated via an equi-depth histogram with at most 16 bins (MI(a, b) = H(a) + H(b) - H(a, b), normalized to [0, 1]). Channels are then grouped via agglomerative clustering: average-linkage hierarchical clustering on the condensed d_MA distance matrix is performed, the dendrogram is cut at merge_stop_pct percent height (stopping early if no remaining merge height exceeds tc_threshold times the first merge height) to obtain at most n_clusters clusters. Each resulting cluster whose size is at least _MIN_SUBSPACE_SIZE is stored as a subspace (a list of channel indices). The attribute subspaces is set to the list of identified subspaces (may be empty if all clusters are too small). The attribute subspace_stats is a dict mapping subspace index (int, position in subspaces list) to a tuple of (mean_vector, std_vector) where mean_vector and std_vector are 1-D arrays of length equal to the subspace dimensionality, computed from train_data restricted to the subspace channels.\"\"\"\n        ...\n\n    def predict(self, data: np.ndarray) -> list[int]:\n        \"\"\"Predicts anomaly labels for each sample in data. data has shape (n_samples, n_channels). Returns a list of int of length n_samples where each element is 0 (normal) or 1 (anomaly). For each sample, per-subspace Z-scores are computed as z_c = (x_c - mu_c) / sigma_c for each channel c in the subspace (using subspace_stats mean and std vectors from fit), and the subspace score is the mean of absolute Z-scores across that subspace's channels. A subspace flags an anomaly when any of its per-channel absolute Z-scores exceeds ZSCORE_THRESHOLD. A sample is flagged as anomalous (1) if at least one subspace flags it (union voting); otherwise it is labelled 0. If fit has not been called (subspaces is None or empty), predict returns a list of zeros of length n_samples. If data has a single row, the result is a single-element list.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:rse_detector.py": {
+      "type": "I",
+      "members": {
+        "rse_detector.py": "P",
+        "experiment.py": "C",
+        "tests/test_rse_detector.py": "T"
+      },
+      "spec": {
+        "import": "rse_detector",
+        "symbols": {
+          "RSE_AGGREGATION_PERCENTILE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "RSE_CALIBRATION_PERCENTILE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "RSEDetector": {
+            "kind": "class"
+          },
+          "RSEDetector.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "n_subspaces",
+              "subspace_dim",
+              "aggregation_percentile",
+              "calibration_percentile"
+            ],
+            "required": []
+          },
+          "RSEDetector.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "train_data"
+            ],
+            "required": [
+              "train_data"
+            ]
+          },
+          "RSEDetector.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "data"
+            ],
+            "required": [
+              "data"
+            ]
+          },
+          "RSEDetector.n_subspaces": {
+            "kind": "attr"
+          },
+          "RSEDetector.subspace_dim": {
+            "kind": "attr"
+          },
+          "RSEDetector.aggregation_percentile": {
+            "kind": "attr"
+          },
+          "RSEDetector.calibration_percentile": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "RSE_N_SUBSPACES",
+            "RSE_SUBSPACE_DIM"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements the Random Subspace Ensemble (RSE) anomaly detector: builds an ensemble of per-subspace Z-score detectors on random channel subsets, aggregates their anomaly scores via median, and thresholds the aggregated score for final binary detection, with the decision threshold calibrated on training data to ensure non-trivial detection performance.\"\"\"\n\n\nimport numpy as np\nfrom parameters import RSE_N_SUBSPACES, RSE_SUBSPACE_DIM\n\n\nRSE_AGGREGATION_PERCENTILE: float = 50.0\nRSE_CALIBRATION_PERCENTILE: float = 95.0\n\n\nclass RSEDetector:\n    \"\"\"Random Subspace Ensemble detector: constructs RSE_N_SUBSPACES detectors, each operating on a random subset of RSE_SUBSPACE_DIM channels, computes per-observation Z-score anomaly magnitude on each subspace, aggregates via the median across subspaces, and thresholds the aggregated score (calibrated on training data) to produce binary anomaly labels.\"\"\"\n    n_subspaces: int\n    subspace_dim: int\n    aggregation_percentile: float\n    calibration_percentile: float\n\n    def __init__(self, n_subspaces: int = RSE_N_SUBSPACES, subspace_dim: int = RSE_SUBSPACE_DIM, aggregation_percentile: float = RSE_AGGREGATION_PERCENTILE, calibration_percentile: float = RSE_CALIBRATION_PERCENTILE) -> None:\n        \"\"\"Initialises the RSE detector. Parameters n_subspaces, subspace_dim, aggregation_percentile and calibration_percentile are stored as instance attributes for use in fit and predict. No randomness is consumed at construction time; all random channel-subset selection is deferred to fit. calibration_percentile controls which quantile of the training-data aggregated-score distribution becomes the decision threshold in fit (default 95th percentile).\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Fits the detector on training data of shape (n_train, n_channels). Steps: (1) compute per-channel mean and standard deviation from train_data; (2) use a numpy random number generator (created with np.random.default_rng, seeded deterministically with seed 0) to select n_subspaces random channel subsets, each of size subspace_dim — subsets are drawn without replacement of indices within each subset but independently across subsets, and may overlap; (3) compute the aggregated anomaly score for every training observation using the same procedure as predict but without thresholding; (4) set the decision threshold to the calibration_percentile-th percentile of those training aggregated scores, so that approximately (100 − calibration_percentile) percent of training observations would be flagged, ensuring the threshold is data-adaptive and avoids the all-zero prediction problem that occurs with a fixed absolute Z-score threshold. Stores per-channel statistics, selected channel indices, and the calibrated threshold internally. Calling fit again replaces all previous state. train_data must have more rows than subspace_dim.\"\"\"\n        ...\n\n    def predict(self, data: np.ndarray) -> list[int]:\n        \"\"\"Predicts binary anomaly labels for data of shape (n_samples, n_channels). For each observation: (1) compute per-channel absolute Z-score using the mean and standard deviation learned during fit; (2) for each of the n_subspaces channel subsets, compute the anomaly magnitude as the median of the per-channel absolute Z-scores restricted to that subset's channels; (3) aggregate across all n_subspaces by taking the percentile given by aggregation_percentile (default 50th, i.e. median) of the n_subspaces anomaly magnitudes; (4) label the observation as 1 (anomaly) if the aggregated score exceeds the calibrated threshold learned during fit, else 0. Returns a list[int] of length n_samples with values in {0, 1}. fit must be called before predict; if fit has not been called, raises RuntimeError.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:evaluator.py": {
+      "type": "I",
+      "members": {
+        "evaluator.py": "P",
+        "experiment.py": "C",
+        "tests/test_evaluator.py": "T"
+      },
+      "spec": {
+        "import": "evaluator",
+        "symbols": {
+          "compute_metrics": {
+            "kind": "func",
+            "params": [
+              "y_true",
+              "y_pred"
+            ],
+            "required": [
+              "y_true",
+              "y_pred"
+            ]
+          },
+          "aggregate_results": {
+            "kind": "func",
+            "params": [
+              "all_metrics"
+            ],
+            "required": [
+              "all_metrics"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "typing"
+        ],
+        "interface": "\"\"\"Evaluates anomaly detectors by computing point-wise precision, recall and F1-score from predicted vs. ground-truth anomaly labels, and supports multi-repetition aggregation (mean and standard deviation across seeds).\"\"\"\n\n\nfrom typing import Optional\n\n\ndef compute_metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]:\n    \"\"\"Computes point-wise precision, recall and F1-score for binary anomaly detection. Both y_true and y_pred are lists of binary labels (0 = normal, 1 = anomalous) of equal length, where each position corresponds to one time-step of the telemetry signal. Returns a dict with keys 'precision', 'recall' and 'f1_score', each mapped to a float in [0.0, 1.0]. When no positive predictions are made, precision is 0.0; when no true anomalies exist, recall is 0.0; when both precision and recall are 0.0, f1_score is 0.0. When lists are empty, all three metrics are 0.0. Both lists must be the same length; if they differ the function raises ValueError.\"\"\"\n    ...\n\n\ndef aggregate_results(all_metrics: list[dict[str, float]]) -> dict[str, float]:\n    \"\"\"Aggregates per-repetition metric dicts into mean and standard deviation. Each element of all_metrics is a dict produced by compute_metrics with keys 'precision', 'recall' and 'f1_score'. Returns a dict with keys 'precision_mean', 'precision_std', 'recall_mean', 'recall_std', 'f1_score_mean', 'f1_score_std', each mapped to a float. Standard deviation is computed with population formula (ddof=0). If all_metrics is empty, every value is 0.0. If all_metrics contains a single element, std values are 0.0.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "METHOD_AAG": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METHOD_RSE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "RESULTS_FILENAME": {
+            "kind": "const",
+            "type": "str"
+          },
+          "SETTING_ANOMALY_FRACTION_KEY": {
+            "kind": "const",
+            "type": "str"
+          },
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ANOMALY_FRACTION_LEVELS",
+            "ANOMALY_TYPES",
+            "BASELINE_LENGTH",
+            "N_ANOMALY_FRACTIONS",
+            "N_CHANNELS",
+            "N_REPETITIONS",
+            "SEEDS",
+            "SMOKE_OVERRIDES"
+          ],
+          "data_generator.py": [
+            "generate_dataset"
+          ],
+          "baseline_detector.py": [
+            "AAGDetector"
+          ],
+          "rse_detector.py": [
+            "RSEDetector"
+          ],
+          "evaluator.py": [
+            "aggregate_results",
+            "compute_metrics"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "os",
+          "pandas"
+        ],
+        "interface": "\"\"\"Entrypoint module that orchestrates the full experiment: for each repetition and each anomaly-fraction level, generates synthetic telemetry data, fits and evaluates the RSE and AAG detectors, collects metrics, aggregates across repetitions, and writes results.csv.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nfrom parameters import N_CHANNELS, BASELINE_LENGTH, N_REPETITIONS, SEEDS, N_ANOMALY_FRACTIONS, ANOMALY_FRACTION_LEVELS, ANOMALY_TYPES, SMOKE_OVERRIDES\nfrom data_generator import generate_dataset\nfrom baseline_detector import AAGDetector\nfrom rse_detector import RSEDetector\nfrom evaluator import compute_metrics, aggregate_results\n\n\nMETHOD_AAG: str = 'aag'\nMETHOD_RSE: str = 'rse'\nRESULTS_FILENAME: str = 'results.csv'\nSETTING_ANOMALY_FRACTION_KEY: str = 'anomaly_fraction'\n\n\ndef run_experiment() -> None:\n    \"\"\"Orchestrates the full anomaly-detection experiment and writes results.csv in the workspace root. Conditions varied: anomaly_fraction, with values drawn from ANOMALY_FRACTION_LEVELS. The setting key in results.csv is 'anomaly_fraction'. The methods compared are 'rse' (Random Subspace Ensemble, the hypothesis method) and 'aag' (Agglomerative Attribute Grouping, the baseline). The primary metric is 'f1_score' where higher is better. Every metric is measured for both methods. Metrics written to results.csv, each as its own row with the metric column value exactly as listed: 'f1_score', 'precision', 'recall', 'f1_std'. The 'setting' column is a semicolon-delimited key=value string with a single key 'anomaly_fraction' whose value is the float level from ANOMALY_FRACTION_LEVELS (e.g. 'anomaly_fraction=0.1'). A per-method aggregate row (empty setting) is also written for each metric. Smoke control: at the start of run_experiment, SMOKE_OVERRIDES is consulted from the parameters module; if it contains a key 'N_REPETITIONS', only the first that many seeds from SEEDS are used instead of all of them; if it contains a key 'N_ANOMALY_FRACTIONS', only the first that many levels from ANOMALY_FRACTION_LEVELS are used instead of all of them. These overrides are applied only when the corresponding key is present in SMOKE_OVERRIDES; when the key is absent the full SEEDS list or full ANOMALY_FRACTION_LEVELS list is used unconditionally. The experiment loop: for each anomaly_fraction level (possibly truncated by SMOKE_OVERRIDES), for each seed (possibly truncated by SMOKE_OVERRIDES), generates a dataset via generate_dataset(seed, N_CHANNELS, BASELINE_LENGTH, anomaly_fraction, ANOMALY_TYPES). The first half of the generated data (rows [0, baseline_length // 2)) is used as training data to fit each detector; the second half (rows [baseline_length // 2, baseline_length)) is used for evaluation. Ground-truth labels for the evaluation half are extracted correspondingly (the second half of the labels array). The AAG detector is instantiated with default parameters and fit on the training half; the RSE detector is instantiated with default parameters and fit on the training half. Both detectors predict on the evaluation half. compute_metrics is called with the ground-truth and predicted label lists for each method. Per-anomaly_fraction and per-method metrics are collected and then aggregated across seeds via aggregate_results. The resulting rows are written to results.csv with columns: method (str), metric (str), value (float), std_dev (float, populated only for the aggregate row of f1_std where the per-repetition values are reported), n_runs (int, populated for aggregate rows), and setting (str). The aggregate row per method per metric has an empty setting string. Each metric name matches exactly what the academic blueprint declares: 'f1_score', 'precision', 'recall', 'f1_std'. The 'f1_std' metric value is the standard deviation of F1 across repetitions as returned by aggregate_results (key 'f1_score_std'). Two calls to run_experiment with the same parameter state (including SMOKE_OVERRIDES) produce identical results.csv because generate_dataset is deterministic given the same seed and arguments, and both detectors are deterministic after fit.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/f1_comparison.png": "O",
+        "figures/f1_variance.png": "O",
+        "figures/f1_vs_anomaly_fraction.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "RESULTS_PATH": {
+            "kind": "const",
+            "type": "str"
+          },
+          "FIGURES_DIR": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METHOD_RSE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METHOD_AAG": {
+            "kind": "const",
+            "type": "str"
+          },
+          "generate_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {},
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas"
+        ],
+        "interface": "\"\"\"Reads results.csv produced by the experiment and generates comparison figures (F1 bar chart, variance comparison, F1 vs anomaly fraction line plot) into the figures/ directory.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\nRESULTS_PATH: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nMETHOD_RSE: str = 'rse'\nMETHOD_AAG: str = 'aag'\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads results.csv from the current working directory and produces at least three figures saved as PNG files inside the figures/ directory: (1) a grouped bar chart comparing mean F1-score between RSE and AAG with standard-deviation error bars (file: figures/f1_comparison.png), (2) a bar chart comparing F1-score standard deviation between methods (file: figures/f1_variance.png), (3) a line plot of F1-score versus anomaly_fraction for both methods (file: figures/f1_vs_anomaly_fraction.png). Creates the figures/ directory if it does not exist. Uses consistent styling, axis labels, and legends. Reads the 'method', 'metric', 'value', 'std_dev', and 'setting' columns from results.csv. If results.csv is missing or empty, raises FileNotFoundError with a descriptive message.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "baseline_detector.py": "C",
+        "data_generator.py": "C",
+        "evaluator.py": "C",
+        "parameters.py": "C",
+        "rse_detector.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:run_experiment",
+        "metrics": [
+          "f1_score",
+          "precision",
+          "recall",
+          "f1_std"
+        ],
+        "plots": "figures.py:generate_figures",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "485149896ee07c9de0878405e6affc1dcf35a510c61e00f506bca6af3d7eb91e",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S",
+        "parameters.py": "C",
+        "results.csv": "C"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu detekcji anomalii w telemetrii fizjologicznej, sformułowanie tezy i kryterium sukcesu, zakres pracy i struktura.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja problemu",
+            "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, wyzwania wielokanałowej telemetrii, potrzeba odpornych i stabilnych metod."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie tezy o przewadze komitetu losowych podprzestrzeni nad AAG, kryterium sukcesu (F1-score), zakres eksperymentów."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich zawartości."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ANOMALY_FRACTION_LEVELS}\": \"[0.1, 0.3, 0.5]\", \"\\\\ref_ast{parameters.py:BASELINE_LENGTH}\": \"200\", \"\\\\ref_ast{parameters.py:N_CHANNELS}\": \"8\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\"}",
+      "observed": [
+        "parameters.py",
+        "results.csv"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S"
+      },
+      "spec": {
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregach czasowych, w tym podejścia oparte na podprzestrzeniach i komitety.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Metody statystyczne detekcji anomalii",
+            "focus": "Z-score, IQR, MCD, PCA — klasyczne podejścia i ich ograniczenia w wielowymiarowych danych."
+          },
+          {
+            "title": "Detekcja anomalii w podprzestrzeniach",
+            "focus": "AAG (Bacher 2021), SOD, iForest — analiza podprzestrzeni atrybutów, anomalie ukryte w wymiarach, miara d_MA i aglomeracja."
+          },
+          {
+            "title": "Komitety detektorów w detekcji anomalii",
+            "focus": "Feature Bagging, RandNet, BAE, RoSAE, LENS — idea zespołowa, agregacja score'ów, zalety i wady."
+          },
+          {
+            "title": "Detekcja anomalii w szeregach czasowych wielowymiarowych",
+            "focus": "TranAD, AD-NEv, CLEANet, ARTA — metody głębokie i hybrydowe dla telemetrii, wnioski z mTSBench."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "data_generator.py": "C",
+        "parameters.py": "C",
+        "rse_detector.py": "C"
+      },
+      "spec": {
+        "title": "Metodyka badawcza",
+        "focus": "Opis proponowanej metody RSE, rozwiązania bazowego AAG, generatora danych syntetycznych i protokołu eksperymentu.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznej telemetrii fizjologicznej",
+            "focus": "Model danych: składowe cykliczne (oddech, tętno), trend, szum; typy anomalii (skok amplitudy, zmiana wariancji, dropout) i ich wstrzykiwanie na podziorze kanałów."
+          },
+          {
+            "title": "Detektor bazowy: AAG — aglomeracyjna analiza podprzestrzeni",
+            "focus": "Algorytm AAG, miara d_MA (odległość Rokhlina + informacja wzajemna), aglomeracyjna klasterizacja podprzestrzeni, reguła przycinania TC, detektory w podprzestrzeniach, głosowanie unii."
+          },
+          {
+            "title": "Proponowany detektor: komitet losowych podprzestrzeni (RSE)",
+            "focus": "Budowa komitetu, losowy wybór podzbiorów kanałów, detektory bazowe w podprzestrzeniach, medianowa agregacja score'ów, wyznaczanie progu."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Powtórzenia z ziarnami losowymi, warstwy ułamka zanomaliowanych kanałów, metryki (F1, precision, recall, odchylenie standardowe F1), akceptacja czasowa eksperymentu."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{data_generator.py:AMPLITUDE_SHIFT_MAX_SCALE}\": \"4.0\", \"\\\\ref_ast{data_generator.py:AMPLITUDE_SHIFT_MIN_SCALE}\": \"2.0\", \"\\\\ref_ast{data_generator.py:ANOMALY_REGION_MAX_FRACTION}\": \"0.15\", \"\\\\ref_ast{data_generator.py:ANOMALY_REGION_MIN_LENGTH}\": \"10\", \"\\\\ref_ast{data_generator.py:DEFAULT_CARDIAC_FREQ}\": \"1.2\", \"\\\\ref_ast{data_generator.py:DEFAULT_NOISE_STD}\": \"0.05\", \"\\\\ref_ast{data_generator.py:DEFAULT_RESPIRATORY_FREQ}\": \"0.3\", \"\\\\ref_ast{data_generator.py:DEFAULT_TREND_SLOPE_RANGE}\": \"0.001\", \"\\\\ref_ast{data_generator.py:VARIANCE_CHANGE_MAX_SCALE}\": \"6.0\", \"\\\\ref_ast{data_generator.py:VARIANCE_CHANGE_MIN_SCALE}\": \"3.0\", \"\\\\ref_ast{parameters.py:AAG_MERGE_STOP_PCT}\": \"25.0\", \"\\\\ref_ast{parameters.py:AAG_N_CLUSTERS}\": \"3\", \"\\\\ref_ast{parameters.py:AAG_TC_THRESHOLD}\": \"0.5\", \"\\\\ref_ast{parameters.py:ANOMALY_FRACTION_LEVELS}\": \"[0.1, 0.3, 0.5]\", \"\\\\ref_ast{parameters.py:ANOMALY_TYPES}\": \"['amplitude_shift', 'variance_change', 'signal_dropout']\", \"\\\\ref_ast{parameters.py:BASELINE_LENGTH}\": \"200\", \"\\\\ref_ast{parameters.py:N_CHANNELS}\": \"8\", \"\\\\ref_ast{parameters.py:N_REPETITIONS}\": \"10\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\", \"\\\\ref_ast{parameters.py:ZSCORE_THRESHOLD}\": \"3.0\", \"\\\\ref_ast{rse_detector.py:RSE_CALIBRATION_PERCENTILE}\": \"95.0\"}",
+      "observed": [
+        "data_generator.py",
+        "parameters.py",
+        "rse_detector.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "parameters.py": "C",
+        "figures/f1_vs_anomaly_fraction.png": "C",
+        "figures/f1_variance.png": "C",
+        "figures/f1_comparison.png": "C",
+        "rse_detector.py": "C"
+      },
+      "spec": {
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników numerycznych i graficznych, porównanie RSE z AAG, ocena rozrzutu między powtórzeniami.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki detekcji: porównanie F1-score",
+            "focus": "Tabela i wykres F1 dla obu detektorów, wartości średnie i odchylenia standardowe, warianty bezwzględne i względne."
+          },
+          {
+            "title": "Wpływ ułamka zanomaliowanych kanałów",
+            "focus": "Analiza zależności F1 od wielkości podprzestrzeni anomalii, identyfikacja scenariuszy przewagi RSE nad AAG."
+          },
+          {
+            "title": "Stabilność wyników między powtórzeniami",
+            "focus": "Porównanie rozrzutu F1 między ziarnami losowymi, interpretacja niższego/większego odchylenia w kontekście losowości podprzestrzeni."
+          },
+          {
+            "title": "Precision i recall w kontekście medycznym",
+            "focus": "Analiza precision (bez fałszywych alarmów) i recall (czułość) dla obu metod, implikacje dla telemetrii fizjologicznej."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:AAG_MERGE_STOP_PCT}\": \"25.0\", \"\\\\ref_ast{parameters.py:AAG_N_CLUSTERS}\": \"3\", \"\\\\ref_ast{parameters.py:ANOMALY_FRACTION_LEVELS}\": \"[0.1, 0.3, 0.5]\", \"\\\\ref_ast{parameters.py:N_CHANNELS}\": \"8\", \"\\\\ref_ast{parameters.py:RSE_N_SUBSPACES}\": \"20\", \"\\\\ref_ast{parameters.py:RSE_SUBSPACE_DIM}\": \"3\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\", \"\\\\ref_csv{results.csv:aag+f1_score:value}\": \"0.22865693976805088\", \"\\\\ref_csv{results.csv:aag+f1_score@anomaly_fraction=0.1:value}\": \"0.28445747800586507\", \"\\\\ref_csv{results.csv:aag+f1_score@anomaly_fraction=0.3:value}\": \"0.061728395061728385\", \"\\\\ref_csv{results.csv:aag+f1_score@anomaly_fraction=0.5:value}\": \"0.33978494623655914\", \"\\\\ref_csv{results.csv:aag+f1_std:value}\": \"0.14294444784087645\", \"\\\\ref_csv{results.csv:aag+precision:value}\": \"0.8333333333333334\", \"\\\\ref_csv{results.csv:aag+precision@anomaly_fraction=0.1:value}\": \"1.0\", \"\\\\ref_csv{results.csv:aag+precision@anomaly_fraction=0.3:value}\": \"0.5\", \"\\\\ref_csv{results.csv:aag+precision@anomaly_fraction=0.5:value}\": \"1.0\", \"\\\\ref_csv{results.csv:aag+recall:value}\": \"0.13638157894736844\", \"\\\\ref_csv{results.csv:aag+recall@anomaly_fraction=0.1:value}\": \"0.16999999999999998\", \"\\\\ref_csv{results.csv:aag+recall@anomaly_fraction=0.3:value}\": \"0.03289473684210526\", \"\\\\ref_csv{results.csv:aag+recall@anomaly_fraction=0.5:value}\": \"0.20625\", \"\\\\ref_csv{results.csv:rse+f1_score:value}\": \"0.09245883000013866\", \"\\\\ref_csv{results.csv:rse+f1_score@anomaly_fraction=0.1:value}\": \"0.1427807486631016\", \"\\\\ref_csv{results.csv:rse+f1_score@anomaly_fraction=0.3:value}\": \"0.025641025641025637\", \"\\\\ref_csv{results.csv:rse+f1_score@anomaly_fraction=0.5:value}\": \"0.10895471569628871\", \"\\\\ref_csv{results.csv:rse+f1_std:value}\": \"0.06164167599266114\", \"\\\\ref_csv{results.csv:rse+precision:value}\": \"0.6185185185185186\", \"\\\\ref_csv{results.csv:rse+precision@anomaly_fraction=0.1:value}\": \"0.4666666666666667\", \"\\\\ref_csv{results.csv:rse+precision@anomaly_fraction=0.3:value}\": \"0.5\", \"\\\\ref_csv{results.csv:rse+precision@anomaly_fraction=0.5:value}\": \"0.8888888888888888\", \"\\\\ref_csv{results.csv:rse+recall:value}\": \"0.054177631578947366\", \"\\\\ref_csv{results.csv:rse+recall@anomaly_fraction=0.1:value}\": \"0.09\", \"\\\\ref_csv{results.csv:rse+recall@anomaly_fraction=0.3:value}\": \"0.013157894736842105\", \"\\\\ref_csv{results.csv:rse+recall@anomaly_fraction=0.5:value}\": \"0.059375\"}",
+      "observed": [
+        "figures/f1_comparison.png",
+        "figures/f1_variance.png",
+        "figures/f1_vs_anomaly_fraction.png",
+        "parameters.py",
+        "rse_detector.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "parameters.py": "C",
+        "figures/f1_vs_anomaly_fraction.png": "C",
+        "figures/f1_variance.png": "C",
+        "figures/f1_comparison.png": "C",
+        "rse_detector.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę badawczą, ograniczenia pracy, propozycje rozszerzeń.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Odpowiedź na tezę i podsumowanie wyników",
+            "focus": "Konfrontacja wyników z tezą, potwierdzenie lub obalenie, kluczowe obserwacje."
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Syntetyczny charakter danych, prostota detektorów, rozmiar eksperymentu, brak danych rzeczywistych."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Wykorzystanie danych rzeczywistych (MIT-BIH), bardziej zaawansowane detektory bazowe, adaptacyjne progi, kontekst temporalny."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ANOMALY_FRACTION_LEVELS}\": \"[0.1, 0.3, 0.5]\", \"\\\\ref_ast{parameters.py:N_CHANNELS}\": \"8\", \"\\\\ref_ast{parameters.py:RSE_N_SUBSPACES}\": \"20\", \"\\\\ref_ast{parameters.py:RSE_SUBSPACE_DIM}\": \"3\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\", \"\\\\ref_ast{parameters.py:ZSCORE_THRESHOLD}\": \"3.0\", \"\\\\ref_csv{results.csv:aag+f1_score:std_dev}\": \"0.14294444784087645\", \"\\\\ref_csv{results.csv:aag+f1_score:value}\": \"0.22865693976805088\", \"\\\\ref_csv{results.csv:aag+f1_score@anomaly_fraction=0.3:value}\": \"0.061728395061728385\", \"\\\\ref_csv{results.csv:aag+f1_score@anomaly_fraction=0.5:value}\": \"0.33978494623655914\", \"\\\\ref_csv{results.csv:aag+f1_std:value}\": \"0.14294444784087645\", \"\\\\ref_csv{results.csv:aag+precision:value}\": \"0.8333333333333334\", \"\\\\ref_csv{results.csv:aag+recall:value}\": \"0.13638157894736844\", \"\\\\ref_csv{results.csv:rse+f1_score:std_dev}\": \"0.06164167599266114\", \"\\\\ref_csv{results.csv:rse+f1_score:value}\": \"0.09245883000013866\", \"\\\\ref_csv{results.csv:rse+f1_score@anomaly_fraction=0.3:value}\": \"0.025641025641025637\", \"\\\\ref_csv{results.csv:rse+f1_score@anomaly_fraction=0.5:value}\": \"0.10895471569628871\", \"\\\\ref_csv{results.csv:rse+f1_std:value}\": \"0.06164167599266114\", \"\\\\ref_csv{results.csv:rse+precision:value}\": \"0.6185185185185186\", \"\\\\ref_csv{results.csv:rse+recall:value}\": \"0.054177631578947366\"}",
+      "observed": [
+        "figures/f1_comparison.png",
+        "figures/f1_variance.png",
+        "figures/f1_vs_anomaly_fraction.png",
+        "parameters.py",
+        "rse_detector.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:baseline_detector.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:baseline_detector.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:baseline_detector.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:baseline_detector.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:baseline_detector.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:baseline_detector.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:baseline_detector.py",
+      "R:run"
+    ],
+    [
+      "I:data_generator.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:data_generator.py",
+      "R:run"
+    ],
+    [
+      "I:evaluator.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:evaluator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:evaluator.py",
+      "R:run"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "I:baseline_detector.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:data_generator.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:rse_detector.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:rse_detector.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:rse_detector.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:rse_detector.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:rse_detector.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:rse_detector.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:rse_detector.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:rse_detector.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

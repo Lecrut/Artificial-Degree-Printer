@@ -1,0 +1,236 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Store every research parameter: experiment dimensions, number of repetitions, seeds, ensemble sizes, anomaly rates, subspace dimensions, factor levels for sweeping, smoke overrides and human-readable labels for tables and figures.",
+      "depends_on": [],
+      "provides": [
+        "N_CHANNELS",
+        "N_SAMPLES",
+        "N_REPEATS",
+        "SEEDS",
+        "N_SUBSPACES",
+        "SUBSPACE_DIM_LEVELS",
+        "SUBSPACE_DIM",
+        "ANOMALY_TYPES",
+        "ANOMALY_TYPE",
+        "ANOMALY_RATE_LEVELS",
+        "ANOMALY_RATE",
+        "ANOMALY_DURATION",
+        "Z_THRESHOLD_LEVELS",
+        "Z_THRESHOLD",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "SUBSPACE_DIM_LABELS",
+        "ANOMALY_RATE_LABELS",
+        "Z_THRESHOLD_LABELS"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Generate synthetic multichannel physiological telemetry (heart rate, SpO2, blood pressure, temperature, respiratory rate) with realistic temporal correlations and inject ground-truth anomalies of configurable type and position, ensuring all channels remain within physiological bounds without saturation.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_normal_data(n_channels, n_samples, seed) -> tuple of np.ndarray and dict",
+        "inject_anomalies(data, anomaly_mask, anomaly_type, amplitude, seed) -> np.ndarray"
+      ]
+    },
+    {
+      "file": "zscore_baseline.py",
+      "purpose": "Implement a static, single-channel Z-score anomaly detector that flags points whose per-channel absolute Z-score exceeds a configurable threshold, serving as the baseline method.",
+      "depends_on": [],
+      "provides": [
+        "ZScoreDetector",
+        "ZScoreDetector.__init__(threshold)",
+        "ZScoreDetector.fit(data)",
+        "ZScoreDetector.score(data) -> np.ndarray"
+      ]
+    },
+    {
+      "file": "random_subspace_detector.py",
+      "purpose": "Implement the proposed random subspace ensemble anomaly detector that trains multiple base detectors (Isolation Forest) on random feature subspaces and aggregates their anomaly scores via mean Z-normalisation.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "RandomSubspaceDetector",
+        "RandomSubspaceDetector.__init__(n_subspaces, subspace_dim, seed)",
+        "RandomSubspaceDetector.fit(data)",
+        "RandomSubspaceDetector.score(data) -> np.ndarray"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Compute detection metrics (AUROC, AUPRC, precision, recall, F1) from anomaly scores and ground-truth labels, aggregating results across repetitions and settings, using a fixed binarisation threshold of 0.5 independent of external parameters.",
+      "depends_on": [],
+      "provides": [
+        "evaluate(scores, labels) -> dict",
+        "aggregate_results(rows, metrics) -> list"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that generates synthetic data, runs the proposed random subspace detector and the Z-score baseline across all parameter settings and repetitions, and writes tidy results.csv with columns method, metric, value, std_dev, n_runs, setting.",
+      "depends_on": [
+        "parameters.py",
+        "data_generator.py",
+        "zscore_baseline.py",
+        "random_subspace_detector.py",
+        "evaluator.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv after the experiment and produce bar charts with error bars comparing AUROC, AUPRC and F1 across methods and anomaly-rate settings, saving PNG files into figures/.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
+    "thesis_statement": "Komitet detektorów działających na losowych podprzestrzeniach cech (Random Subspace Ensemble) wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej (wyższe AUROC) niż statyczny jednowymiarowy detektor oparty na wartości Z przy porównywalnym koszcie obliczeniowym.",
+    "baseline_comparison": "Statyczny detektor oparty na wartości Z (Z-score) stosowany osobno na każdym kanale, z progowaniem odchylenia standardowego; obie metody oceniane na tych samych danych syntetycznych z wstrzykniętymi anomaliami i tych samych metrykach.",
+    "baseline_source": "none: the task explicitly specifies a static single-channel Z-score detector as the baseline reference; no literature paper proposes this specific simple baseline for comparison",
+    "parameters": "parameters.py",
+    "metrics": [
+      "auroc",
+      "auprc",
+      "f1_score",
+      "precision",
+      "recall"
+    ],
+    "hypothesis": {
+      "method": "random_subspace",
+      "baseline": "zscore",
+      "metric": "auroc",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, motywacja, cel pracy, teza, zakres i struktura pracy.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja problemu",
+            "focus": "Znaczenie wczesnej detekcji anomalii w monitorowaniu pacjentów, wyzwania wielokanałowej telemetrii, ograniczenia istniejących rozwiązań."
+          },
+          {
+            "title": "Cel pracy i teza",
+            "focus": "Sformułowanie tezy, kryterium sukcesu (AUROC), sposób weryfikacji przez eksperyment na danych syntetycznych."
+          },
+          {
+            "title": "Zakres i metodologia",
+            "focus": "Zakres tematyczny, wybór danych syntetycznych z wstrzykniętymi anomaliami, powtarzalność eksperymentu, struktura modułowa kodu."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich zawartości."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i danych wielowymiarowych, ze szczególnym uwzględnieniem podejść opartych na podprzestrzeniach.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Klasyfikacja metod detekcji anomalii",
+            "focus": "Podział metod: statystyczne, oparte na odległości, oparte na rekonstrukcji, izolacyjne; metodologia oceny (AUROC, AUPRC, F1)."
+          },
+          {
+            "title": "Detekcja anomalii w sygnałach fizjologicznych",
+            "focus": "Przegląd metod zastosowanych do ECG, EEG i telemetrii WBAN — Signal2Symbol, AD-NEv, ORCA, UniTS — ich wydajność i ograniczenia."
+          },
+          {
+            "title": "Komitety losowych podprzestrzeni",
+            "focus": "Idea Random Subspace, LENS, AAG, DIF — budowa komitetów, strategie podziału przestrzeni cech, agregacja wyników."
+          },
+          {
+            "title": "Luki badawcze i kierunek pracy",
+            "focus": "Brak ewaluacji komitetów podprzestrzeni na danych fizjologicznych z kontrolowanymi anomaliami; potrzeba prostego, powtarzalnego benchmarku."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badawcza",
+        "focus": "Opis zaproponowanej metody, metody bazowej, generatora danych i protokołu eksperymentu.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+            "focus": "Model wielokanałowego sygnału (HR, SpO2, RR, TEMP, BP), korelacje międzykanalowe, szum pomiarowy, wstrzykiwanie anomalii o znanym położeniu i typie."
+          },
+          {
+            "title": "Detektor oparty na wartości Z",
+            "focus": "Algorytm detektora bazowego, interpretacja odchylenia standardowego, wybór progu, ograniczenia w wymiarach wielokanałowych."
+          },
+          {
+            "title": "Komitet losowych podprzestrzeni",
+            "focus": "Architektura proponowanej metody: losowy podział cech, Isolation Forest jako detektor bazowy, normalizacja wyników Z-scope, średnia jako score."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Kfactorialny plan eksperymentu (rozmiar podprzestrzeni, stopień zanieczyszczenia), powtórzenia z ziarnami losowości, obliczane metryki (AUROC, AUPRC, F1, precision, recall), kryterium sukcesu."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników eksperymentu: wydajność obu detektorów w różnych warunkach, rozrzut między powtórzeniami, wykresy.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki podstawowe: porównanie metod",
+            "focus": "Tabela z wynikami średnimi i odchyleniami standardowym AUROC, AUPRC, F1 dla obu metod; wykresy słupkowe z błędami standardowymi."
+          },
+          {
+            "title": "Wpływ rozmiaru podprzestrzeni",
+            "focus": "Analiza zależności wydajności od wymiaru podprzestrzeni (SUBSPACE_DIM_LEVELS), wykresy porównawcze."
+          },
+          {
+            "title": "Wpływ stopnia zanieczyszczenia anomaliami",
+            "focus": "Analiza odporności obu metod na różny odsetek anomalii w danych (ANOMALY_RATE_LEVELS)."
+          },
+          {
+            "title": "Analiza rozrzutu i stabilności",
+            "focus": "Porównanie wariancji wyników między powtórzeniami dla obu metod; stabilność komitetu vs. detektor statyczny."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Weryfikacja tezy, ograniczenia badań, wnioski i propozycje dalszego rozwoju.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; potwierdzenie lub odrzucenie hipotezy."
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Ograniczenia danych syntetycznych, wybór Isolation Forest jako detektora bazowego, rozmiar eksperymentu."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Użycie prawdziwych danych klinicznych, inne detektory bazowe w komitecie, dynamiczne podprzestrzenie, ocena w czasie rzeczywistym."
+          }
+        ]
+      }
+    ]
+  }
+}

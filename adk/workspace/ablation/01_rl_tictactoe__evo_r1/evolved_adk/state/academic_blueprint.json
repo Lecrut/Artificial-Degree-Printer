@@ -1,0 +1,355 @@
+{
+  "thesis_title": "Analiza wrażliwości tabelarycznego Q-Learningu na parametry uczenia w grze w kółko i krzyżyk",
+  "thesis_statement": "Istnieje strefa parametrów uczenia (umiarkowane α ok. 0.3–0.5, γ ok. 0.5–0.7, dynamiczne ε), w której agent Q-Learning osiąga zbieżność szybciej i stabilniej oraz wyższy win rate przeciwko losowemu przeciwnikowi niż przy parametrach domyślnych α=0.9, γ=0.4 i stałym ε. Kryterium sukcesu: win rate agenta w optymalnej strefie parametrów jest istotnie wyższy niż win rate losowego gracza (bazowego) oraz wyższy niż win rate przy parametrach domyślnych.",
+  "baseline_comparison": "Agent QPlayer z reprodukcji wang2018monte (klasyczny ε-greedy Q-Learning z dwiema tabelami Q, trening przeciwko losowemu przeciwnikowi) – porównywany z agentem Q-Learning o optymalnych parametrach pod względem win rate przeciwko losowemu przeciwnikowi.",
+  "baseline_source": "wang2018monte",
+  "parameters": "parameters.py",
+  "metrics": [
+    "win_rate",
+    "win_rate_baseline",
+    "draw_rate",
+    "loss_rate",
+    "episodes_to_convergence"
+  ],
+  "hypothesis": {
+    "method": "q_learning_optimal_params",
+    "baseline": "q_learning_default_params",
+    "metric": "win_rate",
+    "better": "higher"
+  },
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wprowadzenie",
+      "focus": "Cel pracy, problem badawczy, zakres, struktura pracy, definicje pojęć kluczowych z dziedziny uczenia ze wzmocnieniem.",
+      "role": "introduction",
+      "sections": [
+        {
+          "title": "Kontekst i motywacja",
+          "focus": "Uczenie ze wzmocnieniem jako paradygmat uczenia maszynowego, zainteresowanie zastosowaniem w grach planszowych i logicznych, kontekst prac dyplomowych na Politechnice Łódzkiej."
+        },
+        {
+          "title": "Cel i zakres pracy",
+          "focus": "Sformułowanie celu badawczego – analiza wrażliwości Q-Learningu na parametry uczenia w kółko i krzyżyk – oraz zakres przedmiotowy i podmiotowy pracy."
+        },
+        {
+          "title": "Struktura pracy",
+          "focus": "Krótki przegląd rozdziałów z uzasadnieniem kolejności presentación materii."
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "Podstawy uczenia ze wzmocnieniem i gry skończone",
+      "focus": "Teoretyczne podstawy: marksowskie procesy decyzyjne, elementy uczenia ze wzmocnieniem, gry skończone dwuosobowe, tabela Q-values.",
+      "role": "literature",
+      "sections": [
+        {
+          "title": "Marksowskie procesy decyzyjne",
+          "focus": "Definicja MDP: stany, akcje, funkcja przejścia, nagrody, faktor dyskontowania; reprezentacja w kontekście gier skończonych."
+        },
+        {
+          "title": "Uczenie ze wzmocnieniem – podstawowe pojęcia",
+          "focus": "Agent, środowisko, polityka, wartość stanu, wartość akcji, równanie Bellmana; rozróżnienie uczenia on-policy i off-policy."
+        },
+        {
+          "title": "Gry skończone jako środowisko uczenia",
+          "focus": "Właściwości gier dwuosobowych o zerowym sumie, kółko i krzyżyk jako przestrzeń stanów (~5478 unikalnych pozycji), implementacja gry w czystym Pythonie jako sekwencja decyzji."
+        },
+        {
+          "title": "Przegląd istniejących badań",
+          "focus": "Wyniki Jamieson2022 (trening Q-Learning z różnymi nauczycielami), Wang2018monte (konwergencja QPlayer ~86.5%, MCS), Wang2018assessing (Dynamic ε, QM-learning); luki badawcze."
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "Metoda Q-Learning",
+      "focus": "Szczegółowy opis algorytmu Q-Learning, strategii eksploracji, funkcji nagrody oraz implementacji użytej w projekcie.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Algorytm Q-Learning",
+          "focus": "Off-policy update rule, inicjalizacja tabeli Q, rola α i γ, interpretacja w kontekście gier; wybór off-policy z uwagi na prostotę i konwergencję."
+        },
+        {
+          "title": "Strategie eksploracji",
+          "focus": "ε-greedy: stałe ε vs. dynamiczne zmniejszanie ε z czasem; uzasadnienie wyboru obu wariantów do porównania."
+        },
+        {
+          "title": "Funkcja nagrody i projekt środowiska",
+          "focus": "Nagroda +1 (wygrana), 0 (remis), -1 (przegrana); implementacja gry w czystym Pythonie; reprezentacja stanu jako krotka."
+        },
+        {
+          "title": "Narzędzia implementacyjne",
+          "focus": "Język Python, własna implementacja środowiska gry, NumPy do operacji na tabeli Q, struktura modułowa projektu."
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "title": "Projekt eksperymentu",
+      "focus": "Protokół badania: siatka parametrów, procedura treningowa i ewaluacyjna, metryki, powtarzalność.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Siatka parametrów badawczych",
+          "focus": "α ∈ {0.1, 0.3, 0.5, 0.7, 0.9}, γ ∈ {0.1, 0.3, 0.5, 0.7, 0.9}, ε ∈ {stałe 0.1, stałe 0.2, dynamiczne}; uzasadnienie zakresów na podstawie literatury."
+        },
+        {
+          "title": "Procedura treningowa",
+          "focus": "Trening przeciwko losowemu przeciwnikowi, 5000 epizodów, 3 powtórzenia × 3 ziarna; parametry SMOKE_OVERRIDES dla szybkiego testu."
+        },
+        {
+          "title": "Procedura ewaluacji",
+          "focus": "200 gier ewaluacyjnych po treningu, alternatywa rozpoczynania (gracz X i O), metryka win_rate = (wygrane + 0.5 × remisy) / gry; ewaluacja baseline (RandomAgent) przez evaluate_baseline."
+        },
+        {
+          "title": "Metryki i kryterium sukcesu",
+          "focus": "win_rate, draw_rate, loss_rate, episodes_to_convergence; porównanie z baseline (random agent) i domyślnymi parametrami."
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "title": "Wyniki eksperymentu",
+      "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych dla całej siatki parametrów.",
+      "role": "experiments",
+      "sections": [
+        {
+          "title": "Wyniki treningu – mapa wrażliwości parametrów",
+          "focus": "Heatmapy win_rate jako funkcja α i γ dla każdej strategii ε; identyfikacja strefy optymalnej."
+        },
+        {
+          "title": "Wpływ strategii eksploracji",
+          "focus": "Porównanie stałych i dynamicznych ε; potwierdzenie lub zaprzeczenie przewagi dynamicznego ε (wynik Wang2018monte)."
+        },
+        {
+          "title": "Szybkość zbieżności",
+          "focus": "Krzywe uczenia – episodes_to_convergence dla różnych konfiguracji; analiza jak α i γ wpływają na tempo nauki."
+        },
+        {
+          "title": "Porównanie z rozwiązaniem bazowym",
+          "focus": "Win_rate Q-Learning vs. RandomAgent; statystyki opisowe (średnia ± odchylenie) dla wszystkich konfiguracji i powtórzeń."
+        },
+        {
+          "title": "Analiza wrażliwości i dyskusja wyników",
+          "focus": "Interpretacja map wrażliwości, identyfikacja konfiguracji optymalnej, porównanie z literaturą, ograniczenia tabelarycznego podejścia."
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "title": "Wnioski i kierunki dalszych badań",
+      "focus": "Odpowiedź na tezę badawczą, podsumowanie osiągnięć, ograniczenia, propozycje rozszerzenia.",
+      "role": "conclusions",
+      "sections": [
+        {
+          "title": "Odpowiedź na tezę badawczą",
+          "focus": "Konfrontacja wyników z postawioną hipotezą; stwierdzenie czy istnieje strefa parametrów przewyższająca ustawienia domyślne."
+        },
+        {
+          "title": "Ograniczenia badania",
+          "focus": "Tylko gra 3×3, tylko losowy przeciwnik, tabelaryczna reprezentacja, ograniczona liczba powtórzeń, czas eksperymentu."
+        },
+        {
+          "title": "Kierunki dalszych badań",
+          "focus": "Porozumienie z Min-Max (Jamieson2022), większe plansze, sieci neuronowe (DQN), technika snapshotów do tworzenia słabszych agentów."
+        }
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:generate_figures",
+  "interfaces": {
+    "parameters.py": "\"\"\"Holds every research parameter: grid-search levels for learning rate alpha, discount factor gamma, and epsilon-strategy, training and evaluation budgets, repetitions, random seeds, smoke-test overrides for workload constants, and display labels for thesis tables and charts.\"\"\"\n\n\nTRAINING_EPISODES: int = 5000\nEVALUATION_GAMES: int = 200\nN_REPETITIONS: int = 3\nSEEDS: list[int] = [42, 43, 44]\nALPHA_LEVELS: list[float] = [0.1, 0.3, 0.5, 0.7, 0.9]\nGAMMA_LEVELS: list[float] = [0.1, 0.3, 0.5, 0.7, 0.9]\nEPSILON_LEVELS: list[str] = ['fixed_0.1', 'fixed_0.2', 'dynamic']\nEPSILON_START: float = 0.5\nEPSILON_END: float = 0.0\nINITIAL_EPSILON: float = 0.1\nDEFAULT_ALPHA: float = 0.9\nDEFAULT_GAMMA: float = 0.4\nSMOKE_OVERRIDES: dict = {'TRAINING_EPISODES': 200, 'EVALUATION_GAMES': 50, 'N_REPETITIONS': 1, 'SEEDS': [42]}\nLABELS: dict[str, str] = {'win_rate': 'Skuteczność (odsetek wygranych)', 'win_rate_baseline': 'Skuteczność – gracz losowy (odsetek wygranych)', 'draw_rate': 'Odsetek remisów', 'loss_rate': 'Odsetek przegranych', 'episodes_to_convergence': 'Liczba epizodów do zbieżności', 'q_learning_optimal_params': 'Q-Learning – optymalne parametry', 'q_learning_default_params': 'Q-Learning – parametry domyślne (α=0.9, γ=0.4)', 'baseline_random': 'Gracz losowy (odniesienie bazowe)', 'baseline_qplayer': 'QPlayer (wang2018monte) – odniesienie bazowe'}\n",
+    "tic_tac_toe_env.py": "\"\"\"Implements the tic-tac-toe game as a plain-Python class with tuple-based state encoding, action validation, terminal detection and reward computation for the acting player.\"\"\"\n\n\nBOARD_SIZE: int = 3\nEMPTY: str = '.'\nPLAYER_X: str = 'X'\nPLAYER_O: str = 'O'\n\n\nclass TicTacToeEnv:\n    \"\"\"A plain-Python tic-tac-toe environment with a 3×3 board; state is an immutable tuple of nine characters; actions are integer indices 0–8 mapping left-to-right, top-to-bottom; the environment tracks whose turn it is and assigns rewards from the acting player's perspective (+1.0 acting player wins, -1.0 acting player loses because the opponent completed a line on the previous turn, 0.0 for ongoing or drawn games).\"\"\"\n    board_size: int\n\n    def reset(self) -> dict:\n        \"\"\"Resets the board to an empty 3×3 grid and sets the current player to X. Returns a dict with exactly two keys: 'state' — a tuple of board_size*board_size (= 9) characters, each being '.', 'X' or 'O', ordered row-by-row (index 0 is top-left, index board_size-1 is bottom-right) — and 'legal_actions' — a sorted list[int] of every index in range(board_size*board_size) (= [0, 1, 2, 3, 4, 5, 6, 7, 8]) whose cell is '.', representing all currently empty cells. The returned state is the initial empty board; legal_actions are always computed for the current player. Calling reset() at any time (including after a game is over or before any step) is valid and idempotent — it always produces the same initial state with X to move and the board ready for step().\"\"\"\n        ...\n\n    def step(self, action: int) -> dict:\n        \"\"\"Places the current (acting) player's mark at position *action* on the board, then switches the turn. The acting player is tracked internally: after __init__ or reset() it is X, and it alternates after every valid move. The action must be a legal integer in range(board_size*board_size) pointing to an empty cell; if the action is out of range or the cell is already occupied, raises ValueError. Returns a dict with exactly four keys: 'state' — the new board state as a tuple of nine characters (row-by-row order); 'reward' — a float from the acting player's perspective: 1.0 if the acting player just completed a row, column, or diagonal (a win), -1.0 if the opponent completed a line on the previous turn (meaning the acting player just lost because the opponent's prior move finished a winning line), or 0.0 for any ongoing or drawn game (including when the board is full with no winner — a draw yields 0.0, not -1.0); 'done' — a bool, True when one player has achieved three in a line or the board is full with no winner (any terminal state), False otherwise; 'legal_actions' — a sorted list[int] of indices of empty cells for the next player to move, or an empty list [] when done is True. The reward for a drawn game is 0.0. When done is True the environment is in a terminal state; a subsequent call to step() raises RuntimeError. To start a new game the caller must call reset().\"\"\"\n        ...\n\n    def get_legal_actions(self) -> list:\n        \"\"\"Returns a sorted list[int] of every index in range(board_size*board_size) whose board cell is the EMPTY character '.', representing all positions where the current player may legally place their mark. The list is never empty unless the board is full (terminal state). The returned list reflects the current board configuration as set by the most recent call to reset() or step(); if called before any game action (i.e., right after __init__), behaves identically to the 'legal_actions' key returned by reset().\"\"\"\n        ...\n",
+    "random_agent.py": "\"\"\"Implements a baseline agent that selects uniformly at random among legal moves, serving as both the training opponent and the evaluation baseline.\"\"\"\n\n\nfrom __future__ import annotations\n\n\nclass RandomAgent:\n    \"\"\"An agent that uniformly at random selects one of the legal actions each time it is queried.\"\"\"\n    def select_action(self, legal_actions: list[int], training: bool = False) -> int:\n        \"\"\"Returns a single int chosen uniformly at random from *legal_actions*. The list must be non-empty. The *training* parameter is accepted for interface compatibility with QLearningAgent and BaselinePlayer but has no effect on behaviour: the agent always selects uniformly at random regardless of whether training is True or False. The method holds no internal state and is stateless across calls; reproducibility depends entirely on the RNG state of the caller's environment (the caller is responsible for seeding). Uses Python's ``random`` module internally.\"\"\"\n        ...\n",
+    "q_learning_agent.py": "\"\"\"Implements a tabular Q-learning agent with configurable learning rate, discount factor, and fixed or dynamic epsilon-greedy exploration strategy.\"\"\"\n\n\nfrom parameters import EPSILON_START, EPSILON_END, DEFAULT_ALPHA, DEFAULT_GAMMA, TRAINING_EPISODES\n\n\nEPSILON_FIXED_0_1: float = 0.1\nEPSILON_FIXED_0_2: float = 0.2\n\n\nclass QLearningAgent:\n    \"\"\"Tabular Q-learning agent with configurable learning rate alpha, discount factor gamma, and epsilon-greedy exploration strategy (fixed or dynamic). Maintains an internal Q-table and updates it via the Bellman equation. Supports training (epsilon-greedy exploration) and evaluation (greedy exploitation) modes.\"\"\"\n    alpha: float\n    gamma: float\n    epsilon_strategy: str\n    training_episodes: int\n    q_table: dict[tuple[int, ...], dict[int, float]]\n    episode_count: int\n\n    def __init__(self, alpha: float = DEFAULT_ALPHA, gamma: float = DEFAULT_GAMMA, epsilon_strategy: str = 'dynamic', training_episodes: int = TRAINING_EPISODES) -> None:\n        \"\"\"Initialises the agent with the given hyperparameters. alpha is the learning rate in (0, 1]. gamma is the discount factor in [0, 1]. epsilon_strategy is one of 'fixed_0.1', 'fixed_0.2', or 'dynamic': the first two use a constant epsilon (0.1 or 0.2 respectively), the third linearly decays epsilon from EPSILON_START to EPSILON_END over the course of training_episodes episodes. training_episodes is the total number of planned training episodes, used as the denominator for dynamic epsilon decay. Raises ValueError if epsilon_strategy is not one of the three recognised strings. Creates an empty Q-table and initialises the internal episode counter to zero. The Q-table maps state-action pairs (tuple, int) to float Q-values; all Q-values start at 0.0.\"\"\"\n        ...\n\n    def reset(self) -> None:\n        \"\"\"Clears the Q-table and resets the internal episode counter to zero. Called at the start of a new training run. After reset, the agent behaves as freshly constructed: all Q-values are 0.0 and the epsilon (if dynamic) restarts from EPSILON_START. Does not affect alpha, gamma, epsilon_strategy, or training_episodes.\"\"\"\n        ...\n\n    def select_action(self, state: tuple, legal_actions: list[int], training: bool) -> int:\n        \"\"\"Selects an action using epsilon-greedy policy over legal_actions. When training is True, explores with probability epsilon (epsilon-greedy: with probability epsilon, select a uniformly random action from legal_actions; otherwise select the action with the highest Q-value in the Q-table for the given state). When training is False, acts greedily (selects the action with the highest Q-value). For the dynamic epsilon strategy, epsilon is computed as EPSILON_START - (EPSILON_START - EPSILON_END) * (episode_count / self.training_episodes), clamped to [EPSILON_END, EPSILON_START]. When all Q-values for a state are zero (unvisited state), the first element of legal_actions is chosen as a deterministic tie-break. Raises ValueError if legal_actions is empty. Returns an integer action from legal_actions.\"\"\"\n        ...\n\n    def increment_episode(self) -> None:\n        \"\"\"Increments the internal episode counter by one. Called by the trainer at the end of each training episode. Used by the dynamic epsilon strategy to compute the current exploration rate. Has no effect on fixed epsilon strategies. Safe to call any number of times.\"\"\"\n        ...\n\n    def update(self, state: tuple, action: int, reward: float, next_state: tuple, done: bool) -> None:\n        \"\"\"Updates the Q-table using the Bellman equation: Q(s, a) <- Q(s, a) + alpha * (reward + gamma * max_a' Q(next_state, a') - Q(s, a)). If done is True, the max over next_state Q-values is treated as 0 (terminal state, no future reward). If done is False and next_state has no Q-value entries yet, the max is 0.0 (pessimistic initialisation). Reward is +1.0 for a win, 0.0 for a draw, -1.0 for a loss, as experienced by this agent's player role. Missing Q-table entries for unseen state-action pairs are initialised to 0.0 before the update. Modifies the internal Q-table in place.\"\"\"\n        ...\n\n    def get_q_table(self) -> dict[tuple[int, ...], dict[int, float]]:\n        \"\"\"Returns a reference to the internal Q-table. The outer dict is keyed by state (a tuple of 9 integers, each 0 for empty, 1 for X, 2 for O). Each inner dict maps action index (int, 0-8 representing the cell position on the 3x3 board) to a float Q-value. Returns an empty dict if no updates have been performed. The returned dict is the live internal table, not a copy.\"\"\"\n        ...\n",
+    "baseline_player.py": "\"\"\"Implements the wang2018monte QPlayer baseline: two separate Q-tables (one per player role), classical epsilon-greedy exploration with configurable epsilon, Bellman update rule, trained against a random opponent with +1/0/-1 reward scheme.\"\"\"\n\n\nimport numpy as np\nfrom parameters import INITIAL_EPSILON, EPSILON_START, EPSILON_END\n\n\nBOARD_SIZE: int = 3\nPLAYER_X: str = 'X'\nPLAYER_O: str = 'O'\n\n\nclass BaselinePlayer:\n    \"\"\"Reproduction of the wang2018monte QPlayer: maintains two independent Q-tables (one for the X role, one for the O role), selects actions via classical epsilon-greedy, and updates the relevant table using the Bellman equation. The current player role is tracked internally by counting non-'.' marks in the state, so the caller does not need to supply it explicitly.\"\"\"\n    alpha: float\n    gamma: float\n    epsilon: float\n    epsilon_strategy: str\n    epsilon_start: float\n    epsilon_end: float\n    initial_epsilon: float\n    training: bool\n\n    def __init__(self, alpha: float, gamma: float, epsilon: float, epsilon_strategy: str = 'fixed'):\n        \"\"\"Constructs the baseline player with the given hyperparameters. *alpha* is the learning rate for the Bellman update, *gamma* is the discount factor, *epsilon* is the initial (or fixed) exploration rate depending on *epsilon_strategy* (either 'fixed' for a constant epsilon or 'dynamic' for linear decay from epsilon_start=EPSILON_START to epsilon_end=EPSILON_END over the training episode count). Creates two empty Q-table dictionaries keyed by player role ('X' and 'O'); each Q-table maps a state (tuple of nine characters) to a dictionary mapping legal action (int) to Q-value (float), initialised lazily to 0.0. Sets *training* to False; the caller controls training vs. evaluation by setting this attribute externally before calling select_action.\"\"\"\n        ...\n\n    def reset(self) -> None:\n        \"\"\"Resets the agent for a new training run: reinitialises both Q-tables (keys 'X' and 'O') to empty dictionaries (all Q-values will be lazily initialised to 0.0 on first visit), resets the internal episode counter to 0, and recomputes the current epsilon from the exploration strategy (for 'fixed': the constructor epsilon; for 'dynamic': epsilon_start). Does not reset the alpha, gamma, or epsilon_strategy parameters. Calling reset() after training discards all learned Q-values.\"\"\"\n        ...\n\n    def select_action(self, state: tuple, legal_actions: list, training: bool) -> int:\n        \"\"\"Selects an action from *legal_actions* using the Q-table corresponding to the current player role inferred from *state* (counts non-'.' characters: if equal number of X and O marks it is X's turn, if one more X it is O's turn). During training (training=True), uses epsilon-greedy exploration: with probability epsilon selects uniformly at random from legal_actions, otherwise selects the action with the highest Q-value (ties broken by lowest index). The *training* parameter overrides self.training for this call only. Increments the internal episode counter when training=True (used by the dynamic epsilon strategy to decay epsilon linearly from epsilon_start to epsilon_end over TRAINING_EPISODES episodes). During evaluation (training=False), uses pure greedy selection (epsilon=0): always picks the action with the highest Q-value from the relevant Q-table, ties broken by lowest action index. For unseen states or actions the Q-value defaults to 0.0. Returns an integer from legal_actions. If legal_actions is empty, returns -1.\"\"\"\n        ...\n\n    def update(self, state: tuple, action: int, reward: float, next_state: tuple, done: bool, player: str) -> None:\n        \"\"\"Performs a Q-learning Bellman update on the Q-table identified by *player* ('X' or 'O'). Updates Q[player][state][action] using the rule: Q(state, action) ← Q(state, action) + alpha * (reward + gamma * max_{a'} Q(next_state, a') - Q(state, action)), where the max is taken over legal actions in the next_state; if done is True the future value term is omitted (target = reward), signalling a terminal state. If *state* is not yet a key in Q[player], it is created lazily. If *action* is not yet a key for that state, its Q-value is initialised to 0.0 before the update. Has no effect if *player* is not 'X' or 'O' (raises ValueError). The update modifies the Q-table in place and returns None.\"\"\"\n        ...\n\n    def get_q_table(self, player: str) -> dict:\n        \"\"\"Returns a reference to the Q-table dictionary for the given *player* role ('X' or 'O'). The returned dictionary maps each visited state (a tuple of nine characters) to a dictionary mapping action (int) to Q-value (float). If *player* is not 'X' or 'O', raises ValueError. Returns an empty dictionary if the player has not yet been trained (no states visited). The returned dict is the internal object, not a copy: mutations affect the agent's Q-table.\"\"\"\n        ...\n",
+    "game_runner.py": "\"\"\"Runs single games and batches of evaluation games between two agents, returning per-game outcomes and aggregated statistics, including a dedicated entry point for baseline (RandomAgent) evaluation; accepts agents as callables with a uniform 3-parameter signature (state, legal_actions, training) or adapts 2-parameter bound methods internally before passing them to run_game.\"\"\"\n\n\nimport random\nfrom typing import Union, Callable\nfrom tic_tac_toe_env import TicTacToeEnv, PLAYER_X, PLAYER_O\nfrom random_agent import RandomAgent\nfrom q_learning_agent import QLearningAgent\n\n\ndef run_game(env: TicTacToeEnv, agent_x: Callable, agent_o: Callable) -> str:\n    \"\"\"Plays a single complete game of tic-tac-toe between agent_x (playing as PLAYER_X, moving first) and agent_o (playing as PLAYER_O, moving second). Each agent argument must be a callable that returns an int action. Calls env.reset() to initialise the board and reads 'state' and 'legal_actions' from the returned dict. On each turn, determines the current player (alternating between X and O starting with X), identifies the corresponding agent callable, and invokes it. If the callable accepts exactly 3 parameters, it is called with three arguments in order: the current board state (tuple of 9 characters), the list of legal actions (list[int]), and training=False (evaluation mode). If the callable accepts exactly 2 parameters (e.g., a bound method like RandomAgent.select_action whose signature is (legal_actions, training=False)), it is called with two arguments: the list of legal actions (list[int]) and training=False. The inspection of the callable's accepted parameter count is performed once per call using inspect.signature. Feeds the returned action int to env.step() and reads 'state', 'reward', 'done', and 'legal_actions' from the result. The game loop continues until env.step() returns done=True. Returns exactly one of three strings: 'X' if player X achieved three in a line (win for X), 'O' if player O achieved three in a line (win for O), or 'draw' if the board is full with no winner. The maximum number of env.step() calls is 9. This function does not update any agent's internal Q-table or state; it is purely for evaluation. If either agent raises an exception (e.g. ValueError from an illegal action), the exception propagates to the caller.\"\"\"\n    ...\n\n\ndef evaluate_agents(env: TicTacToeEnv, player_agent: Callable[[tuple, list[int], bool], int], opponent_agent: Callable[[tuple, list[int], bool], int], n_games: int, player_first: bool, seed: int) -> dict:\n    \"\"\"Evaluates player_agent against opponent_agent over n_games tic-tac-toe games, alternating which side each agent plays. On even-indexed games (0, 2, 4, …) player_agent is assigned to X (first player) and opponent_agent to O (second player); on odd-indexed games (1, 3, 5, …) the assignment is swapped. The player_first parameter is accepted for interface compatibility and overrides the starting side for the very first game (index 0): when True, player_agent plays X first; when False, player_agent plays O (opponent_agent plays X) in game 0, and the standard alternating pattern continues from game 1 onward. Seeds Python's random module with seed at the start of the function so that all random-agent moves are reproducible; two calls with the same arguments and seed produce identical results. Neither player_agent nor opponent_agent is reset or modified internally; any Q-table or state changes are the caller's responsibility. Both player_agent and opponent_agent must be callables with a uniform 3-parameter signature (state: tuple, legal_actions: list[int], training: bool) -> int. Each game is played by calling run_game with the appropriate agent assignments and the shared env. Returns a dict with exactly seven keys: 'win_rate' — a float in [0.0, 1.0] computed as (wins + 0.5 * draws) / n_games from the perspective of player_agent (a win means player_agent's assigned player won the game); 'draw_rate' — a float in [0.0, 1.0], equal to draws / n_games; 'loss_rate' — a float in [0.0, 1.0], equal to losses / n_games; 'n_games' — int, equal to the input n_games; 'wins' — int, the number of games player_agent won; 'draws' — int, the number of drawn games; 'losses' — int, the number of games player_agent lost, equal to n_games - wins - draws. If n_games is 0, all rate values are 0.0 and all counts are 0.\"\"\"\n    ...\n\n\ndef evaluate_baseline(env: TicTacToeEnv, opponent_agent: Callable, n_games: int, seed: int) -> dict:\n    \"\"\"Evaluates a RandomAgent baseline against opponent_agent over n_games tic-tac-toe games, measuring the baseline agent's outcome distribution. Creates a fresh RandomAgent instance as the baseline player. Because RandomAgent.select_action is a 2-parameter bound method (legal_actions, training=False) while run_game internally adapts callables of different arities, the baseline RandomAgent instance may be passed directly as a callable or its bound method may be passed; either way run_game handles the calling-convention mismatch. The opponent_agent may be a 3-parameter callable (state, legal_actions, training) or a 2-parameter bound method (e.g., QLearningAgent.select_action with signature (state, legal_actions, training) — note that QLearningAgent.select_action already takes 3 parameters); if the callable accepts exactly 2 parameters, it is called with (legal_actions, training); if it accepts 3, it is called with (state, legal_actions, training). This wrapping is handled internally by run_game. The sides alternate across games: on even-indexed games (0, 2, 4, …) the baseline plays X (first player) and opponent_agent plays O (second player); on odd-indexed games the assignment is swapped. Seeds Python's random module with seed at the start for reproducibility; two calls with the same arguments and seed produce identical results. opponent_agent is not reset or modified internally. Each game is played by calling run_game with the baseline and opponent in the appropriate positions. Returns a dict with exactly seven keys from the baseline player's perspective: 'win_rate' — a float in [0.0, 1.0] computed as (baseline_wins + 0.5 * draws) / n_games; 'draw_rate' — a float in [0.0, 1.0]; 'loss_rate' — a float in [0.0, 1.0] (games won by opponent_agent); 'n_games' — int, equal to the input n_games; 'wins' — int, games won by the baseline RandomAgent; 'draws' — int, drawn games; 'losses' — int, games won by opponent_agent, equal to n_games - wins - draws. If n_games is 0, all rate values are 0.0 and all counts are 0.\"\"\"\n    ...\n",
+    "trainer.py": "\"\"\"Executes the training loop for a given hyperparameter configuration, trains a Q-learning agent against a random opponent with convergence tracking, and evaluates the trained agent in evaluation mode.\"\"\"\n\n\nimport random\nfrom tic_tac_toe_env import TicTacToeEnv\nfrom random_agent import RandomAgent\nfrom q_learning_agent import QLearningAgent\nfrom game_runner import evaluate_agents\n\n\nCONVERGENCE_WINDOW: int = 500\nCONVERGENCE_THRESHOLD: float = 0.5\n\n\ndef train_agent(alpha: float, gamma: float, epsilon_strategy: str, training_episodes: int, seed: int) -> tuple[QLearningAgent, dict]:\n    \"\"\"Creates a fresh QLearningAgent with the given hyperparameters (alpha as learning rate, gamma as discount factor, epsilon_strategy as one of 'fixed_0.1', 'fixed_0.2', or 'dynamic', training_episodes as the planned budget), resets it, and trains it for exactly training_episodes episodes against a RandomAgent opponent. Each episode consists of a complete tic-tac-toe game: the environment is reset, and the Q-learning agent plays as PLAYER_X (moves first) while a shared RandomAgent plays as PLAYER_O. On each turn, the Q-learning agent selects an action in training mode (epsilon-greedy exploration), and after the game ends, the Bellman update is applied for every transition experienced by the Q-learning agent. Rewards are assigned from the X perspective: +1.0 if X wins (three in a line), -1.0 if X loses (O wins), 0.0 for a draw. The Q-learning agent's internal episode counter is incremented after each episode via its increment_episode method, enabling dynamic epsilon decay. Python's random module is seeded with seed before training begins, so two calls with the same arguments and seed produce the same trained agent. Returns a tuple of exactly two elements: the first is the trained QLearningAgent in its post-training state with a populated Q-table; the second is a dict with exactly three keys: 'training_history' — a list of floats of length training_episodes where index i is the win rate (computed as wins_in_window / CONVERGENCE_WINDOW) over the most recent min(i+1, CONVERGENCE_WINDOW) training episodes from the Q-learning agent's perspective, starting at 0.0 for the first episode; 'converged_at' — an int or None, the 0-based episode index at which the convergence criterion was first met (rolling win rate over a window of CONVERGENCE_WINDOW episodes exceeds CONVERGENCE_THRESHOLD for the first time and does not fall below CONVERGENCE_THRESHOLD - 0.05 in any subsequent window), or None if the criterion was never met within training_episodes episodes; 'episodes' — an int equal to training_episodes. If training_episodes is 0, the agent is returned untrained with empty Q-table, training_history is an empty list, and converged_at is None.\"\"\"\n    ...\n\n\ndef evaluate_trained_agent(agent: QLearningAgent, evaluation_games: int, seed: int) -> dict:\n    \"\"\"Evaluates the trained QLearningAgent against a fresh RandomAgent opponent over evaluation_games tic-tac-toe games in greedy (non-training) mode, with alternating player assignments. Creates a fresh TicTacToeEnv and RandomAgent instance. Calls evaluate_agents from game_runner, passing the Q-learning agent's select_action method (bound to the agent instance) as player_agent, the RandomAgent's select_action method as opponent_agent, the evaluation_games count, player_first=True (the Q-learning agent plays as X in the first game), and seed. Seeds Python's random module with seed before calling evaluate_agents so that all random-agent moves are reproducible; two calls with the same agent state, evaluation_games, and seed produce identical results. The Q-learning agent is not reset or modified; its Q-table remains unchanged throughout evaluation. Returns the dict produced by evaluate_agents with exactly seven keys from the Q-learning agent's perspective: 'win_rate' — float in [0.0, 1.0] computed as (wins + 0.5 * draws) / evaluation_games, 'draw_rate' — float in [0.0, 1.0], 'loss_rate' — float in [0.0, 1.0], 'n_games' — int equal to evaluation_games, 'wins' — int, 'draws' — int, 'losses' — int equal to evaluation_games - wins - draws. If evaluation_games is 0, all rate values are 0.0 and all counts are 0.\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Entrypoint that sweeps the grid of hyperparameter levels, trains and evaluates Q-learning agents for each configuration across repetitions and seeds, evaluates baseline agents (RandomAgent via evaluate_baseline and QPlayer via _train_baseline_qplayer), computes aggregate metrics, and writes results.csv in the workspace root; fixes calling-convention issues by passing agent bound methods (not instances) to evaluate_baseline and by skipping BaselinePlayer.update on the very first step of each episode when prev_action is None.\"\"\"\n\n\nimport itertools\nimport pandas as pd\nfrom parameters import TRAINING_EPISODES, EVALUATION_GAMES, N_REPETITIONS, SEEDS, ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_LEVELS, DEFAULT_ALPHA, DEFAULT_GAMMA\nfrom tic_tac_toe_env import TicTacToeEnv, PLAYER_X, PLAYER_O\nfrom random_agent import RandomAgent\nfrom q_learning_agent import QLearningAgent\nfrom baseline_player import BaselinePlayer\nfrom game_runner import evaluate_agents, evaluate_baseline\nfrom trainer import train_agent, evaluate_trained_agent\n\n\nBASELINE_EPSILON: float = 0.1\nBASELINE_ALPHA: float = 0.5\nBASELINE_GAMMA: float = 0.5\n\n\ndef run() -> None:\n    \"\"\"Full experiment entrypoint that takes no arguments. Sweeps the full Cartesian product of ALPHA_LEVELS × GAMMA_LEVELS × EPSILON_LEVELS from parameters. For each (alpha, gamma, epsilon_strategy) configuration, for each seed in SEEDS, and for each repetition in range(N_REPETITIONS): trains a QLearningAgent via train_agent(alpha, gamma, epsilon_strategy, TRAINING_EPISODES, seed + repetition) and evaluates the trained agent via evaluate_trained_agent(agent, EVALUATION_GAMES, seed + repetition), recording win_rate, draw_rate, loss_rate from the evaluation dict and episodes_to_convergence from the training-history dict (if converged_at is None, episodes_to_convergence is recorded as TRAINING_EPISODES). Rows are written with method='q_learning_optimal_params', metric in {'win_rate', 'draw_rate', 'loss_rate', 'episodes_to_convergence'}, value as float, n_runs equal to N_REPETITIONS * len(SEEDS), and setting='alpha={alpha};gamma={gamma};epsilon={epsilon_strategy}' (alpha and gamma as Python float repr, e.g. 'alpha=0.3;gamma=0.7;epsilon=dynamic'). For the baseline comparison, a second set of runs uses method='q_learning_default_params' with alpha=DEFAULT_ALPHA, gamma=DEFAULT_GAMMA, epsilon_strategy='fixed_0.1' for the same grid sweep, and the same setting format. The baseline_random outcome distribution is measured via evaluate_baseline(env, RandomAgent().select_action, EVALUATION_GAMES, seed=SEEDS[0]), passing the bound method RandomAgent().select_action (not a RandomAgent instance) as the opponent_agent argument to fix the calling-convention type error; this produces a single row per metric with empty setting. The baseline_qplayer is trained once by a private helper _train_baseline_qplayer: it constructs BaselinePlayer(alpha=BASELINE_ALPHA, gamma=BASELINE_GAMMA, epsilon=BASELINE_EPSILON, epsilon_strategy='dynamic'), calls reset, then trains for TRAINING_EPISODES episodes of tic-tac-toe against a shared RandomAgent opponent. Each episode resets the environment, both players alternate moves (the BaselinePlayer infers its role from the board state), select_action is called in training=True mode, and update is called after each step only when prev_action is not None (on the very first step of each episode prev_action is None and the update must be skipped to avoid passing None as the action to BaselinePlayer.update, fixing a type error); the reward is computed from the acting player's perspective (+1.0 if that player wins, -1.0 if the opponent wins, 0.0 otherwise). After training, the baseline_qplayer is evaluated via evaluate_agents(env, baseline_player.select_action, RandomAgent().select_action, EVALUATION_GAMES, player_first=True, seed=SEEDS[0]) producing one row per metric with empty setting; both arguments are bound methods, not agent instances. Aggregate rows (empty setting) are computed for each method and metric by averaging all per-configuration values, rounded to four decimal places, with n_runs equal to the total number of individual runs contributing. The function writes 'results.csv' in the workspace root with columns: method (str), metric (str), value (float), std_dev (float, population standard deviation of per-configuration values, or 0.0 for single-value baselines), n_runs (int), setting (str). The method values written are exactly: 'q_learning_optimal_params', 'q_learning_default_params', 'baseline_random', 'baseline_qplayer'. The metric values are exactly: 'win_rate', 'win_rate_baseline', 'draw_rate', 'loss_rate', 'episodes_to_convergence'. win_rate_baseline is only recorded for method='baseline_random' and method='baseline_qplayer', equal to the win_rate metric from their respective evaluate_baseline / evaluate_agents calls. All other methods record win_rate, draw_rate, loss_rate, and episodes_to_convergence. Random state is fully controlled by explicit seed arguments; the function is deterministic for a given set of parameters.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Reads results.csv produced by the experiment and generates all thesis figures into the figures/ directory: win-rate heatmaps over the alpha x gamma grid for each epsilon strategy, convergence curves, epsilon-strategy comparisons, and baseline comparison bar charts.\"\"\"\n\n\nimport os\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport seaborn as sns\nfrom parameters import LABELS, ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_LEVELS, DEFAULT_ALPHA, DEFAULT_GAMMA\n\n\nRESULTS_CSV_PATH: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nHEATMAP_FIG_SIZE: tuple = (10, 8)\nLINE_FIG_SIZE: tuple = (10, 6)\nBAR_FIG_SIZE: tuple = (12, 6)\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads results.csv from the current working directory, filters rows by method, metric and setting, and writes all thesis figures into the figures/ directory (creating it if it does not exist). The figures produced are:\n\n    1. win_rate_heatmap_alpha_gamma_{epsilon}.png — one heatmap per epsilon strategy (from EPSILON_LEVELS): a 2-D heatmap of win_rate as a function of alpha (x-axis, from ALPHA_LEVELS) and gamma (y-axis, from GAMMA_LEVELS), aggregated (mean) over repetitions and seeds. Uses seaborn heatmap with annotated cell values and a diverging colour map. One file per epsilon level.\n\n    2. win_rate_heatmap_baseline.png — a single-cell heatmap or annotation showing the win_rate for method 'random_baseline', for reference alongside the Q-Learning heatmaps.\n\n    3. convergence_curve_{alpha}_{gamma}_{epsilon_idx}.png — for each hyperparameter configuration, a line plot of mean win_rate over training episodes (x-axis: episode bucket or cumulative mean, y-axis: win_rate), derived from per-episode or periodic evaluation rows if present, or a step function of episodes_to_convergence across configurations.\n\n    4. epsilon_strategy_comparison.png — a grouped bar chart comparing mean win_rate across all alpha and gamma values for each epsilon strategy (fixed_0.1, fixed_0.2, dynamic), facilitating visual comparison of exploration strategies. Uses LABELS for axis titles and legend.\n\n    5. baseline_comparison.png — a bar chart comparing the mean win_rate of q_learning_optimal_params (the best configuration found in results.csv) against q_learning_default_params and random_baseline, with error bars showing standard deviation across repetitions. Uses LABELS['win_rate'], LABELS['win_rate_baseline'] for axis labels.\n\n    All axis labels, titles, and legend entries use the human-readable strings from LABELS. Figure files are saved at 150 dpi. The function returns None and prints progress messages. If results.csv is missing, raises FileNotFoundError with a descriptive message.\"\"\"\n    ...\n\n\ndef _load_results(path: str) -> pd.DataFrame:\n    \"\"\"Reads the CSV file at *path* (expected columns: method, metric, value, and optionally std_dev, n_runs, setting) and returns it as a pandas DataFrame. Raises FileNotFoundError if the file does not exist. The returned DataFrame has all columns with appropriate dtypes: method (str), metric (str), value (float), std_dev (float or NaN), n_runs (int or NaN), setting (str or empty string).\"\"\"\n    ...\n\n\ndef _parse_setting(setting_str: str) -> dict:\n    \"\"\"Parses a semicolon-delimited key=value setting string (e.g. 'alpha=0.3;gamma=0.5;epsilon=dynamic') into a dictionary mapping each key (str) to its value (str). Returns an empty dict if the input is an empty string. Keys and values are stripped of whitespace. Values are not cast to numeric types; the caller is responsible for conversion.\"\"\"\n    ...\n\n\ndef _draw_heatmap(df: pd.DataFrame, epsilon_level: str, output_dir: str) -> None:\n    \"\"\"Filters *df* for rows where method starts with 'q_learning', metric equals 'win_rate', and the setting contains the given *epsilon_level*. Constructs a pivot table indexed by alpha and gamma values, computes the mean win_rate across repetitions/seeds for each cell, and renders a seaborn heatmap with annotated values, colour bar, and axis labels using LABELS. Saves the figure as {output_dir}/win_rate_heatmap_{epsilon_level}.png. If no matching rows exist, prints a warning and does not create a file.\"\"\"\n    ...\n\n\ndef _draw_convergence_curves(df: pd.DataFrame, output_dir: str) -> None:\n    \"\"\"Filters *df* for rows where metric equals 'win_rate' during training (method indicating a training-time evaluation, if such rows exist). If per-episode data is unavailable, falls back to plotting episodes_to_convergence as a scatter/bar plot grouped by hyperparameter configuration. Saves convergence curve figures into *output_dir*. Each figure shows one configuration's learning curve. If no training-time metric rows are found, generates a bar chart of episodes_to_convergence across configurations instead.\"\"\"\n    ...\n\n\ndef _draw_epsilon_comparison(df: pd.DataFrame, output_dir: str) -> None:\n    \"\"\"Filters *df* for rows where metric is 'win_rate' and method starts with 'q_learning'. Groups by epsilon strategy (extracted from setting) and aggregates mean win_rate across all alpha/gamma combinations. Renders a grouped bar chart with epsilon strategies on the x-axis, mean win_rate on the y-axis, with error bars (std_dev if available). Saves as {output_dir}/epsilon_strategy_comparison.png. Axis labels come from LABELS.\"\"\"\n    ...\n\n\ndef _draw_baseline_comparison(df: pd.DataFrame, output_dir: str) -> None:\n    \"\"\"Extracts win_rate for three methods: 'random_baseline' (baseline), 'q_learning_default_params' (alpha=DEFAULT_ALPHA, gamma=DEFAULT_GAMMA in setting), and 'q_learning_optimal_params' (the configuration with highest mean win_rate in the data). Renders a bar chart comparing the three with error bars (std_dev) and prints the comparison. Saves as {output_dir}/baseline_comparison.png. Labels use LABELS['win_rate'] and LABELS['win_rate_baseline'].\"\"\"\n    ...\n\n\ndef _find_optimal_config(df: pd.DataFrame) -> dict:\n    \"\"\"Filters *df* for metric 'win_rate' and method starting with 'q_learning'. Aggregates mean win_rate across repetitions for each unique setting (alpha, gamma, epsilon combination). Returns a dict with keys 'alpha' (float), 'gamma' (float), 'epsilon' (str), 'win_rate' (float), and 'setting' (str) for the configuration with the highest mean win_rate. If no rows match, returns an empty dict.\"\"\"\n    ...\n"
+  },
+  "literature_recon": {
+    "citation_source": "arxiv",
+    "available_citation_keys": [
+      "jamieson2022technique",
+      "wang2018monte",
+      "wang2018assessing"
+    ]
+  },
+  "research_direction": {
+    "title": "Analiza wrażliwości tabelarycznego Q-Learningu na parametry uczenia w grze w kółko i krzyżyk",
+    "builds_on": "wang2018monte",
+    "gap": "Jamieson2022technique używa stałych parametrów α=0.9 i γ=0.4 bez żadnej analizy wrażliwości, a Wang2018monte porównuje tylko trzy wartości ε (stałe 0.1, 0.2 oraz dynamiczne). Żaden z artykułów nie bada systematycznie, jak współczynnik uczenia, faktor dyskontowania i strategię eksploracji wpływają na",
+    "proposal": "Reimplementacja tabelarycznego Q-Learningu (QPlayer) trenującego przeciwko losowemu przeciwnikowi w kółko i krzyżyk. Eksperyment siatkowy po wszerz: współczynnik uczenia α ∈ {0.1, 0.3, 0.5, 0.7, 0.9}, faktor dyskontowania γ ∈ {0.1, 0.3, 0.5, 0.7, 0.9}, strategia eksploracji ε ∈ {stałe 0.1, stałe 0.2",
+    "hypothesis": "Istnieje strefa parametrów (umiarkowane α ok. 0.3–0.5, γ ok. 0.5–0.7, dynamiczne ε) w której agent osiąga zbieżność szybciej i stabilniej niż przy parametrach domyślnych (α=0.9, γ=0.4, stałe ε). Konfiguracja dynamicznego ε zapewni wyższy końcowy win rate niż stałe ε, co potwierdzi wynik Wang2018mont",
+    "metric": "Win rate przeciwko losowemu przeciwnikowi (procent wygranych + 0.5 × procent remisów) po ukończeniu treningu, uśredniony z powtórzeń ± odchylenie standardowe."
+  },
+  "thesis_type": "inzynierska",
+  "language": "pl",
+  "template_name": "thesis_plodz",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Cel pracy, problem badawczy, zakres, struktura pracy, definicje pojęć kluczowych z dziedziny uczenia ze wzmocnieniem.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie ze wzmocnieniem jako paradygmat uczenia maszynowego, zainteresowanie zastosowaniem w grach planszowych i logicznych, kontekst prac dyplomowych na Politechnice Łódzkiej."
+          },
+          {
+            "title": "Cel i zakres pracy",
+            "focus": "Sformułowanie celu badawczego – analiza wrażliwości Q-Learningu na parametry uczenia w kółko i krzyżyk – oraz zakres przedmiotowy i podmiotowy pracy."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów z uzasadnieniem kolejności presentación materii."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy uczenia ze wzmocnieniem i gry skończone",
+        "focus": "Teoretyczne podstawy: marksowskie procesy decyzyjne, elementy uczenia ze wzmocnieniem, gry skończone dwuosobowe, tabela Q-values.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Marksowskie procesy decyzyjne",
+            "focus": "Definicja MDP: stany, akcje, funkcja przejścia, nagrody, faktor dyskontowania; reprezentacja w kontekście gier skończonych."
+          },
+          {
+            "title": "Uczenie ze wzmocnieniem – podstawowe pojęcia",
+            "focus": "Agent, środowisko, polityka, wartość stanu, wartość akcji, równanie Bellmana; rozróżnienie uczenia on-policy i off-policy."
+          },
+          {
+            "title": "Gry skończone jako środowisko uczenia",
+            "focus": "Właściwości gier dwuosobowych o zerowym sumie, kółko i krzyżyk jako przestrzeń stanów (~5478 unikalnych pozycji), implementacja gry w czystym Pythonie jako sekwencja decyzji."
+          },
+          {
+            "title": "Przegląd istniejących badań",
+            "focus": "Wyniki Jamieson2022 (trening Q-Learning z różnymi nauczycielami), Wang2018monte (konwergencja QPlayer ~86.5%, MCS), Wang2018assessing (Dynamic ε, QM-learning); luki badawcze."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metoda Q-Learning",
+        "focus": "Szczegółowy opis algorytmu Q-Learning, strategii eksploracji, funkcji nagrody oraz implementacji użytej w projekcie.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Algorytm Q-Learning",
+            "focus": "Off-policy update rule, inicjalizacja tabeli Q, rola α i γ, interpretacja w kontekście gier; wybór off-policy z uwagi na prostotę i konwergencję."
+          },
+          {
+            "title": "Strategie eksploracji",
+            "focus": "ε-greedy: stałe ε vs. dynamiczne zmniejszanie ε z czasem; uzasadnienie wyboru obu wariantów do porównania."
+          },
+          {
+            "title": "Funkcja nagrody i projekt środowiska",
+            "focus": "Nagroda +1 (wygrana), 0 (remis), -1 (przegrana); implementacja gry w czystym Pythonie; reprezentacja stanu jako krotka."
+          },
+          {
+            "title": "Narzędzia implementacyjne",
+            "focus": "Język Python, własna implementacja środowiska gry, NumPy do operacji na tabeli Q, struktura modułowa projektu."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Projekt eksperymentu",
+        "focus": "Protokół badania: siatka parametrów, procedura treningowa i ewaluacyjna, metryki, powtarzalność.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Siatka parametrów badawczych",
+            "focus": "α ∈ {0.1, 0.3, 0.5, 0.7, 0.9}, γ ∈ {0.1, 0.3, 0.5, 0.7, 0.9}, ε ∈ {stałe 0.1, stałe 0.2, dynamiczne}; uzasadnienie zakresów na podstawie literatury."
+          },
+          {
+            "title": "Procedura treningowa",
+            "focus": "Trening przeciwko losowemu przeciwnikowi, 5000 epizodów, 3 powtórzenia × 3 ziarna; parametry SMOKE_OVERRIDES dla szybkiego testu."
+          },
+          {
+            "title": "Procedura ewaluacji",
+            "focus": "200 gier ewaluacyjnych po treningu, alternatywa rozpoczynania (gracz X i O), metryka win_rate = (wygrane + 0.5 × remisy) / gry; ewaluacja baseline (RandomAgent) przez evaluate_baseline."
+          },
+          {
+            "title": "Metryki i kryterium sukcesu",
+            "focus": "win_rate, draw_rate, loss_rate, episodes_to_convergence; porównanie z baseline (random agent) i domyślnymi parametrami."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych dla całej siatki parametrów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki treningu – mapa wrażliwości parametrów",
+            "focus": "Heatmapy win_rate jako funkcja α i γ dla każdej strategii ε; identyfikacja strefy optymalnej."
+          },
+          {
+            "title": "Wpływ strategii eksploracji",
+            "focus": "Porównanie stałych i dynamicznych ε; potwierdzenie lub zaprzeczenie przewagi dynamicznego ε (wynik Wang2018monte)."
+          },
+          {
+            "title": "Szybkość zbieżności",
+            "focus": "Krzywe uczenia – episodes_to_convergence dla różnych konfiguracji; analiza jak α i γ wpływają na tempo nauki."
+          },
+          {
+            "title": "Porównanie z rozwiązaniem bazowym",
+            "focus": "Win_rate Q-Learning vs. RandomAgent; statystyki opisowe (średnia ± odchylenie) dla wszystkich konfiguracji i powtórzeń."
+          },
+          {
+            "title": "Analiza wrażliwości i dyskusja wyników",
+            "focus": "Interpretacja map wrażliwości, identyfikacja konfiguracji optymalnej, porównanie z literaturą, ograniczenia tabelarycznego podejścia."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę badawczą, podsumowanie osiągnięć, ograniczenia, propozycje rozszerzenia.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Odpowiedź na tezę badawczą",
+            "focus": "Konfrontacja wyników z postawioną hipotezą; stwierdzenie czy istnieje strefa parametrów przewyższająca ustawienia domyślne."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Tylko gra 3×3, tylko losowy przeciwnik, tabelaryczna reprezentacja, ograniczona liczba powtórzeń, czas eksperymentu."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Porozumienie z Min-Max (Jamieson2022), większe plansze, sieci neuronowe (DQN), technika snapshotów do tworzenia słabszych agentów."
+          }
+        ]
+      }
+    ]
+  },
+  "critic_warnings": {
+    "parameters.py": [
+      "PLAN_CRITIC [parameters.py:SMOKE_OVERRIDES]: The outline specifies SMOKE_OVERRIDES should include 'ALPHA_LEVELS': [0.5], 'GAMMA_LEVELS': [0.5], and 'EPSILON_LEVELS': ['dynamic'], but the source only overrides TRAINING_EPISODES, EVALUATION_GAMES, N_REPETITIONS, and SEEDS. The consumer experiment.py may not know to shrink the grid search in smoke mode. Fix: Add the three missing keys to SMOKE_OVERRIDES: 'ALPHA_LEVELS': [0.5], 'GAMMA_LEVELS': [0.5], 'EPSILON_LEVELS': ['dynamic']. Change together: [parameters.py:SMOKE_OVERRIDES] Expand dict to include 'ALPHA_LEVELS': [0.5], 'GAMMA_LEVELS': [0.5], 'EPSILON_LEVELS': ['dynamic'].",
+      "PLAN_CRITIC [parameters.py:LABELS]: The LABELS dict uses Polish display strings and adds extra keys ('q_learning_optimal_params', 'q_learning_default_params', 'baseline_random', 'baseline_qplayer') not in the outline, while dropping some original keys (e.g., 'alpha', 'gamma', 'epsilon' axis labels). The consumer experiment.py writes results.csv and may reference label keys that are missing. Fix: Include all keys from the original outline LABELS (win_rate, win_rate_baseline, draw_rate, loss_rate, episodes_to_convergence, alpha, gamma, epsilon) at minimum, keeping the extra keys as additions is fine. Change together: [parameters.py:LABELS] Add keys 'alpha', 'gamma', 'epsilon' with appropriate display strings (e.g., 'α (learning rate)', 'γ (discount factor)', 'ε (exploration)')."
+    ],
+    "random_agent.py": [
+      "PLAN_CRITIC [random_agent.py:RandomAgent.select_action]: The outline declares `select_action(legal_actions: list) -> int` (no `training` parameter), but the source adds `training: bool = False`. This is functionally safe because the default value allows callers in `game_runner.py` (whose `run_game` calls agents with only `legal_actions`) to work without passing the extra argument, but it introduces a signature divergence from the declared interface. Fix: Document that the `training` parameter is intentionally omitted from the outline's `provides` signature because it defaults to `False` and callers in `game_runner.py` are not required to pass it, OR update the outline to match the source signature. No code change is strictly necessary."
+    ],
+    "q_learning_agent.py": [
+      "PLAN_CRITIC [q_learning_agent.py:QLearningAgent.increment_episode]: `increment_episode` is an undeclared public method not listed in the module's `provides`. Consumers (trainer.py) must call it for the dynamic epsilon strategy to work, but the harness-generated stubs and consumer code may not generate a call to it. Fix: Move the episode-counter increment inside `update()` (increment when `done is True`, marking the end of an episode) so no external call is needed. Remove `increment_episode` or keep it only as a convenience alias. Alternatively, ensure the outline's `provides` list for q_learning_agent.py includes `increment_episode` so the harness generates the correct stubs and consumers reference it.",
+      "PLAN_CRITIC [q_learning_agent.py]: `INITIAL_EPSILON` is imported from parameters but never used anywhere in the module. `EPSILON_FIXED_0_1` and `EPSILON_FIXED_0_2` are defined locally as module-level constants even though the fixed epsilon values are implicitly encoded in the strategy strings `'fixed_0.1'` and `'fixed_0.2'` from `EPSILON_LEVELS`. Fix: Remove the unused `INITIAL_EPSILON` import. The local constants `EPSILON_FIXED_0_1` and `EPSILON_FIXED_0_2` are harmless but redundant; they can be kept as internal convenience values."
+    ],
+    "baseline_player.py": [
+      "PLAN_CRITIC [baseline_player.py:select_action]: The docstring says the internal episode counter is used to decay epsilon over TRAINING_EPISODES episodes, but TRAINING_EPISODES is not imported from parameters.py (only INITIAL_EPSILON, EPSILON_START, EPSILON_END are imported). Fix: Add TRAINING_EPISODES to the import statement from parameters, or accept a total-episodes constructor parameter for the dynamic epsilon schedule. Change together: [baseline_player.py] Add TRAINING_EPISODES to the import from parameters (or pass total episodes as a constructor argument).."
+    ]
+  }
+}

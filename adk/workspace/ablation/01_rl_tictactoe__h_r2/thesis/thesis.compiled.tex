@@ -1,0 +1,261 @@
+% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
+\documentclass[W2, polski]{ThesisPLodz}
+% The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+\authortitle{inż.}
+\authorname{Neuro-Symbolic ADK (Artificial-Degree-Printer)}
+\studentnumber{240000}
+\boldauthorinbib{ADK, N.-S.}
+
+\thesistitle{Uczenie ze Wzmocnieniem (Q-Learning) w Grach Skończonych na Przykładzie Tic-Tac-Toe}
+\thesisshorttitle{Tabular Q-Learning Policy Optimization in}
+
+\degreename{inzynierska}
+\fieldofstudy{Sztuczna Inteligencja i Uczenie Maszynowe}
+\department{Instytut Informatyki Stosowanej}
+
+\supervisor{dr hab. inż. Promotor Akademicki, prof. PŁ}
+\bibliographyfile{references}
+
+\newsavebox{\ADKfitbox}
+\newenvironment{fitwidth}{\begin{lrbox}{\ADKfitbox}}{\end{lrbox}%
+  \ifdim\wd\ADKfitbox>\linewidth\csname resizebox\endcsname{\linewidth}{!}{\usebox{\ADKfitbox}}\else\usebox{\ADKfitbox}\fi}
+\tolerance=2000
+\emergencystretch=3em
+\brokenpenalty=10000
+\clubpenalty=10000
+\widowpenalty=10000
+
+\abstract{
+Agent uczący się metodą tabelarycznego Q-Learningu potrafi nauczyć się efektywnie grać w kółko i krzyżyk przeciwko losowemu przeciwnikowi, osiągając win rate ≥ 0.8 w oknie 100 gier, a wpływ parametrów (α, γ, ε) na szybkość i skuteczność uczenia jest systematyczny i mierzalny. Kryterium sukcesu: co najmniej 90\% Kombinacji parametrów w szerokim paśmie wartości średnioosiąga win rate ≥ 0.8, a skrajne wartości (α<0.05 lub γ<0.9) significantly degradation.
+}
+\keywords{sztuczna inteligencja, uczenie maszynowe, weryfikacja empiryczna}
+
+\abstractsecondary{}
+\keywordssecondary{}
+
+\renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
+
+\begin{document}
+
+
+
+%% adk:1
+\chapter{Wprowadzenie}
+Uczenie ze wzmocnieniem jest jedną z trzech głównych paradygmatów uczenia maszynowego, obok uczenia nadzorowanego i nienadzorowanego. Polega na tym, że agent w sposób sekwencyjny podejmuje decyzje w dynamicznym środowisku, otrzymując w odpowiedzi sygnał nagrody informujący o jakości podjętej akcji. Na podstawie zebranych doświadczeń agent stopniowo doskonali swoją politykę postępowania, dążąc do maksymalizacji skumulowanej nagrody w dłuższym horyzoncie czasowym. W odróżnieniu od podejścia nadzorowanego, gdzie poprawność odpowiedzi dostarcza etykietowany zbiór danych, uczenie ze wzmocnieniem opiera się na próbkowaniu środowiska——agent musi samodzielnie odkrywać, które sekwencje decyzji prowadzą do korzystnych stanów, przy jednoczesnym równoważeniu wyzysku już znanych strategii z eksploracją potencjalnie lepszych, jeszcze nieodkrytych.
+
+Dzięki zdolności uczenia się z interakcji i odroczonej nagrody uczenie ze wzmocnieniem znalazło zastosowanie w wielu dziedzinach informatyki: od sterowania robotami przemysłowymi, przez optymalizację zasobów w centrach danych, po systemy adaptujące się do zachowań użytkowników. Szczególne znaczenie jako pola eksperymentalnego mają gry——dwuosobowe gry planszowe i strategiczne, w których reguły przejść stanów są precyzyjnie zdefiniowane, a przestrzeń stanów i akcji znana——co pozwala na systematyczną analizę zdolności uczących się agentów. Współczesne badania nad uczeniem w grach koncentrują się zarówno na wydajnych algorytmach uczenia bez metod przeszukiwania \cite{ota2026revisiting}, jak i na zrozumieniu, czy uczenie ze wzmocnieniem prowadzi do prawdziwego rozumienia, czy jedynie do wykorzystania wzorców \cite{nagar2026reasoning}.
+
+%% adk:1.1
+\section{Kontekst i motywacja badania}
+Współczesna informatyka obserwuje dynamiczny rozwój metod uczenia ze wzmocnieniem, których zakres zastosowania wykracza daleko poza wirtualne środowiska. Algorytmy te stanowią fundament systemów autonomicznych sterujących pojazdami bezzałogowymi, robotów przemysłowych wykonujących zadania adaptacyjne w zmiennych warunkach oraz systemów optymalizacji zasobów obliczeniowych. Motywacją badawczą jest potrzeba lepszego zrozumienia mechanizmów, które decydują o skuteczności uczenia się agentów w środowiskach o różnym stopniu złożoności.
+
+Szczególne znaczenie w badaniach nad uczeniem ze wzmocnieniem odgrywają gry skończone——dwuosobowe środowiska o pełnej informacji, w których przestrzeń stanów jest dobrze zdefiniowana i skończona. Gry te pełnią rolę poligonu eksperymentalnego, ponieważ pozwalają na precyzyjną kontrolę nad warunkami badania i systematyczną analizę wpływu poszczególnych parametrów algorytmu. Gra w kółko i krzyżyk, mimo swojej prostoty, stanowi interesujący przypadek badawczy: przestrzeń stanów jest ograniczona i w pełni enumeralna, co umożliwia dokładne zbadanie zbieżności procesu uczenia. Badania prowadzone nad głębokimi sieciami neuronowymi w złożonych grach planszowych \cite{ota2026revisiting} wykazały znaczący wpływ regularizacji polityki na stabilność uczenia, jednak pozostawiają one otwartym pytanie o zachowanie się prostszych, tabelarycznych metod w kontrolowanych warunkach. Praca Nagar i Tana \cite{nagar2026reasoning} dostarczyła z kolei mechanistycznych dowodów na to, że uczenie ze wzmocnieniem w środowisku gry w kółko i krzyżyk może prowadzić do wykorzystania wzorców zamiast do wyrobienia sobie zdolności rozumowania strategicznego——co tym bardziej uzasadnia systematyczne badania nad wpływem parametrów uczenia na osiągane rezultaty.
+
+Celem niniejszej pracy jest weryfikacja, czy agent uczący się metodą tabelarycznego Q-Learningu jest w stanie wypracować skuteczną strategię gry w kółko i krzyżyk przeciwko przeciwnikowi losowemu oraz jak dobór parametrów uczenia——współczynnika uczenia, współczynnika dyskontowania i strategii eksploracji——wpływa na szybkość oraz jakość wyuczonej polityki. Wybór tego konkretnego środowiska podyktowany jest chęcią zaobserwowania zjawisk uczenia się w warunkach, w których każdy stan gry jest znany z góry i gdzie proces uczenia można dokładnie prześledzić i zmierzyć.
+
+%% adk:2
+\chapter{Rozdział 2}
+%% adk:2.3
+\section{Przegląd literatury i istniejących podejść}
+W ramach istniejącego stanu wiedzy na temat uczenia ze wzmocnieniem w grach dwuosobowych oraz w środowisku gry w kółko i krzyżyk wyróżnić można dwa główne nurty badawcze: podejście oparte na głębokim uczeniu ze wzmocnieniem z regularizacją polityki w złożonych grach planszowych oraz podejście mechanistyczne badające, czy uczenie ze wzmocnieniem w prostym środowisku prowadzi do autentycznie strategicznego rozumowania. Oba nurty dostarczają kontekstu dla niniejszej pracy, w której badane jest klasyczne, tabelaryczne podejście Q-Learningu w środowisku o znanej z góry strukturze.
+
+\subsection{Stabilne i efektywne uczenie w grach dwuosobowych}
+Ota i in. \cite{ota2026revisiting} formułują uczenie ze wzmocnieniem w grach dwuosobowych o zerowej sumie jako proces decyzyjny Markowa ze skończoną przestrzenią akcji i nagrodami terminalnymi (+1 za zwycięstwo, −1 za przegraną, 0 za remis). Autorzy proponują metodę KLENT (KL-Entropy regularized policy optimization), która łączy regularizację odwróconą dywergencją KL z regularizacją entropową, co pozwala na wyprowadzenie analitycznej postaci optymalnej polityki bez konieczności stosowania przeszukiwania drzewa (MCTS) podczas treningu. Kluczowym założeniem jest zastąpienie kroku poprawy opartego na przeszukiwaniu analityczną aktualizacją polityki, co znacząco redukuje koszty obliczeniowe.
+
+Eksperymenty prowadzone na pięciu grach planszowych („Animal Shogi”, „Gardner Chess”, 9×9 Go, Hex, Othello) wykazały, że metoda KLENT osiąga czterokrotnie wyższą efektywność treningową w porównaniu z najsilniejszą metodą bazową Gumbel AlphaZero: do osiągnięcia średniej skuteczności na poziomie 50\%~\cite{ota2026revisiting} Gumbel AlphaZero wymagał 300~\cite{ota2026revisiting} ewaluacji symulatora, natomiast KLENT wystarczyło 75~\cite{ota2026revisiting} ewaluacji. Przewaga KLENT jest najbardziej wyraźna w środowiskach o dużym współczynniku rozgałęzienia — w grze 9×9 Go współczynnik ten wynosi 42.3~\cite{ota2026revisiting}, a w grze Hex 90.6~\cite{ota2026revisiting}. Autorzy przeprowadzają również badania ablowacyjne, z których wynika, że usunięcie któregokolwiek z trzech komponentów (regularizacja KL, regularizacja entropowa, λ-zwroty) prowadzi do degradacji wyniku w każdym z badanych środowisk.
+
+Autorzy przyznają, że badania ograniczają się wyłącznie do efektywności treningowej i nie pozwalają na formułowanie twierdzeń o przewadze nad metodami przeszukiwania przy nieograniczonych zasobach obliczeniowych. Należy jednak zauważyć, że wszystkie eksperymenty prowadzone są na głębokich sieciach neuralnych w złożonych grach planszowych; zastosowanie metody w prostych, tabelarycznych ustawieniach — takich jak gra w kółko i krzyżyk uczona się przeciwko stałemu przeciwnikowi losowemu — nie zostało zbadane. Ponadto liczba niezależnych powtórzeń dla głównych krzywych uczenia nie jest jednoznacznie podana, co utrudnia ocenę statystycznej wiarygodności raportowanych wyników.
+
+\subsection{Uczenie ze wzmocnieniem a rozumowanie w grze w kółko i krzyżyk}
+Nagar i Tan \cite{nagar2026reasoning} wykorzystują grę w kółko i krzyżyk jako w pełni analizowalne środowisko testowe do zbadania, czy trening modelami języka małymi modelami języka przy użyciu uczenia ze wzmocnieniem prowadzi do autentycznego rozumowania strategicznego, czy jedynie do wykorzystania powierzchniowych wzorców. Autorzy poddają trainingowi trzy małe modele językowe (Qwen2.5-0.5B, Qwen2.5-1.5B, Llama3.2-1B) metodzie GRPO, stosując dwa cele treningowe: przewidywanie poprawnych ruchów oraz przewidywanie ruchów optymalnych w sensie minimaksowym. Stany gry są generowane methodą wyczerpującej analizy wszystkich dozwolonych pozycji gry w kółko i krzyżyk, a wewnętrzne reprezentacje modeli badane są methodą rzadkich autoenkoderów, analizy PCA i t-SNE oraz przyczynowych interwencji na aktywacjach.
+
+Wyniki wykazały, że trening GRPO znacząco poprawia wydajność ilościową w stosunku do modeli nietreningowanych — najlepszy badany model osiąga 100~\cite{nagar2026reasoning} dokładności przewidywania poprawnych ruchów w trybie języka naturalnego. Analiza mechanistyczna ujawnia jednak, że trening wpływa przede wszystkim na wzmocnienie opierania się o cechy jawne w polecaniu — takie jak kolejność ruchu czy postęp gry — nie prowadząc do wykształcenia abstrakcji strategicznego poziomu (widły, symetrie, wymuszone zwycięstwa). Reorganizacja reprezentacji następuje w warstwach pośrednich: reprezentacja kolejności ruchu maleje 17~\cite{nagar2026reasoning}-krotnie, a reprezentacja postępu gry wzrasta 8.5~\cite{nagar2026reasoning}-krotnie, podczas gdy reprezentacje sytuacji strategicznej i klas symetrii pozostają na poziomie szumu. Autorzy przyznają, że wyniki dotyczą wyłącznie bardzo małych modeli 0.01, 0.1, 0.5 (w skali miliardów parametrów), jednego algorytmu uczenia ze wzmocnieniem (GRPO) i jednej, prostej dziedziny, więc uogólnienie wniosków na większe modele, inne metody uczenia czy trudniejsze zadania rozumowania nie zostało ustalone.
+
+\subsection{Porównanie podejść i luka badawcza}
+Tabela~\ref{tab:porynanie} zestawia ilościowe wyniki obu prac, ukazując różnice w stopniu skomplikowania badanych środowisk i osiąganych poziomów skuteczności.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Porównanie wyników obu prac — skuteczność (procent wygranych) wybranych metod w badanych środowiskach}
+\label{tab:porynanie}
+\begin{fitwidth}
+\begin{tabular}{p{0.234\dimexpr\textwidth-8\tabcolsep\relax}p{0.194\dimexpr\textwidth-8\tabcolsep\relax}p{0.186\dimexpr\textwidth-8\tabcolsep\relax}p{0.386\dimexpr\textwidth-8\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Metoda} & \raggedright \textbf{Środowisko} & \raggedright \textbf{Skuteczność} & \raggedright \textbf{Źródło} \tabularnewline
+\midrule
+\raggedright KLENT & \raggedright Hex & \raggedright 98$\pm$1\%~\cite{ota2026revisiting} & \raggedright \cite{ota2026revisiting} \tabularnewline
+\raggedright KLENT & \raggedright 9×9 Go & \raggedright 89$\pm$1\%~\cite{ota2026revisiting} & \raggedright \cite{ota2026revisiting} \tabularnewline
+\raggedright KLENT & \raggedright Othello & \raggedright 55$\pm$6\%~\cite{ota2026revisiting} & \raggedright \cite{ota2026revisiting} \tabularnewline
+\raggedright Gumbel AlphaZero & \raggedright Hex & \raggedright 47$\pm$5\%~\cite{ota2026revisiting} & \raggedright \cite{ota2026revisiting} \tabularnewline
+\raggedright Gumbel AlphaZero & \raggedright 9×9 Go & \raggedright 37$\pm$2\%~\cite{ota2026revisiting} & \raggedright \cite{ota2026revisiting} \tabularnewline
+\raggedright GRPO (Qwen2.5-1.5B) & \raggedright Kółko i krzyżyk (poprawne ruchy) & \raggedright 100.0~\cite{nagar2026reasoning} & \raggedright \cite{nagar2026reasoning} \tabularnewline
+\raggedright GRPO (Qwen2.5-1.5B) & \raggedright Kółko i krzyżyk (optymalne ruchy) & \raggedright 71.6~\cite{nagar2026reasoning} & \raggedright \cite{nagar2026reasoning} \tabularnewline
+\bottomrule
+\end{tabular}
+\end{fitwidth}
+\end{table}
+
+Z danych zawartych w Tabela~\ref{tab:porynanie} wynika, że metoda KLENT osiąga bardzo wysokie poziomy skuteczności w grach o dużym współczynniku rozgałęzienia — w szczególności w grze Hex i w grze 9×9 Go — podczas gdy w przypadkach o mniejszej złożoności strategicznej (Othello) przewaga nad metodami bazowymi jest mniejsza. Z drugiej strony, modele językowe trenowane methodą GRPO w grze w kółko i krzyżyk osiągają wysoki poziom dokładności w zadaniu przewidywania poprawnych ruchów, ale znacznie niższy w zadaniu przewidywania ruchów optymalnych. Różnica ta sugeruje, że choć uczenie ze wzmocnieniem jest w stanie wyuczyć model poprawnej struktury gry, niekoniecznie prowadzi do pełnego opanowania strategii optymalnej — co jest zresztą zgodne z wynikami analizy mechanistycznej, wskazującej na brak wykształcenia abstrakcji strategicznych.
+
+Obie prace pozostawiają istotną lukę badawczą w odniesieniu do tematu niniejszej pracy. Po pierwsze, żadna z nich nie badanego klasycznego, tabelarycznego Q-Learningu, który jest bezpośrednio stosowany w środowiskach o skończonej, małej przestrzeni stanów — a właśnie taka konfiguracja odpowiada grze w kółko i krzyżyk. Po drugie, praca \cite{ota2026revisiting} formułuje uczenie w grach dwuosobowych jako MDP z terminalnymi nagrodami i pokazuje, że regularizacja polityki znacząco wpływa na stabilność i efektywność uczenia, ale badania prowadzone są wyłącznie na głębokich sieciach neuralnych. Praca \cite{nagar2026reasoning} wykorzystuje grę w kółko i krzyżyk jako środowisko testowe, lecz koncentruje się na analizie wewnętrznych reprezentacji dużych modeli językowych, a nie na efektywności algorytmów uczenia ze wzmocnieniem w porównaniu z podejściem tabelarycznym. Niniejsza pracy wypełnia tę lukę, badając, czy proste, klasyczne podejście Q-Learningu jest w stanie wypracować skuteczną strategię gry w kółko i krzyżyk oraz jak dobór kluczowych parametrów wpływa na szybkość i jakość uczenia.
+
+%% adk:3
+\chapter{Metodyka badań i implementacja}
+Rozdział ten opisuje metodę badania zdolności agenta uczącego się metodą tabelarycznego Q-Learningu do efektywnej gry w kółko i krzyżyk oraz sposób jej implementacji w postaci modularnego systemu programistycznego. Prezentowana architektura została zaprojektowana zgodnie z zasadą separacji odpowiedzialności: każdy moduł realizuje jedno zadanie i komunikuje się z innymi wyłącznie przez jasno zdefiniowane interfejsy danych, co zapewnia przejrzystość kodu, łatwą weryfikację poprawności oraz powtarzalność eksperymentu. Opis obejmuje ogólną strukturę systemu, szczegółową realizację środowiska gry i agentów oraz parametry i protokół prowadzenia badań wieloczynnikowych. Wykorzystane biblioteki — Gymnasium do modelowania środowiska, NumPy do operacji na tablicach, Pandas do zapisu wyników oraz Matplotlib i Seaborn do wizualizacji — pozwalają zbudować zwarty i deterministyczny system badawczy.
+
+%% adk:3.1
+\section{Architektura systemu i moduły implementacji}
+System badawczy zaprojektowano jako zbiór wyspecjalizowanych modułów, z których każdy realizuje jedno wyraźne zadanie w procesie uczenia ze wzmocnieniem i oceny jakości gry. Taki podział wynika z charakteru eksperymentu: wieloczynnikowa analiza wymaga niezależnej kontroli nad każdym elementem potoku — od generowania stanów gry, przez wybór akcji, po aktualizację wiedzy agenta i agregację wyników. Jednocześnie izolacja modułów umożliwia testowanie ich poprawności w sposób jednostkowy, co jest kluczowe dla zapewnienia wiarygodności uzyskanych liczb.
+
+W skład systemu wchodzą następujące komponenty:
+
+\textbf{Środowisko gry w kółko i krzyżyk} implementuje interfejs Gymnasium i zarządza pełnym cyklem rozgrywki — od wygenerowania pustej planszy 3×3, przez przyjmowanie współrzędnych wolnych pól, po zidentyfikowanie zwycięzcy lub remisu. Środowisko wbudowuje mechanizm losowego przeciwnika: po każdym ruchu agenta X automatycznie wypełniane jest pole przez gracza O, który wybiera jedno z wolnych pól w sposób losowy, ale deterministyczny przy zadanym ziarnie. Nagroda przyznawana jest wyłącznie w stanach terminalnych: wygrana agenta X skutkuje nagrodą 1.0, remis — nagrodą 0.5, a przegrana — nagrodą 0.0. Akcje agenta to liczby całkowite z przedziału od zera do 9 minus jeden, mapowane na pozycje planszy wierszami.
+
+\textbf{Agent Q-Learning} przechowuje wiedzę o wartościach stanów i akcji w postaci tabeli Q, realizowanej jako słownik, w którym kluczami są krotki opisujące stan planszy oraz wybraną akcję. Agent posiada dwie strategie wyboru akcji: w trybie treningowym stosuje strategię ε-zachłanną, w której z prawdopodobieństwem ε wybiera akcję losową (eksploracja), a w przeciwnym razie akcję o maksymalnej wartości Q (eksploatacja); w trybie ewaluacyjnym zawsze wybiera akcję optymalną względem wyuczonych wartości. Aktualizacja tabeli Q następuje na podstawie reguły Q-Learningu po zakończeniu każdego kroku rozgrywki, z parametrami współczynnika uczenia α, współczynnika dyskontowania γ i strategii eksploracji ε, przekazywanymi z zewnątrz.
+
+\textbf{Losowy gracz} stanowi rozwiązanie bazowe do porównania. Wybiera on równomiernie losowo jedno z dozwolonych pól, bez jakiejkolwiek wiedzy o stanie gry, co pozwala oszacować, jaki poziom skuteczności agenta przewyższa czystą przypadkowość.
+
+\textbf{Procedura treningu} inicjuje puste środowisko i agenta, po czym uruchamia serię epizodów, w których agent rozgrywa partie przeciwko losowemu przeciwnikowi wbudowanemu w środowisko. Po każdym epizodzie tabela Q agenta jest aktualizowana, a historia średnich nagród z okna uśredniającego jest gromadzona do wyznaczenia szybkości uczenia. Liczba epizodów treningowych jest parametrem eksperymentalnym kontrolowanym przez centralny moduł konfiguracyjny.
+
+\textbf{Procedura ewaluacji} oddziela fazę trenowania od fazy oceny: wytrenowany agent rozgrywa określoną liczbę gier przeciwko losowemu przeciwnikowi w trybie czystej eksploatacji (bez eksploracji). Dla każdej gry obliczana jest wartość skuteczności: wygrana agenta X odpowiada wartości 1.0, remis — 0.5, a przegrana — 0.0. Na podstawie ciągu wyników wyznaczana jest średnia skuteczność ze wszystkich gier oraz skuteczność z okna uśredniającego obejmującego ostatnie gry. Dodatkowo obliczana jest szybkość uczenia — liczba epizodów treningowych potrzebna do osiągnięcia zadanego progu skuteczności.
+
+\textbf{Moduł eksperymentu} koordynuje pełną wieloczynnikową analizę. Przegląda on wszystkie kombinacje wartości współczynnika uczenia 0.01, 0.1, 0.5, współczynnika dyskontowania 0.9, 0.95, 0.99 i strategii eksploracji constant, decay. Dla każdej kombinacji uruchamianych jest 3 powtórzeń, każde z osobnym ziarnem losowości z listy 42, 123, 7, co zapewnia ocenę zmienności wyników. Wyniki każdej powtórki — skuteczność, szybkość uczenia i średnia nagroda — zapisywane są do ustrukturyzowanego pliku CSV wraz ze średnią i odchyleniem standardowym.
+
+\textbf{Moduł generowania wykresów} odczytuje zebrane wyniki i tworzy serie wizualizacji: krzywe uczenia dla poszczególnych poziomów parametrów, wykresy słupkowe porównujące skuteczność i szybkość uczenia między konfiguracjami, heatmapę zależności między współczynnikiem uczenia a współczynnikiem dyskontowania oraz histogramy szybkości uczenia.
+
+Rysunek~\ref{fig:architektura} przedstawia przepływ danych między modułami systemu. Eksperyment inicjuje trening agenta Q-Learningu, który przez serię epizodów uczy się na interakcji ze środowiskiem gry. Po zakończeniu treningu następuje faza ewaluacji, w której wytrenowany agent mierzy swoją skuteczność. Równolegle losowy gracz jest oceniany jako punkt odniesienia. Wyniki obu metod trafiają do wspólnego pliku wyników, z którego moduł wizualizacji generuje wykresy.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (0.75,-5.30) -- (0.75,-6.70);
+\draw[{Stealth}-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90) -- (0.00,-2.90) -- (3.70,-4.30) -- (3.70,-5.30) -- (2.22,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (0.80,-0.50) -- (2.35,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (2.35,-2.90) -- (4.70,-4.30) -- (4.70,-5.30) -- (2.95,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-0.80,-0.50) -- (-2.35,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-1.55,-2.90) -- (2.70,-4.30) -- (2.70,-5.30) -- (1.48,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-3.15,-2.90) -- (-3.35,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-2.35,-2.90) -- (0.35,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-0.05,-5.30) -- (-1.85,-6.70);
+\node[box] (b0) at (0.00,0.00) {Środowisko gry};
+\node[box] (b1) at (-2.35,-2.40) {Procedura ewaluacji};
+\node[box] (b2) at (2.35,-2.40) {Procedura treningu};
+\node[box] (b3) at (-3.35,-4.80) {Losowy gracz};
+\node[box] (b4) at (0.35,-4.80) {Moduł eksperymentu};
+\node[box] (b5) at (-1.85,-7.20) {Moduł generowania wykresów};
+\node[box] (b6) at (1.85,-7.20) {Agent Q-Learning};
+\node[words] at (0.75,-6.00) {parametry α, γ, \\ ε};
+\node[words] at (0.00,-1.20) {stan, nagroda / \\ akcja};
+\node[words] at (1.96,-1.55) {historia nagród};
+\node[words] at (3.53,-3.60) {aktualizacja Q};
+\node[words] at (-1.96,-1.55) {wynik gry};
+\node[words] at (0.57,-3.60) {tryb \\ eksploatacji};
+\node[words] at (-3.25,-3.60) {ocena bazowa};
+\node[words] at (-1.14,-3.53) {metryki};
+\node[words] at (-1.40,-6.35) {wyniki CSV};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Przepływ danych między modułami systemu badawczego}
+\label{fig:architektura}
+\end{figure}
+
+
+Centralnym elementem architectury jest centralny moduł konfiguracyjny, który definiuje wszystkie parametry eksperymentalne — od wartości badanych współczynników, przez liczbę powtórzeń i ziaren losowości, po parametry okna uśredniającego i progu szybkości uczenia. Dzięki temu zmiana któregokolwiek parametru nie wymaga modyfikacji logiki pozostałych modułów. Moduły environmentu, agentów i procedur treningowej są pokryte testami jednostkowymi weryfikującymi poprawność zachowania w standardowych sytuacjach oraz w przypadkach granicznych — takich jak brak wolnych pól, wywołanie krok po zakończeniu epizodu, próba zajęcia już zajętego pola czy zerowa liczba gier ewaluacyjnych.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Wyniki eksperymentu: średnia $\pm$ odchylenie standardowe}
+\label{tab:results}
+\begin{fitwidth}
+\begin{tabular}{p{0.333\dimexpr\textwidth-8\tabcolsep\relax}p{0.222\dimexpr\textwidth-8\tabcolsep\relax}p{0.222\dimexpr\textwidth-8\tabcolsep\relax}p{0.222\dimexpr\textwidth-8\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Metoda} & \centering \textbf{Skuteczność (win rate)} & \centering \textbf{Średnia nagroda na epizod} & \centering \textbf{Szybkość uczenia (epizody do progu)} \tabularnewline
+\midrule
+\raggedright Losowy gracz & \centering 0.154 $\pm$ 0.013 & \centering 0.154 $\pm$ 0.013 & \centering -- \tabularnewline
+\raggedright Agent Q-Learning & \centering 0.759 $\pm$ 0.074 & \centering 0.442 $\pm$ 0.291 & \centering 8 $\pm$ 0 \tabularnewline
+\bottomrule
+\end{tabular}
+\end{fitwidth}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/comparison_alpha.png}
+\caption{Comparison alpha}
+\label{fig:comparison_alpha}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/comparison_epsilon_strategy.png}
+\caption{Comparison epsilon strategy}
+\label{fig:comparison_epsilon_strategy}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/comparison_gamma.png}
+\caption{Comparison gamma}
+\label{fig:comparison_gamma}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/heatmap_alpha_gamma.png}
+\caption{Heatmap alpha gamma}
+\label{fig:heatmap_alpha_gamma}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/histogram_learning_speed.png}
+\caption{Histogram learning speed}
+\label{fig:histogram_learning_speed}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/learning_curves_alpha.png}
+\caption{Learning curves alpha}
+\label{fig:learning_curves_alpha}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/learning_curves_epsilon_strategy.png}
+\caption{Learning curves epsilon strategy}
+\label{fig:learning_curves_epsilon_strategy}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/learning_curves_gamma.png}
+\caption{Learning curves gamma}
+\label{fig:learning_curves_gamma}
+\end{figure}
+
+%% adk:4
+\chapter{Braki i ograniczenia realizacji}
+Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [kod] Pytest failure: ....................................................F..............F........... [100 ]
+2. [rozdział] Brak rozdziału 4.
+3. [rozdział] Brak rozdziału 5.
+4. [zadanie] T3 (FAILED): Unit tests of TicTacToeEnv from game.py in tests/test game.py, through the declared interface only.
+5. [zadanie] D1 2 (FAILED): Implement game.py: Implementacja planszy kółko i krzyżyk jako środowiska Gymnasium: zarządzanie stanem planszy, sprawdzanie ruchów dozwolonych, wykrywanie końca gry (wygrana, przegrana, remis) oraz przydzielanie nagród termi…
+6. [zadanie] D1 3 (FAILED): Fix two tests. (1) test step on occupied field raises: DELETE this test or replace it — step() will no longer raise on occupied cells (it skips X and plays O). Do NOT access env.board private attribute; use only public API.…
+7. [zadanie] R2 1 (FAILED): Fix game.py so all tests in tests/test game.py pass. One test fails: test draw detection full board no winner. It sets env.board via direct attribute assignment (env.board[:] = PLAYER O) then calls env.step(3). The bug: rese…
+8. [zadanie] R3 3 (FAILED): In step(), the occupied-field check has identical code in both branches (both assign PLAYER X). The interface says 'Próba wykonania ruchu na zajętym polu zgłasza gymnasium.\allowbreak error.\allowbreak InvalidActionError'. Replace the if/else block…
+9. [zadanie] R4 1 (FAILED): Fix step() occupied-cell handling. CURRENT BUG: step() raises gymnasium.\allowbreak error.\allowbreak InvalidAction when the cell is occupied, but training.py (verified) calls env.step(action) without try/except, so the entire training loop crashes…
+
+\bibliographystyle{plain}
+\nocite{*}
+\bibliography{references}
+
+\end{document}

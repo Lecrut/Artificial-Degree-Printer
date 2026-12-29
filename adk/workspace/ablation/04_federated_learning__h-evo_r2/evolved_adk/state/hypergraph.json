@@ -1,0 +1,2437 @@
+{
+  "version": 2,
+  "vertices": {
+    "fl_parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement fl_parameters.py: Holds all research parameters: experiment constants (rounds, repetitions, seeds, client count, straggler fraction), Dirichlet heterogeneity factor levels, FedProx mu values, adaptive proximal scaling factor and bounds, smoke overrides, and human-readable labels for metrics and methods.. Implement every name its interface declares: its constants.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder_module_coder",
+        "task_id": "R7_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "synthetic_data.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement synthetic_data.py: Generates a synthetic multi-class logistic-regression dataset and partitions it across clients using a Dirichlet distribution to control the degree of statistical heterogeneity.. Implement every name its interface declares: generate_data, partition_dirichlet.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "V3_M9",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): partition_dirichlet uses numpy's global random state (np.random.permutation, np.random.dirichlet) rather than the seeded rng or any controlled state. In experiment.py the global state is set once per repetition via np.random.seed(seed) before calling partition_dirichlet, then FedAvg runs (which uses its own rng and does not consume the global state), then FedProx runs, then adaptive runs — all with the same global state snapshot. Combined with the identical client selection logic (same seed → same rng → same selected/straggler clients), all three methods receive identical client data partitions and identical client participation patterns, pro"
+          ],
+          "version": "913a37b50236"
+        },
+        {
+          "task_id": "R8_3",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________ TestPartitionDirichlet.test_returns_list_of_correct_length ________________________________________________________________________________________________________________________\ntests/test_synthetic_data.py:131: in test_returns_list_of_correct_length\npartitions = partition_dirichlet(X, y, n_clients, alpha=0.5)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsynthetic_data.py:39: in partition_dirichlet\nclient_indices[k].extend(split_indices[k].tolist())\n^^^^^^^^^^^^^^^^\nE IndexError: list index out of range\n_____________________________________________________________________________________________________________________ TestPartitionDirichlet.test_each_element_is_tuple_of_two_arrays ___________________________________________________________________",
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 25, in main\nclient_partitions = partition_dirichlet(X, y, N_CLIENTS, alpha)\nFile \"synthetic_data.py\", line 39, in partition_dirichlet\nclient_indices[k].extend(split_indices[k].tolist())\n~~~~~~~~~~~~~^^^\nIndexError: list index out of range"
+          ],
+          "version": "b4e19a731785"
+        },
+        {
+          "task_id": "R8_3",
+          "issues": [
+            "TYPE_ERROR [synthetic_data.py]: line 43: Module has no attribute \"integers\" (attr-defined)",
+            "Pytest failure:\n________________________________________________________________________________________________________________________ TestPartitionDirichlet.test_returns_list_of_correct_length ________________________________________________________________________________________________________________________\ntests/test_synthetic_data.py:131: in test_returns_list_of_correct_length\npartitions = partition_dirichlet(X, y, n_clients, alpha=0.5)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsynthetic_data.py:43: in partition_dirichlet\nclient_indices[int(np.random.integers(0, n_clients))].append(idx)\n^^^^^^^^^^^^^^^^^^\nE AttributeError: module 'numpy.random' has no attribute 'integers'\n_____________________________________________________________________________________________________________________ TestPartitionDirichlet.test_each_element_is_tuple_of_two_arrays _____________________",
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 25, in main\nclient_partitions = partition_dirichlet(X, y, N_CLIENTS, alpha)\nFile \"synthetic_data.py\", line 43, in partition_dirichlet\nclient_indices[int(np.random.integers(0, n_clients))].append(idx)\n^^^^^^^^^^^^^^^^^^\nAttributeError: module 'numpy.random' has no attribute 'integers'"
+          ],
+          "version": "d371264850de"
+        },
+        {
+          "task_id": "R8_3",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________ TestPartitionDirichlet.test_low_alpha_highly_nonuniform __________________________________________________________________________________________________________________________\ntests/test_synthetic_data.py:207: in test_low_alpha_highly_nonuniform\nassert max_size > mean_size * 2\nE assert 101 > (100.0 * 2)\nFAILED tests/test_synthetic_data.py::TestPartitionDirichlet::test_low_alpha_highly_nonuniform - assert 101 > (100.0 * 2)\n1 failed, 21 passed in 0.42s"
+          ],
+          "version": "2e599306cee1"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder_module_coder",
+        "task_id": "R8_3_FIX2"
+      },
+      "files": [],
+      "failures": 9,
+      "debt": []
+    },
+    "local_model.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement local_model.py: Implements multinomial logistic regression (weights + bias, softmax, cross-entropy loss) and a local SGD training loop with an optional FedProx proximal regularization term.. Implement every name its interface declares: LogisticModel, LogisticModel.__init__, LogisticModel.forward, LogisticModel.predict, LogisticModel.loss, train_local.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "T9",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________________________ test_determinism_same_seed ________________________________________________________________________________________________________________________________________\ntests/test_fl_engine.py:18: in test_determinism_same_seed\nr1 = run_federation(0.01, client_data, X_te, y_te, seed=7)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nfl_engine.py:29: in run_federation\nupdated_weights = train_local(global_model, X_c, y_c, fl_parameters.LOCAL_EPOCHS, fl_parameters.LOCAL_LR, global_model.weights.copy(), mu_value)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlocal_model.py:57: in train_local\nlogits = X_aug @ w\n^^^^^^^^^\nE ValueError: matmul: Input operand 1 has "
+          ],
+          "version": "57c102a3bce9"
+        },
+        {
+          "task_id": "V2_M12",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The train_local function at lines 44-58 implements the proximal term as 'grad = grad + mu * (w - global_weights)' when use_prox is True. However, results.csv shows that FedProx with μ=1.0 produces byte-identical results to FedAvg (μ=0.0) across all 25 runs. For example, at alpha=0.1, seed=42, both yield exactly 0.9757281553398058. A proximal penalty of μ=1.0 should measurably alter the optimization trajectory. The code path appears correct syntactically, but the identical outputs suggest either: (1) the proximal term is never activated (global_weights or mu is None/0 when it should not be), (2) the learning rate and number of epochs are so sm"
+          ],
+          "version": "fc60bdc01e7f"
+        },
+        {
+          "task_id": "R7_2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [local_model.py > LogisticModel.loss]: The docstring states that a small epsilon is added inside the log, but the implementation uses the log-sum-exp trick: it subtracts the row-wise maximum from logits before exponentiating and taking the log. The epsilon is added to the sum of exponentials, not inside the logarithm itself, making the stated numerical-stability technique inapplicable as described. Fix: Either update the docstring to accurately describe the log-sum-exp stabilization method used, or replace the computation with a direct log(softmax) formulation that adds epsilon inside the log as originally described. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "a2a50a396c8a"
+        },
+        {
+          "task_id": "V3_M12",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The train_local function at lines 44-58 implements the proximal term as 'grad = grad + mu * (w - global_weights)' when use_prox is True. However, results.csv shows that FedProx with μ=1.0 produces byte-identical results to FedAvg (μ=0.0) across all 25 runs. For example, at alpha=0.1, seed=42, both yield exactly 0.9757281553398058. A proximal penalty of μ=1.0 should measurably alter the optimization trajectory. The code path appears correct syntactically, but the identical outputs suggest either: (1) the proximal term is never activated (global_weights or mu is None/0 when it should not be), (2) the learning rate and number of epochs are so sm"
+          ],
+          "version": "5527d95246f5"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder_module_coder",
+        "task_id": "R8_1"
+      },
+      "files": [],
+      "failures": 7,
+      "debt": []
+    },
+    "server.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement server.py: Implements server-side aggregation logic: weighted FedAvg averaging, client sampling, and straggler selection for each communication round; aggregate returns global_weights unchanged when all client sizes are zero (no crash).. Implement every name its interface declares: select_clients, select_stragglers, aggregate.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "D1_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 67, in main\nresult_avg = run_federation(0.0, client_data_train, X_test_pool, y_test_pool, seed)\nFile \"fl_engine.py\", line 32, in run_federation\naggregated_flat = aggregate(client_weights_flat, client_sizes)\nFile \"server.py\", line 48, in aggregate\nshape = client_weights[0].shape\n^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'"
+          ],
+          "version": "25bee83653cb"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and server.py wrong: The implementation fails because the caller (fl_engine.py) passes `client_weights_flat` where each element is a Python `list`, not an `np.ndarray`, violating the interface contract that 'Each element of client_weights is a 2-D np.ndarray of shape (n_features + 1, n_classes)'. The interface is internally coherent: it clearly declares `list[np.ndarray]` as the parameter type and the docstring explicitly says each element is a 2-D np.ndarray. The error 'list object has no attribute shape' occurs at line 48 where `client_weights[0].shape` is called but `client_weights[0]` is a list. The implementation contains an incomplete workaround (converting 1-D ndarrays to 2-D) but does not handle plain Python lists. The coder must fix the aggregate function to first convert each element to `np.ndarray` (e.g., `client_weights = [np.asarray(w, dtype=np.float64) for w in client_weights]`) before accessing `.shape` and stacking into an array, while preserving all the interface's promised semantics (weighted averaging, zero-matrix on zero total, ValueError on empty input or length mismatch)."
+          ]
+        },
+        {
+          "task_id": "D1_3",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________________________ test_determinism_same_seed ________________________________________________________________________________________________________________________________________\ntests/test_fl_engine.py:18: in test_determinism_same_seed\nr1 = run_federation(0.01, client_data, X_te, y_te, seed=7)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nfl_engine.py:32: in run_federation\naggregated_flat = aggregate(client_weights_flat, client_sizes)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nserver.py:48: in aggregate\nshape = client_weights[0].shape\n^^^^^^^^^^^^^^^^^^^^^^^\nE AttributeError: 'list' object has no attribute 'shape'\n_________________________________________________________________________________________________________________________________"
+          ],
+          "version": "25bee83653cb"
+        },
+        {
+          "task_id": "D1_3",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________________________ test_determinism_same_seed ________________________________________________________________________________________________________________________________________\ntests/test_fl_engine.py:18: in test_determinism_same_seed\nr1 = run_federation(0.01, client_data, X_te, y_te, seed=7)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nfl_engine.py:32: in run_federation\naggregated_flat = aggregate(client_weights_flat, client_sizes)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nserver.py:48: in aggregate\nshape = client_weights[0].shape\n^^^^^^^^^^^^^^^^^^^^^^^\nE AttributeError: 'list' object has no attribute 'shape'\n_________________________________________________________________________________________________________________________________"
+          ],
+          "version": "25bee83653cb"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R2_1"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "fl_engine.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement fl_engine.py: Orchestrates the federated learning simulation loop for FedAvg (mu=0) and FedProx with fixed mu, managing client selection, straggler simulation, local training, aggregation, and per-round accuracy tracking.. Implement every name its interface declares: run_federation.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "V2_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): W results.csv wszystkie wartości μ (0.0, 0.001, 0.01, 0.1, 1.0) dają identyczne wyniki dokładności testowej w każdym powtórzeniu i przy każdym α. Przy α=0.01 wszystkie μ dają 0.3186 (seed=42), 0.9608 (seed=123), 0.9703 (seed=7), itd. Przy α=10.0 adaptacyjny FedProx daje dokładnie te same wyniki co FedAvg we wszystkich powtórzeniach (μ_t≈0 wskazuje, że adaptacja jest nieaktywna). Oznacza to, że parametr μ nie wpływa na gradient ani na trening lokalny — regularyzacja proksymalna jest lub nie wdrażana w kodzie, lub jest efektywnie zerowana. What is needed: Należy zweryfikować w module fl_engine.py (lub local_model.py), czy parametr μ jest rzeczy"
+          ],
+          "version": "6e8cc0bdbf1b"
+        },
+        {
+          "task_id": "V2_M5",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): FedProx with every tested mu value (0.0, 0.001, 0.01, 0.1, 1.0) produces test accuracy identical to FedAvg across all 25 runs (5 alphas × 5 seeds). For example, at alpha=1.0 seed=42 all three methods yield exactly 0.9853658536585366. A working implementation of the proximal term (μ/2)||w−w_t||² must alter local optimization trajectories whenever μ>0, producing different final weights and accuracy. The identical outputs strongly suggest the proximal regularization is never applied in the local training loop — the code path for μ>0 either does not exist or is bypassed. What is needed: Inspect the local training function in fl_engine.py (or loca"
+          ],
+          "version": "6e8cc0bdbf1b"
+        },
+        {
+          "task_id": "V3_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): W results.csv wszystkie wartości μ (0.0, 0.001, 0.01, 0.1, 1.0) dają identyczne wyniki dokładności testowej w każdym powtórzeniu i przy każdym α. Przy α=0.01 wszystkie μ dają 0.3186 (seed=42), 0.9608 (seed=123), 0.9703 (seed=7), itd. Przy α=10.0 adaptacyjny FedProx daje dokładnie te same wyniki co FedAvg we wszystkich powtórzeniach (μ_t≈0 wskazuje, że adaptacja jest nieaktywna). Oznacza to, że parametr μ nie wpływa na gradient ani na trening lokalny — regularyzacja proksymalna jest lub nie wdrażana w kodzie, lub jest efektywnie zerowana. What is needed: Należy zweryfikować w module fl_engine.py (lub local_model.py), czy parametr μ jest rzeczy"
+          ],
+          "version": "cb4162498467"
+        },
+        {
+          "task_id": "V3_M5",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): FedProx with every tested mu value (0.0, 0.001, 0.01, 0.1, 1.0) produces test accuracy identical to FedAvg across all 25 runs (5 alphas × 5 seeds). For example, at alpha=1.0 seed=42 all three methods yield exactly 0.9853658536585366. A working implementation of the proximal term (μ/2)||w−w_t||² must alter local optimization trajectories whenever μ>0, producing different final weights and accuracy. The identical outputs strongly suggest the proximal regularization is never applied in the local training loop — the code path for μ>0 either does not exist or is bypassed. What is needed: Inspect the local training function in fl_engine.py (or loca"
+          ],
+          "version": "cb4162498467"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder_module_coder",
+        "task_id": "R7_3"
+      },
+      "files": [],
+      "failures": 6,
+      "debt": []
+    },
+    "adaptive_prox.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement adaptive_prox.py: Implements the proposed adaptive FedProx method where the proximal parameter mu_t is dynamically adjusted each round based on a normalized client-weight divergence metric computed on the server, clipped to a configurable range; local training uses train_local directly and the run function accepts X_test and y_test explicitly.. Implement every name its interface declares: compute_mu_adaptive, run_adaptive_federation.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "V3_M6",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): For alpha=10.0 and alpha=100.0 (all seeds), adaptive_fedprox produces results byte-identical to fedavg and fedprox_fixed(mu=0.0), yet for alpha=0.1 and alpha=1.0 the adaptive method clearly differs. This indicates the adaptive mu_t mechanism computes a value of effectively zero when client weight disagreement is low (higher alpha → more IID-like → clients agree), but the resulting model updates are still numerically identical to FedAvg rather than merely negligibly different. If the adaptive mu is truly zero, the proximal term is inert and the results are the same as FedAvg by construction; however the code should still run through the FedPro"
+          ],
+          "version": "44df4c5e08e2"
+        },
+        {
+          "task_id": "V3_M7",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Adaptacyjny FedProx daje dokładnie identyczne wyniki co FedAvg (μ=0) w każdym powtórzeniu i przy każdym poziomie niejednorodności. Przy alpha=0.01 (skrajna niejednorodność) mediana odległości Euklidesowych między wagami klientów a wagami globalnymi powinna być znacznie większa niż zero (różne rozkłady danych → różne minima lokalne → różne wagi po treningu), więc μ_t = c_s · mediana(d_k) >> μ_min = 0 i regularyzacja proksymalna powinna aktywnie hamować dryf klientów. Tymczasem adaptacyjny FedProx daje μ_t = 0 lub wartość numerycznie nieistotną. Prawdopodobna przyczyna: adaptacyjny μ_t jest wyliczane po treningu lokalnym i używane w następnej r"
+          ],
+          "version": "44df4c5e08e2"
+        },
+        {
+          "task_id": "V3_M10",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): In run_adaptive_federation, the line `compute_mu_adaptive(global_weights, client_post_weights, client_sizes)` is called AFTER `new_global_weights = aggregate(...)` and AFTER global_weights could already have been updated — but crucially, global_weights is still the pre-aggregation weights at that point (correct). However, the REAL bug is that compute_mu_adaptive computes distances between client_post_weights and global_weights (pre-aggregation), but the resulting mu_t is used in the NEXT round's local training. In the FIRST round, mu_t starts at MU_MIN=0.0, so the first round is pure FedAvg. If client weights are very close to global weights "
+          ],
+          "version": "44df4c5e08e2"
+        },
+        {
+          "task_id": "V3_M14",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Adaptacyjny FedProx daje identyczne wyniki co FedAvg (μ=0) we wszystkich五个 poziomach α, przy każdym ziarnie i każdej metryce — np. alpha=0.01, seed=42: adaptive_fedprox 0.31862745 vs. fedavg 0.31862745; alpha=0.1, seed=42: 0.97572815 vs. 0.97572815; wzorzec powtarza się w 100% zaledwie 75 kombinacji. FedProx ze stałym μ=1.0 daje wyłącznie minimalnie różne wyniki przy alpha=0.01 i alpha=100.0 (np. 0.98514851 vs 0.98019802). Brak jakiejkolwiek różnicy adaptacyjnego FedProx od FedAvg oznacza, że wyraz proksymalny μ_t·(w−w_t) jest zerowy lub nigdy nie aktywuje się w gradient. Prawdopodobne przyczyny w kodzie: (a) μ_t z poprzedniej rundy nie jest "
+          ],
+          "version": "44df4c5e08e2"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder_module_coder",
+        "task_id": "R7_4"
+      },
+      "files": [],
+      "failures": 17,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement experiment.py: Experiment entrypoint that generates data, runs FedAvg, FedProx with every fixed mu level, and Adaptive FedProx across all Dirichlet heterogeneity levels and repetitions, writing tidy results to results.csv with setting columns for alpha and mu.. Implement every name its interface declares: main.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "V2_M13",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): In the experiment loop starting at line 28, for each alpha level and each repetition, the code calls partition_dirichlet(X, y, N_CLIENTS, alpha) at line 32. However, np.random.seed(seed) is called at line 30 before the alpha loop begins, but partition_dirichlet uses np.random internally (lines 87-95 in synthetic_data.py call np.random.permutation and np.random.dirichlet). Since np.random.seed is set once per repetition but not reset per alpha level, each alpha level within the same repetition uses a different random state than the previous alpha level, making the client partitions depend on the order of alpha iteration. This explains why the "
+          ],
+          "version": "dcda56f896e4"
+        },
+        {
+          "task_id": "V3_M8",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Wyniki FedProx ze stałym μ są identyczne dla wszystkich wartości μ z siatki kandydujących (0.0, 0.001, 0.01, 0.1, 1.0) w każdej konfiguracji alpha/seed. Przy μ=1.0 regularyzacja proksymalna powinna silnie hamować lokalne aktualizacje — im większe μ, tym mniejsze odchylenie wag lokalnych od globalnych — więc dokładność końcowa powinna się co najmniej zmienić w porównaniu z μ=0.001. Identyczność wyników oznacza, że parametr μ nie jest przekazywany do lokalnego treningu lub jest nadpisywany wartością zerową. Moduł experiment.py odpowiada za uruchamianie symulacji FedProx dla każdego kandydata μ; moduł fl_engine.py za prawidłowe przekazywanie μ d"
+          ],
+          "version": "2369852568a9"
+        },
+        {
+          "task_id": "V3_M11",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Both run_federation (fl_engine.py, lines 22–42) and run_adaptive_federation (adaptive_prox.py, lines 24–50) construct a single `rng = np.random.default_rng(seed)` and pass it sequentially to select_clients and select_stragglers each round. Because every method and every μ-value for a given (α, seed) consumes the identical rng call sequence — two rng.choice calls per round with the same seed — they draw the exact same clients and the exact same stragglers in every round. This guarantees that, when μ has no effect on the optimization trajectory (the known results issue), FedAvg, FedProx at any fixed μ, and Adaptive FedProx all produce byte-iden"
+          ],
+          "version": "2369852568a9"
+        },
+        {
+          "task_id": "V3_M13",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): In the experiment loop starting at line 28, for each alpha level and each repetition, the code calls partition_dirichlet(X, y, N_CLIENTS, alpha) at line 32. However, np.random.seed(seed) is called at line 30 before the alpha loop begins, but partition_dirichlet uses np.random internally (lines 87-95 in synthetic_data.py call np.random.permutation and np.random.dirichlet). Since np.random.seed is set once per repetition but not reset per alpha level, each alpha level within the same repetition uses a different random state than the previous alpha level, making the client partitions depend on the order of alpha iteration. This explains why the "
+          ],
+          "version": "2369852568a9"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder_experiment_coder",
+        "task_id": "R7_5"
+      },
+      "files": [],
+      "failures": 11,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Reads results.csv and produces publication-quality figures into figures/: convergence curves (accuracy vs. rounds per method per heterogeneity level), bar charts (final accuracy and std across heterogeneity levels), and direct method-vs-method comparison plots.. Implement every name its interface declares: create_figures.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T12",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > _bar_chart_final_accuracy]: The function unconditionally filters out rows where \"setting\" is empty or NaN (lines 24-26) and returns early if none remain, but the planned docstring states that rows with empty setting are aggregate rows and should be included (\"rows with empty setting are aggregate rows, or average across rows sharing method and alpha\"). If results.csv contains aggregate rows with empty setting as the intended source for the grouped bar chart, this function will produce incorrect figures or skip entirely. Fix: Either include aggregate rows (empty setting) in the bar chart alongside per-alpha rows, or use them as the primary data source when per-alpha breakdown is unavailable, as the docstring describes. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT metric_mismatch [figures.py > _bar_chart_final_accuracy]: The standard deviation computation falls back to `subset[\"value\"].std()` (line 66) which computes the std of all value rows (including across-seed and across-run variability) when the std_dev column is absent or all-NaN. This conflates run-level and seed-level variance into the error bars, producing error bars that may significantly over- or under-state the true dispersion of the metric. Fix: When std_dev is unavailable, compute the standard error or standard deviation from the individual run values only (not mixing aggregation levels), or document and handle the fallback explicitly rather than silently using a potentially different statistic. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT metric_mismatch [figures.py > _comparison_figures]: Same std_dev fallback issue as _bar_chart_final_accuracy: when std_dev column is absent or all-NaN, the function falls back to `m_data[\"value\"].std()` (line 133), which may compute a different statistic than intended for the error bars. Fix: Apply the same fix as in _bar_chart_final_accuracy: ensure the fallback std computation uses a consistent and correct statistical measure, or handle the missing std_dev case explicitly. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "665404609e1c"
+        },
+        {
+          "task_id": "T12",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > _bar_chart_final_accuracy]: The module docstring and planned interface promise a bar chart 'with standard deviation across heterogeneity levels', but the per-alpha branch uses _safe_std which averages within-alpha run-level std_dev values; the between-alpha variability (how accuracy changes as heterogeneity increases) is never aggregated into the error bars for each alpha group. Fix: Compute the standard deviation of accuracy values across alpha levels for each method (or clearly reconcile the metric definition so the error bars represent across-heterogeneity-level variance as promised). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "c7d0baabd4c6"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T12_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_synthetic_data.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_data, partition_dirichlet from synthetic_data.py in tests/test_synthetic_data.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T3",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_synthetic_data.py > TestGenerateData.test_deterministic_class_centers]: The test asserts that class means are close across two calls with the same n_classes, but only the class centers are deterministic (via Random(n_classes)); the sample-to-class assignment also uses the same rng after centers, so both the assignment and feature draws are also deterministic. The test would still pass (within atol=0.5) if centers were randomly regenerated per call, because sample noise is small relative to the tolerance. A stronger check—such as directly inspecting the first n_features*n_classes draws from Random(n_classes), or using a tighter tolerance—would be needed to verify the contract that class centers are specifically reproducible. Fix: Verify determinism more tightly: either inspect the PRNG state after center generation, reduce atol to a value that would f",
+            "CODE_AUDIT test_fits_code [tests/test_synthetic_data.py > TestGenerateData.test_deterministic_with_same_n_classes_different_n_samples]: This test has the same weakness as test_deterministic_class_centers: because the entire rng stream is deterministic for a given n_classes, the test passes for any implementation where the full pipeline is deterministic, not specifically one that fixes only the class centers. It does not isolate the center-determinism property from general PRNG determinism. Fix: Tighten the tolerance or directly verify that the center vectors (not just empirical means) are the same across calls with different n_samples but the same n_classes. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "17c5d9edb26a"
+        },
+        {
+          "task_id": "T3",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_synthetic_data.py > TestGenerateData.test_deterministic_class_centers]: The test asserts that class means are close across two calls with the same n_classes, but only the class centers are deterministic (via Random(n_classes)); the sample-to-class assignment also uses the same rng after centers, so both the assignment and feature draws are also deterministic. The test would still pass (within atol=0.5) if centers were randomly regenerated per call, because sample noise is small relative to the tolerance. A stronger check—such as directly inspecting the first n_features*n_classes draws from Random(n_classes), or using a tighter tolerance—would be needed to verify the contract that class centers are specifically reproducible. Fix: Verify determinism more tightly: either inspect the PRNG state after center generation, reduce atol to a value that would f",
+            "CODE_AUDIT test_fits_code [tests/test_synthetic_data.py > TestGenerateData.test_deterministic_with_same_n_classes_different_n_samples]: This test has the same weakness as test_deterministic_class_centers: because the entire rng stream is deterministic for a given n_classes, the test passes for any implementation where the full pipeline is deterministic, not specifically one that fixes only the class centers. It does not isolate the center-determinism property from general PRNG determinism. Fix: Tighten the tolerance or directly verify that the center vectors (not just empirical means) are the same across calls with different n_samples but the same n_classes. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "e373fa51458b"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and synthetic_data.py wrong: The interface is coherent: it correctly promises that class centers are drawn from a Random(n_classes)-seeded PRNG, making them deterministic for the same n_classes. The implementation follows this correctly. The audit findings note that the tests are weak—because the entire rng stream is deterministic (not just the centers), tests like test_deterministic_class_centers would pass even if centers were randomly regenerated per call (since the full pipeline is deterministic). However, the tests are not actually failing; they pass. The audit observations are about test quality (insufficient isolation of the center-determinism property), not about failures. Since no test is failing and no interface inconsistency exists, the implementation should remain as-is. The audit notes are advisory quality observations, not blocking issues."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_local_model.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of LogisticModel, train_local from local_model.py in tests/test_local_model.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "TYPE_ERROR [tests/test_local_model.py]: line 21: Argument \"weights\" to \"LogisticModel\" has incompatible type \"None\"; expected \"ndarray[tuple[Any, ...], dtype[Any]]\" (arg-type)",
+            "TYPE_ERROR [tests/test_local_model.py]: line 38: Argument \"weights\" to \"LogisticModel\" has incompatible type \"None\"; expected \"ndarray[tuple[Any, ...], dtype[Any]]\" (arg-type)",
+            "TYPE_ERROR [tests/test_local_model.py]: line 136: Argument \"weights\" to \"LogisticModel\" has incompatible type \"None\"; expected \"ndarray[tuple[Any, ...], dtype[Any]]\" (arg-type)"
+          ],
+          "version": "a01d0dd63fc1"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_3"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_server.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of select_clients, select_stragglers, aggregate from server.py in tests/test_server.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D1_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_fl_engine.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run_federation from fl_engine.py in tests/test_fl_engine.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_fl_engine.py > test_determinism_same_seed]: The test accesses r1[\"accuracies\"] and r2[\"accuracies\"], but the implementation returns the key \"test_accuracies\"; this test will raise a KeyError rather than verifying determinism. Fix: Use r1[\"test_accuracies\"] and r2[\"test_accuracies\"] to access the per-round accuracy list. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_fl_engine.py > test_return_structure_and_types]: The test asserts set(result.keys()) == {\"accuracies\", \"final_weights\"}, but the implementation returns keys {\"method\", \"test_accuracies\", \"final_weights\"}; this test will fail rather than validate the return structure. Fix: Assert set(result.keys()) == {\"method\", \"test_accuracies\", \"final_weights\"} and check the type of result[\"test_accuracies\"] instead of result[\"accuracies\"]. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_fl_engine.py > test_accuracies_range]: The test iterates over result[\"accuracies\"], but the implementation returns \"test_accuracies\" as the key; this test will raise a KeyError. Fix: Access the accuracy list via result[\"test_accuracies\"]. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "7f6be904e924"
+        },
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "TYPE_ERROR [tests/test_fl_engine.py]: line 47: Unsupported operand types for <= (\"float\" and \"str\") (operator)",
+            "TYPE_ERROR [tests/test_fl_engine.py]: line 47: Unsupported operand types for <= (\"str\" and \"float\") (operator)",
+            "TYPE_ERROR [tests/test_fl_engine.py]: line 76: Unsupported operand types for > (\"float\" and \"str\") (operator)"
+          ],
+          "version": "bde8f4ef488d"
+        },
+        {
+          "task_id": "D2_5",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________________ test_learning_without_mu _________________________________________________________________________________________________________________________________________\ntests/test_fl_engine.py:148: in test_learning_without_mu\nassert accs[-1] > accs[0], f\"FedAvg should learn: last={accs[-1]:.4f}, first={accs[0]:.4f}\"\nE AssertionError: FedAvg should learn: last=0.8800, first=0.8900\nE assert 0.88 > 0.89\nFAILED tests/test_fl_engine.py::test_learning_without_mu - AssertionError: FedAvg should learn: last=0.8800, first=0.8900\n1 failed, 8 passed in 0.33s"
+          ],
+          "version": "2f3219e1423b"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_5_FIX1"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "tests/test_adaptive_prox.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of compute_mu_adaptive, run_adaptive_federation from adaptive_prox.py in tests/test_adaptive_prox.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_7",
+          "issues": [
+            "TYPE_ERROR [tests/test_adaptive_prox.py]: line 24: Argument 2 to \"compute_mu_adaptive\" has incompatible type \"ndarray[tuple[Any, ...], dtype[Any]]\"; expected \"list[ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)",
+            "TYPE_ERROR [tests/test_adaptive_prox.py]: line 24: Argument 3 to \"compute_mu_adaptive\" has incompatible type \"ndarray[tuple[Any, ...], dtype[Any]]\"; expected \"list[int]\" (arg-type)",
+            "TYPE_ERROR [tests/test_adaptive_prox.py]: line 33: Argument 2 to \"compute_mu_adaptive\" has incompatible type \"ndarray[tuple[int, int, int], dtype[float64]]\"; expected \"list[ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)"
+          ],
+          "version": "a627d0095dd3"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_7_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "impl",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Problem uczenia sfederowanego pod niejednorodnością danych, cel artykułu, teza i kryterium sukcesu, struktura artykułu.",
+      "attempts": 3,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Uczenie sfederowane jako paradygmat, wyzwanie niejednorodności danych (non-IID), odpadający klienci (stragglers).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.1: \"współ występują\" (sekcja 1.1, trzeci akapit) powinno być \"współwystępują\" — pisownia łączna. W języku polskim przedrostek \"współ-\" pisany jest razem z czasownikiem, nie oddzielnie. — Zmienić \"współ występują\" na \"współwystępują\"."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Sekcja 1.1 — błąd fleksyjny: \"przesyłają je częściowe\" powinno być \"przesyłają je częściowo\" (przysłówek, nie przymiotnik w bierniku). — Zmienić \"nie przesyłają aktualizacji w danej rundzie lub przesyłają je częściowe\" na \"...lub przesyłają je częściowo\"."
+          ]
+        },
+        {
+          "task_id": "V3_1",
+          "issues": [
+            "Sekcja 1.1 — niedoprecyzowanie faktograficzne i błąd w opisie cytowanego źródła: \"w najgorszym scenariuszu symulacji z 5 [schlegel2021codedpaddedf] klientami odrzucenie pięciu odpadających urządzeń obniża dokładność testową na zbiorze MNIST do 82.4%\" — źródło \\cite{schlegel2021codedpaddedf} symuluje sieć 25 lub 120 klientów (D=25, D=120), a nie sieć 5 klientów; liczba 5 odnosi się do odrzuconych urządzeń, nie do łącznej liczby klientów w symulacji. Zdanie jest wewnętrznie sprzeczne: jeśli sieć ma 5 klientów i odrzuca się pięciu, nie zostaje żaden klient. — Przepisać na przykład: \"\\cite{schlegel2021codedpaddedf} wykazali, że w najgorszym scenariuszu symulacji z siecią 25 klientów odrzucenie pięciu odpadających urządzeń obniża dokładność testową na zbiorze MNIST do 82.4%, a dziesięciu — do 72.1%\" — przy zachowaniu wskaźników \\ref_lit."
+          ]
+        },
+        {
+          "task_id": "V3_1",
+          "issues": [
+            "Sekcja 1.1 — błąd językowy i niedokładność faktograficzna przy opisie \\cite{guo2025distributed}: \"przechodząc od wartości odzwierciedlonej w 32.12 [guo2025distributed] przy 10 [guo2025distributed] klientach do wartości z 507.81 [guo2025distributed] przy setkach klientów\" — (a) sformułowania \"od wartości odzwierciedlonej w\" i \"do wartości z\" są semantycznie puste i niezrozumiałe po polsku; (b) \"przy setkach klientów\" jest nieprawidłowe — źródło podaje n=1000 (tysiąc klientów), nie setki. — Zastąpić całego fragmentu na: \"Guo i in. \\cite{guo2025distributed} obserwują, że odchylenie standardowe dokładności FedProx rośnie wraz ze skalą federacji — od 32.12 [guo2025distributed] przy 10 [guo2025distributed] klientach do 507.81 [guo2025distributed] przy 1000 [guo2025distributed] klientach — co sugeruje, że stały parametr proksymalny nie adaptuje się automatycznie do zmieniającej się niezgodności między uczącymi się węzłami.\""
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel, teza i zakres — Sformułowanie tezy: adaptacyjny μ_t w FedProx pokonuje FedAvg i stałe μ; zakres eksperymentu, ograniczenia symulacji.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "W sekcji 1.2 zdanie otwierające drugiego akapitu używa formy \"Li2018federated wykazali\" — klucz bibliograficzny jest wpleciony bezpośrednio w narrację jako podmiot zdania, co nie jest poprawnym stylem naukowym. Analogicznie \"Suleiman2024optimisation przypisują\" i \"Guo2025distributed obserwują\". Autorzy cytowani w tekście powinni być nazywani przez nazwisko pierwszego autora (np. \"Li i in. wykazali\") lub przez opis instytucjonalny, a klucz \\cite{} powinien stać jako odesłanie, nie jako podmiot. — Zastąpić \"Li2018federated wykazali\" na formę typu \"Autorzy pracy \\cite{li2018federated} wykazali\" lub \"Li i in. \\cite{li2018federated} wykazali\"; analogicznie \"Suleiman2024optimisation przypisują\" → \"Suleiman i in. \\cite{suleiman2024optimisation} przypisują\"; \"Guo2025distributed obserwują\" → \"Guo i in. \\cite{guo2025distributed} obserwują\". Powtórzyć tę korektę konsekwentnie w całym tekście, gdzie klucze bibliograficzne pełnią funkcję podmiotu zdania."
+          ]
+        },
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.2 formułuje kryterium sukcesu jako: \"adaptacyjny FedProx nie powinien istotnie ustępować — w sensie odchylenia standardowego między powtórzeniami — najlepszej konfiguracji stałego $\\mu$ wybranej z dyskretnego zbioru wartości 0.0, 0.001, 0.01, 0.1, 1.0\". Kryterium to jest nieprecyzyjne: brakuje operacyjnej definicji \"istotnie ustępować\" — nie podano, jaka różnica (w punktach procentowych lub w odchyleniu standardowym) rozróżnia \"istotne\" od \"nieistotne\" ustępstwa. Taka definicja jest konieczna, aby wnioski (rozdział 5) mogły jednoznacznie odnieść się do kryterium. — Dodać w sekcji 1.2 operacyjne sformułowanie kryterium, np.: \"Kryterium sukcesu formułowano następująco: średnia dokładność testowa adaptycznego FedProx nie powinna być niższa od średniej dokładności najlepszej konfiguracji stałego μ o więcej niż połowę odchylenia standardowego między powtórzeniami (half-sigma), przy czym dodatkową korzyścią jest eliminacja fazy strojenia.\" lub inny jasny, mierzalny warunek."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura artykułu — Krótki przewodnik po kolejnych rozdziałach artykułu i ich zawartości.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Sekcja 1.3 używa czasu przeszłego do opisu rozdziałów, które jeszcze się nie pojawiły: \"Omówiono w nim prace od fundamentalnej publikacji...\" (opis rozdziału 2), \"Przedstawiono również architekturę implementacji\" (opis rozdziału 3), a także sformułowania metanarracyjne typu \"Artykuł składa się z pięciu rozdziałów, tworzących spójny tok od uzasadnienia problemu po wnioskowanie\" i \"tworzących spójny tok\". Czas przeszły sugeruje, że te rozdziały już istnieją, co w strukturze artykułu naukowego jest nieprawidłowe — opis struktury pracy zapisuje się w czasie teraźniejszym. — Zastąpić wszystkie czasowniki w sekcji 1.3 opisujące kolejne rozdziały formą teraźniejszą: \"Omówiono w nim\" → \"Omawia w nim\", \"Przedstawiono również\" → \"Przedstawia również\", \"wskazuje pracę ... jako punkt wyjścia dla.propozycji\" → \"wskazuje pracę ... jako punkt wyjścia dla propozycji\". Usuń également frazę \"tworzących spójny tok od uzasadnienia problemu po wnioskowanie o uzyskanych wynikach\" jako pustą metanarrację i zastąp zwięzłym zdaniem wprowadzającym."
+          ]
+        },
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Błąd interpunkcyjno-gramatyczny w sekcji 1.3: \"wskazuje pracę \\\\cite{li2018federated} jako punkt wyjścia dla.propozycji badanej w niniejszym artykule\" — brak spacji przed \"propozycji\" i incorrect kropek umieszczonych jako \"dla.propozycji\" zamiast \"dla propozycji\". — Zmienić \"dla.propozycji\" na \"dla propozycji\"."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd literatury — Stan wiedzy z lat 2018–2026: metody optymalizacji sfederowanej pod heterogeniczność, podejścia do odpadających klientów, luki badawcze.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "FedAvg i problemy z niejednorodnością danych — FedAvg jako punkt odniesienia, zjawisko dryfu klientów, wpływ Dirichleta na zbieżność.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.1, 2.2, 2.3, 2.4: Tekst zawiera liczne powtórzenia tych samych obserwacji w obrębie jednego rozdziału. Po pierwsze: spostrzeżenie o suleiman2024optimisation (μ=0.001 z najniższego końca, brak odchylen standardowych, FedProx nie przetestowany na CIFAR-10) pojawia się pełnymi zdaniami w sekcji 2.1, ponownie w 2.2 (dwa razy) i ponownie w podsumowaniu 2.2. Po drugie: zdanie o tym, że zaccone2025limits dowodzą nieelastyczności momentum, pojawia się w 2.3 (dwa razy) i w 2.4. Po trzecie: informacja o adaptacyjnym próbkowaniu luo2021tackling i jego komplementarności wobec metod proksymalnych jest powtórzona dosłownie w 2.3 i 2.4. Po czwarte: zdanie o konieczności adaptacyjnego strojenia μ powtarza się co najmniej pięciokrotnie w trzech sekcjach (przy czym w 2.1 kończy się słowami 'którą niniejsza praca podejmuje' — dwa razy). Te powtórzenia osłabiają spójność rozdziału. — Usunąć duplikaty: obserwacje o suleiman2024optimisation przedstawić raz, w sekcji 2.2 przy porównaniu FedProx vs FedAvg, a w 2.1 jedynie wspomnieć jednym zdaniem z odesłaniem do 2.2. Informację o zaccone2025limits o momentum zostawić w 2.3 przy omawianiu luk. Adaptacyjne próbkowanie luo2021tackling omówić raz — w 2.4 przy strategiach stragglerów, a w 2.3 wspomnieć jedynie jako komplementarne. Końcówkę 'luka badawcza, którą niniejsza praca podejmuje' zamieścić tylko raz — na końcu rozdziału (2.4) jako syntezę."
+          ]
+        },
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.1: 'Schemat: Zjawisko dryfu klientów w FedAvg pod wpływem heterogeniczności danych {#fig:client_drift}' — podpis schematu nie mówi, co dokładnie ilustruje diagram; jest to etykieta, nie zdanie opisujące treść. Podobnie: 'Schemat: Działanie proksymalnego termu regularyzacji w FedProx {#fig:prox_mechanism}' i 'Schemat: Trzy strategie radzenia sobie z odpadającymi klientami w uczeniu sfederowanym {#fig:straggler_strategies}'. Diagramy nie posiadają pełnego opisu w tekście — są umieszczone bez wprowadzenia i bez analizy po. — Każdy diagram powinien być wprowadzony zdaniem w tekście (np. 'Rysunek \\ref{fig:client_drift} ilustruje mechanizm dryfu klientów...') i omówiony po umieszczeniu (np. 'Jak widać na schemacie, wagi zniekształcone przez lokalną optymalizację są agregowane na serwerze...'). Dodać krótki komentarz po każdym diagramie, który interpretuje jego treść w kontekście omawianego zjawiska."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "In section 2.1 the sentence 'FedAvg pozostaje jednak fundamentalnym algorytmem, od którego odchodzą wszystkie kolejne propozycje optymalizacyjne, w tym FedProx (rozdział~2.2) oraz nowoczesne metody agregacji serwerowej (rozdział~2.3), dlatego dokładne zrozumienie mechanizmów jego degradacji jest niezbędnym punktem wyjścia dla dalszych rozważań' recaps what was already stated two sentences earlier ('stał się kanonicznym punktem odniesienia dla wszystkich kolejnych propozycji optymalizacyjnych') and narrates the internal structure of the chapter by announcing what later sections cover. — Remove the redundant recap. Either delete the sentence entirely — the preceding text already establishes FedAvg's foundational role — or replace it with content-specific information, e.g. a sentence identifying which specific mechanisms of degradation (client drift, oscillation, suboptimal convergence) are most relevant for the proximal approach discussed in 2.2, without announcing section numbers."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "In section 2.3 the sentence 'Mechanizm ten jest szczególnie istotny w kontekście parametrów eksperymentalnych badanych w niniejszej pracy, których wpływ na zbieżność analizowano w podsekcji~2.1' is a cross-reference error: section 2.1 covers FedAvg and client drift, not experimental parameters of this thesis. The experimental parameters (μ values, α levels) are discussed in the methodology chapter (ch3), not in section 2.1. Additionally, this sentence is empty self-narration — it announces a relevance without providing any content. — Remove this sentence entirely. If a forward reference to the experimental analysis is needed, correct the pointer to the appropriate chapter (e.g. '…których wpływ na zbieżność analizowano w rozdziale~3') and provide at least one sentence of substantive content explaining why the mechanism matters for the experimental setup."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "FedProx i metody proksymalne — FedProx (Li 2018), parametr μ, gwarancje zbieżności, problem ręcznego strojenia μ.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.1, 2.2, 2.3, 2.4: Tekst zawiera liczne powtórzenia tych samych obserwacji w obrębie jednego rozdziału. Po pierwsze: spostrzeżenie o suleiman2024optimisation (μ=0.001 z najniższego końca, brak odchylen standardowych, FedProx nie przetestowany na CIFAR-10) pojawia się pełnymi zdaniami w sekcji 2.1, ponownie w 2.2 (dwa razy) i ponownie w podsumowaniu 2.2. Po drugie: zdanie o tym, że zaccone2025limits dowodzą nieelastyczności momentum, pojawia się w 2.3 (dwa razy) i w 2.4. Po trzecie: informacja o adaptacyjnym próbkowaniu luo2021tackling i jego komplementarności wobec metod proksymalnych jest powtórzona dosłownie w 2.3 i 2.4. Po czwarte: zdanie o konieczności adaptacyjnego strojenia μ powtarza się co najmniej pięciokrotnie w trzech sekcjach (przy czym w 2.1 kończy się słowami 'którą niniejsza praca podejmuje' — dwa razy). Te powtórzenia osłabiają spójność rozdziału. — Usunąć duplikaty: obserwacje o suleiman2024optimisation przedstawić raz, w sekcji 2.2 przy porównaniu FedProx vs FedAvg, a w 2.1 jedynie wspomnieć jednym zdaniem z odesłaniem do 2.2. Informację o zaccone2025limits o momentum zostawić w 2.3 przy omawianiu luk. Adaptacyjne próbkowanie luo2021tackling omówić raz — w 2.4 przy strategiach stragglerów, a w 2.3 wspomnieć jedynie jako komplementarne. Końcówkę 'luka badawcza, którą niniejsza praca podejmuje' zamieścić tylko raz — na końcu rozdziału (2.4) jako syntezę."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "In section 2.1 the sentence 'FedAvg pozostaje jednak fundamentalnym algorytmem, od którego odchodzą wszystkie kolejne propozycje optymalizacyjne, w tym FedProx (rozdział~2.2) oraz nowoczesne metody agregacji serwerowej (rozdział~2.3), dlatego dokładne zrozumienie mechanizmów jego degradacji jest niezbędnym punktem wyjścia dla dalszych rozważań' recaps what was already stated two sentences earlier ('stał się kanonicznym punktem odniesienia dla wszystkich kolejnych propozycji optymalizacyjnych') and narrates the internal structure of the chapter by announcing what later sections cover. — Remove the redundant recap. Either delete the sentence entirely — the preceding text already establishes FedAvg's foundational role — or replace it with content-specific information, e.g. a sentence identifying which specific mechanisms of degradation (client drift, oscillation, suboptimal convergence) are most relevant for the proximal approach discussed in 2.2, without announcing section numbers."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "The observation from \\cite{yu2024understandin} that 'żadna stała wartość stopnia personalizacji nie dominuje we wszystkich konfiguracjach błędu, co implikuje konieczność adaptacyjnego strojenia' is stated verbatim at the end of section 2.2 ('obserwację tę omawia się szczegółowo w kontekście empirycznym w dalszej części podsekcji') and then repeated identically in section 2.3 ('\\cite{yu2024understandin} wykazali, że żadna stała wartość stopnia personalizacji nie dominuje we wszystkich konfiguracjach błędu, co implikuje konieczność adaptacyjnego strojenia — argument przeniesienny bezpośrednio na problem doboru $\\mu$ w FedProx'). This constitutes self-narrating prose ('omawia się szczegółowo w dalszej części podsekcji') on top of substantive repetition. — In section 2.2, remove the forward-reference clause 'obserwację tę omawia się szczegółowo w kontekście empirycznym w dalszej części podsekcji' — it is empty narration. Then in section 2.3, avoid restating the yu2024understandin finding verbatim; instead cross-reference briefly (e.g. 'Jak wykazano \\cite{yu2024understandin} w kontekście personalizacji, stała wartość parametru nie dominuje...') or reframe it specifically for the μ-tuning problem without repeating the full original clause."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "The chapter does not contain a summary or synthesis paragraph at the end. After the final paragraph of section 2.4, the chapter simply stops. A literature review chapter should close with a concise synthesis that explicitly connects the identified gaps to the thesis research question — the introduction promises certain contributions and the conclusions deliver them, but chapter 2 should provide the bridge. Currently the gap identification is scattered across multiple 'luka badawcza' statements at the end of sections 2.2, 2.3 and 2.4 without a unifying conclusion. — Add a brief closing paragraph (150–200 words) to chapter 2 that synthesises the three main gaps identified (manual μ tuning, lack of comparison between modern methods and properly tuned FedProx, and the missing link between straggler tolerance and adaptive regularization) and states explicitly how they motivate the approach proposed in this thesis. This paragraph should not repeat the individual gap statements but weave them into a single coherent argument leading to the methodology chapter."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Nowoczesne podejścia do radzenia sobie z heterogenicznością — Kuramoto-FedAvg, FedSkip, SCAFFOLD, adaptacyjne próbkowanie klientów, luki w badaniach.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "The observation from \\cite{yu2024understandin} that 'żadna stała wartość stopnia personalizacji nie dominuje we wszystkich konfiguracjach błędu, co implikuje konieczność adaptacyjnego strojenia' is stated verbatim at the end of section 2.2 ('obserwację tę omawia się szczegółowo w kontekście empirycznym w dalszej części podsekcji') and then repeated identically in section 2.3 ('\\cite{yu2024understandin} wykazali, że żadna stała wartość stopnia personalizacji nie dominuje we wszystkich konfiguracjach błędu, co implikuje konieczność adaptacyjnego strojenia — argument przeniesienny bezpośrednio na problem doboru $\\mu$ w FedProx'). This constitutes self-narrating prose ('omawia się szczegółowo w dalszej części podsekcji') on top of substantive repetition. — In section 2.2, remove the forward-reference clause 'obserwację tę omawia się szczegółowo w kontekście empirycznym w dalszej części podsekcji' — it is empty narration. Then in section 2.3, avoid restating the yu2024understandin finding verbatim; instead cross-reference briefly (e.g. 'Jak wykazano \\cite{yu2024understandin} w kontekście personalizacji, stała wartość parametru nie dominuje...') or reframe it specifically for the μ-tuning problem without repeating the full original clause."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "The phrase 'Zupełnie inny kierunek modyfikacji proceduralnej wyznacza' is used twice in section 2.3: once introducing FedPCD \\cite{irshaid2026fedpcd} and once introducing FedPeWS \\cite{tastan2024fedpews}. This repeated template is a prose defect that a supervisor would flag. — Replace the second occurrence with a different transitional phrase appropriate to the content. For example, since FedPeWS is described as a complementary personalization module, use something like 'Odmienny charakter ma personalizowane przygotowanie modeli …' or 'Kierunek komplementarny wobec powyższych wyznacza …'."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "In section 2.3 the sentence 'Mechanizm ten jest szczególnie istotny w kontekście parametrów eksperymentalnych badanych w niniejszej pracy, których wpływ na zbieżność analizowano w podsekcji~2.1' is a cross-reference error: section 2.1 covers FedAvg and client drift, not experimental parameters of this thesis. The experimental parameters (μ values, α levels) are discussed in the methodology chapter (ch3), not in section 2.1. Additionally, this sentence is empty self-narration — it announces a relevance without providing any content. — Remove this sentence entirely. If a forward reference to the experimental analysis is needed, correct the pointer to the appropriate chapter (e.g. '…których wpływ na zbieżność analizowano w rozdziale~3') and provide at least one sentence of substantive content explaining why the mechanism matters for the experimental setup."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "The chapter does not contain a summary or synthesis paragraph at the end. After the final paragraph of section 2.4, the chapter simply stops. A literature review chapter should close with a concise synthesis that explicitly connects the identified gaps to the thesis research question — the introduction promises certain contributions and the conclusions deliver them, but chapter 2 should provide the bridge. Currently the gap identification is scattered across multiple 'luka badawcza' statements at the end of sections 2.2, 2.3 and 2.4 without a unifying conclusion. — Add a brief closing paragraph (150–200 words) to chapter 2 that synthesises the three main gaps identified (manual μ tuning, lack of comparison between modern methods and properly tuned FedProx, and the missing link between straggler tolerance and adaptive regularization) and states explicitly how they motivate the approach proposed in this thesis. This paragraph should not repeat the individual gap statements but weave them into a single coherent argument leading to the methodology chapter."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Symulacja odpadających klientów w literaturze — Podejścia do obsługi stragglerów w literaturze: akceptacja częściowej pracy (li2018), kodowane gradienty (schlegel2021), invariant dropout (wang2023).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.1, 2.2, 2.3, 2.4: Tekst zawiera liczne powtórzenia tych samych obserwacji w obrębie jednego rozdziału. Po pierwsze: spostrzeżenie o suleiman2024optimisation (μ=0.001 z najniższego końca, brak odchylen standardowych, FedProx nie przetestowany na CIFAR-10) pojawia się pełnymi zdaniami w sekcji 2.1, ponownie w 2.2 (dwa razy) i ponownie w podsumowaniu 2.2. Po drugie: zdanie o tym, że zaccone2025limits dowodzą nieelastyczności momentum, pojawia się w 2.3 (dwa razy) i w 2.4. Po trzecie: informacja o adaptacyjnym próbkowaniu luo2021tackling i jego komplementarności wobec metod proksymalnych jest powtórzona dosłownie w 2.3 i 2.4. Po czwarte: zdanie o konieczności adaptacyjnego strojenia μ powtarza się co najmniej pięciokrotnie w trzech sekcjach (przy czym w 2.1 kończy się słowami 'którą niniejsza praca podejmuje' — dwa razy). Te powtórzenia osłabiają spójność rozdziału. — Usunąć duplikaty: obserwacje o suleiman2024optimisation przedstawić raz, w sekcji 2.2 przy porównaniu FedProx vs FedAvg, a w 2.1 jedynie wspomnieć jednym zdaniem z odesłaniem do 2.2. Informację o zaccone2025limits o momentum zostawić w 2.3 przy omawianiu luk. Adaptacyjne próbkowanie luo2021tackling omówić raz — w 2.4 przy strategiach stragglerów, a w 2.3 wspomnieć jedynie jako komplementarne. Końcówkę 'luka badawcza, którą niniejsza praca podejmuje' zamieścić tylko raz — na końcu rozdziału (2.4) jako syntezę."
+          ]
+        },
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Section 2.4: 'suchu dokładności' — słowo 'such' nie istnieje w polszczyźnie w tym znaczeniu; prawdopodobnie chodzi o 'spadek' lub 'pogorszenie' dokładności. Wyrażenie 'bez suchu dokładności' jest niepoprawne leksykalnie. — Zamienić 'bez suchu dokładności' na 'bez pogorszenia dokładności' (dwukrotnie w sekcji 2.4)."
+          ]
+        },
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "The literature chapter (rozdział 2) does not discuss the disagreement between li2018federated (FedProx improves accuracy by 22%) and suleiman2024optimisation (FedAvg best on all datasets) beyond noting that FedProx was not tested on CIFAR-10. The disagreements list provides a deeper analysis: suleiman used mu=0.001 (lowest value) whereas li2018 tuned per-dataset from {0.001, 0.01, 0.1, 1.0}. This disagreement is directly relevant to the thesis — it foreshadows why this experiment might also fail to distinguish methods. The chapter also does not engage with morafah2022rethinking's finding that Dirichlet partitioning produces distributions behaving more like IID, which is directly relevant to the experiment's design and the null result. — Add a subsection or expanded paragraphs in 2.4 (or a new 2.5) that explicitly discuss: (1) the disagreement between li2018federated and suleiman2024optimisation regarding FedProx's effectiveness, attributing it to mu tuning; (2) morafah2022rethinking's critique of Dirichlet partitioning as insufficient to create truly challenging heterogeneity, and what this means for interpreting experiments using this partitioning scheme."
+          ]
+        },
+        {
+          "task_id": "V3_2",
+          "issues": [
+            "The chapter does not contain a summary or synthesis paragraph at the end. After the final paragraph of section 2.4, the chapter simply stops. A literature review chapter should close with a concise synthesis that explicitly connects the identified gaps to the thesis research question — the introduction promises certain contributions and the conclusions deliver them, but chapter 2 should provide the bridge. Currently the gap identification is scattered across multiple 'luka badawcza' statements at the end of sections 2.2, 2.3 and 2.4 without a unifying conclusion. — Add a brief closing paragraph (150–200 words) to chapter 2 that synthesises the three main gaps identified (manual μ tuning, lack of comparison between modern methods and properly tuned FedProx, and the missing link between straggler tolerance and adaptive regularization) and states explicitly how they motivate the approach proposed in this thesis. This paragraph should not repeat the individual gap statements but weave them into a single coherent argument leading to the methodology chapter."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metodyka — Opis modelu, symulacji federacji, wszystkich trzech metod (FedAvg, stałe i adaptacyjne FedProx), danych syntetycznych i protokołu eksperymentu.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_ast{fl_parameters.py:LOCAL_LR}: 0.01 -> 0.1"
+          ],
+          "sections": [
+            1,
+            3,
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Model i symulacja uczenia sfederowanego — Regresja logistyczna, podział danych Dirichletem, agregacja wagowa — implementacja w jednym procesie.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V3_3",
+          "issues": [
+            "Sekcja 3.1: 'Macierz wag ma wymiar N_FEATURES + 1 $\\times$ N_CLASSES, gdzie dodatkowy wiersz odpowiada współczynnikowi bias' — identyfikatory kodu 'N_FEATURES' i 'N_CLASSES' użyte jako nazwy wymiarów matematycznych. Sekcja 3.1: 'Trening opiera się na pełnym gradientowym zjazdem' — błąd odmiany: 'zjazdem' (narzędnik) zamiast 'zjazdu' (dopełniacz po 'opiera się na'). — Zastąpić identyfikatory kodu notacją matematyczną: 'Macierz wag ma wymiar $d{+}1 \\times K$, gdzie $d$ jest liczbą cech wejściowych, $K$ liczbą klas, a dodatkowy wiersz odpowiada współczynnikowi bias.' Poprawić odmianę: 'Trening opiera się na pełnym gradientowym zjazdie' → 'Trening opiera się na pełnym gradientowym zjazdzie' lub lepiej: 'Trening opiera się na pełnym zjazdie gradientowym' → 'Trening opiera się na algorytmie pełnego gradientowego zjazdu (ang. full-batch gradient descent) z funkcją straty krzyżowej...'"
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Symulacja odpadania klientów — Model stragglerów: frakcja odpadających klientów wybiorcza losowo w każdej rundzie, wpływ na agregację i zbieżność.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_11"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "FedProx ze stałym parametrem proksymalnym — Formuła FedProx, regularyzacja proksymalna, wybór wartości μ z siatki, porównanie z FedAvg (μ=0).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V3_3",
+          "issues": [
+            "Wstęp rozdziału: 'Wszystkie elementy tworzone są jako osobne moduły o jednym zadaniu, dostępne w języku Python z wykorzystaniem bibliotek numpy, *pandas* i matplotlib' — opis implementacji programowej zamiast opisu metodyki. Sekcja 3.3 i 3.5: 'Lista kandydujących wartości $\\mu$ zdefiniowana jest w stałej 0.0, 0.001, 0.01, 0.1, 1.0' (sekcja 3.3) oraz 'zdefiniowanej w stałej 0.0, 0.001, 0.01, 0.1, 1.0' (sekcja 3.5) — odniesienie do nazwy stałej w kodzie zamiast do zbioru wartości. — Wstęp: usunąć lub skrócić do jednego zdania noty implementacyjnej ('Implementacja została zrealizowana w języku Python z wykorzystaniem bibliotek obliczeniowych'). Sekcje 3.3 i 3.5: zastąpić 'zdefiniowana jest w stałej' na 'Lista kandydujących wartości $\\mu$ obejmuje: 0.0, 0.001, 0.01, 0.1 i 1.0'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Adaptacyjny FedProx — Formuła adaptacji μ_t: mediana odległości Euklidesowych wag klientów, normalizacja, clipowanie; uzasadnienie metryki.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Sekcja 3.4: 'Alternatywne miary, takie jak odległość cosinusowa czy rożnica Kullbacka–Leiblera' — literówka 'rożnica' zamiast 'różnica'. — Alternatywne miary, takie jak odległość cosinusowa czy różnica Kullbacka–Leiblera"
+          ]
+        },
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Sekcja 3.4: 'Mediana jest odporna na wartości odstające — jednostkowe ekstremalnie odległe wagi jednego klienta nie dominują wyniku, tak stałoby się przy użyciu średniej arytmetycznej' — zdanie niegramatyczne: brakuje łącznika 'co' lub 'tak jakby'. — Mediana jest odporna na wartości odstające — jednostkowe ekstremalnie odległe wagi jednego klienta nie dominują wyniku, co miałoby miejsce przy użyciu średniej arytmetycznej lub wartości maksymalnej odległości."
+          ]
+        },
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Sekcja 3.4: 'Surowa wartość parametru proksymalnego powstaje przez pomnożenie mediana odległości' — brak końcówki: 'mediana' → 'mediany'. — Surowa wartość parametru proksymalnego powstaje przez pomnożenie mediany odległości przez współczynnik skalujący"
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Protokół eksperymentu — Liczba rund, powtórzeń, ziaren losowości, poziomy α Dirichleta, frakcja stragglerów, metryki oceny.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Sekcja 3.5: 'Eksperyment obejmuje pięć wartości $\\alpha$ z listy 0.01, 0.1, 1.0, 10.0, 100.0, rozciągłych od skrajnie niejednorodnego podziału' — nieistniejące słowo 'rozciągłych'. — Eksperyment obejmuje pięć wartości $\\alpha$ z listy 0.01, 0.1, 1.0, 10.0, 100.0, rozciągających się od skrajnie niejednorodnego podziału"
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Sekcja 3.5: 'Wartość 0.01 dobrana została tak, aby lokalny trening był stabilny — wystarczająco mały, by nie powodował dywergencji, i dostatecznie duży, by memungkinkan klientom adaptację wag' — wtrącony angielski fragment 'allowing' w miejsce polskiego 'pozwalać'/'umożliwiać'. — Wartość 0.01 dobrana została tak, aby lokalny trening był stabilny — wystarczająco mały, by nie powodował dywergencji, i dostatecznie duży, by memungkinkan → by pozwalał klientom adaptować wagi w ograniczonej liczbie epok."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Sekcja 3.5: 'Eksperyment obejmuje pięć wartości $\\alpha$ z listy 0.01, 0.1, 1.0, 10.0, 100.0, rozciągłych od skrajnie niejednorodnego podziału' — nieistniejące słowo 'rozciągłych'. — Eksperyment obejmuje pięć wartości $\\alpha$ z listy 0.01, 0.1, 1.0, 10.0, 100.0, rozciągających się od skrajnie niejednorodnego podziału"
+          ]
+        },
+        {
+          "task_id": "V3_3",
+          "issues": [
+            "Wstęp rozdziału: 'Wszystkie elementy tworzone są jako osobne moduły o jednym zadaniu, dostępne w języku Python z wykorzystaniem bibliotek numpy, *pandas* i matplotlib' — opis implementacji programowej zamiast opisu metodyki. Sekcja 3.3 i 3.5: 'Lista kandydujących wartości $\\mu$ zdefiniowana jest w stałej 0.0, 0.001, 0.01, 0.1, 1.0' (sekcja 3.3) oraz 'zdefiniowanej w stałej 0.0, 0.001, 0.01, 0.1, 1.0' (sekcja 3.5) — odniesienie do nazwy stałej w kodzie zamiast do zbioru wartości. — Wstęp: usunąć lub skrócić do jednego zdania noty implementacyjnej ('Implementacja została zrealizowana w języku Python z wykorzystaniem bibliotek obliczeniowych'). Sekcje 3.3 i 3.5: zastąpić 'zdefiniowana jest w stałej' na 'Lista kandydujących wartości $\\mu$ obejmuje: 0.0, 0.001, 0.01, 0.1 i 1.0'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki — Wyniki eksperymentu: krzywe zbieżności, dokładność końcowa, stabilność między powtórzeniami, bezpośrednie porównanie metod.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=2024:value}: Row selector 'fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=2024' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;seed=2024, fedavg+test_accuracy@alpha=0.01;seed=2024, fedavg+test_accuracy@alpha=100.0;seed=2024.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=42:value}: Row selector 'fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=42' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;seed=42, fedavg+test_accuracy@alpha=0.01;seed=42, fedavg+test_accuracy@alpha=100.0;seed=42.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=7:value}: Row selector 'fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=7' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;seed=7, fedavg+test_accuracy@alpha=0.01;seed=7, fedavg+test_accuracy@alpha=100.0;seed=7.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1;mu=0.0;seed=42:value}: Row selector 'fedavg+test_accuracy@alpha=0.1;mu=0.0;seed=42' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;seed=42, fedavg+test_accuracy@alpha=100.0;seed=42, fedavg+test_accuracy@alpha=1.0;seed=42.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0;mu=0.0;seed=42:value}: Row selector 'fedavg+test_accuracy@alpha=1.0;mu=0.0;seed=42' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=100.0;seed=42, fedavg+test_accuracy@alpha=10.0;seed=42, fedavg+test_accuracy@alpha=1.0;seed=42."
+          ],
+          "sections": [
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+final_accuracy_std:value}: 0.06406398452823417 -> 0.06374813430819422",
+            "\\ref_csv{results.csv:fedavg+test_accuracy:value}: 0.9483762472548325 -> 0.9505030985518483",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=2024:value}: 0.9704433497536946 -> 0.9753694581280788",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=7:value}: 0.9702970297029703 -> 0.9752475247524752",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1:std_dev}: 0.0062050952069320426 -> 0.0033224355858459493",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1:value}: 0.9701768164863853 -> 0.975946447337885",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1;seed=42:value}: 0.9660194174757282 -> 0.9757281553398058",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0:std_dev}: 0.0070202113382425 -> 0.007188587521942853",
+            "\\ref_csv{results.csv:fedprox_fixed+final_accuracy_std:value}: 0.06406398452823416 -> 0.0637481343081942",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.9483762472548326 -> 0.9505030985518484"
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_ast{fl_parameters.py:LOCAL_LR}: 0.01 -> 0.1",
+            "\\ref_csv{results.csv:adaptive_fedprox+final_accuracy_std:value}: 0.06374813430819422 -> 0.06372249754823438",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:std_dev}: 0.12209998955129467 -> 0.12211886578055103",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}: 0.9505030985518483 -> 0.9503079677261835",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.01;seed=2024:value}: 0.9753694581280788 -> 0.9655172413793104",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.01;seed=7:value}: 0.9752475247524752 -> 0.9801980198019802",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1:std_dev}: 0.0033224355858459493 -> 0.002224423738556605",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1:value}: 0.975946447337885 -> 0.9768941393610919",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=1.0:std_dev}: 0.007188587521942853 -> 0.009234537956265124",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=1.0:value}: 0.9778277517106779 -> 0.9778416876980426",
+            "\\ref_csv{results.csv:fedavg+final_accuracy_std:value}: 0.06374813430819422 -> 0.06372249754823438",
+            "\\ref_csv{results.csv:fedavg+test_accuracy:value}: 0.9505030985518483 -> 0.9503079677261835",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=2024:value}: 0.9753694581280788 -> 0.9655172413793104",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=7:value}: 0.9752475247524752 -> 0.9801980198019802",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1:std_dev}: 0.0033224355858459493 -> 0.002224423738556605",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1:value}: 0.975946447337885 -> 0.9768941393610919",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0:std_dev}: 0.007188587521942853 -> 0.009234537956265124",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0:value}: 0.9778277517106779 -> 0.9778416876980426",
+            "\\ref_csv{results.csv:fedprox_fixed+final_accuracy_std:value}: 0.0637481343081942 -> 0.06380012271130779",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.9505030985518484 -> 0.9503958984207811"
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:adaptive_fedprox+final_accuracy_std:value}: 0.06372249754823438 -> 0.06397471467719483",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:std_dev}: 0.12211886578055103 -> 0.12208003907106943",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}: 0.9503079677261835 -> 0.9501147310112077",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1:std_dev}: 0.002224423738556605 -> 0.003485509383358869",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1:value}: 0.9768941393610919 -> 0.9759279557862127",
+            "\\ref_csv{results.csv:fedprox_fixed+final_accuracy_std:value}: 0.06380012271130779 -> 0.063858339988625",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.9503958984207811 -> 0.9503649075531129"
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Krzywe zbieżności i dokładność końcowa — Wykresy dokładności testowej w funkcji rund dla każdej metody i poziomu heterogeniczności, analiza wizualna.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Sections 4.2 and 4.3 contain numerous language errors: (1) 'W zbananowanym eksperymencie' (4.2) — 'zbananowanym' is not a Polish word; should be 'w zbanalizowanym' or more appropriately 'w prostym'/'w ograniczonym'. (2) 'Wyniki te stoją w kontrze do wyników' (4.2) — 'stoją w kontrze' is not idiomatic; should be 'Wyniki te kontrastują z wynikami' or 'Wyniki te są w sprzeczności z wynikami'. (3) 'krzywe przebiegają niemal nakładająco się' (4.1) — 'nakładająco się' is not a valid Polish adverb; should be 'nakładają się'. (4) 'przestrzeń parametrów jest wystarczająco niewielka, by nawet silnie odmiennych podziałów danych nie dało się skutecznie użyć do wyprowadzenia modelu globalnego daleko od optimum' (4.2) — grammatically broken; the clause structure is incoherent. (5) 'lokalne optymalizacje nie zdążą osiągnąć silnej rozbieżności' (4.2) — 'silnej rozbieżności' is an odd collocation; better 'wyraźnej rozbieżności'. (6) 'przy znikomym statystycznie niejednorodnym podziale danych' (4.3) — should be 'przy znikomej statystycznej niejednorodności podziału danych'. (7) 'W warunkach znikomym statystycznie niejednorodnym podziale danych' (4.3) — same error. (8) 'różnice na poziomie pojedynczych punktów procentowych' (4.3) after stating differences of 0.000 — the differences are not at the level of percentage points. (9) 'w zbananowanym eksperymencie' repeated in section 4.3. — Correct each of these passages: replace 'zbananowanym' with 'ograniczonym' or 'prostym'; replace 'stoją w kontrze' with 'kontrastują'; replace 'nakładająco się' with 'nakładają się'; rewrite the broken clause about parameter space to 'przestrzeń parametrów jest na tyle niewielka, że nawet silnie odmiennych podziałów danych nie da się skutecznie wykorzystać do odsunięcia modelu globalnego od optimum'; replace 'silnej rozbieżności' with 'wyraźnej rozbieżności'; fix the 'nikodem statystycznie niejednorodnym' cases; correct the 'punktów procentowych' claim to match the actual magnitude of differences."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.1 (sekcja 4.1) presents a garbled sentence with duplicated pointers: 'Adaptacyjny FedProx osiąga 0.319, identyczną wartość co FedAvg 0.319' — the pointer \\\\ref_csv resolved to the same value twice within one sentence, creating an unreadable repetition. Additionally, the phrase 'Jedyna widoczna rozbieżność między metodami występuje dla ziarna 42, 123, 7, 999, 2024' dumps the entire seed list after 'dla ziarna' (singular), making it incomprehensible. — Rewrite the sentence to cite each result once with its pointer, e.g.: 'Adaptacyjny FedProx osiąga \\\\ref_csv{...seed=7}, co stanowi niewielką przewagę nad FedAvg \\\\ref_csv{...fedavg_seed=7}.' Replace 'dla ziarna 42, 123, 7, 999, 2024' with 'dla niektórych ziaren losowości' or list them grammatically as 'dla ziaren 7 i 2024'."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.1 contains a nonsensical sentence in the discussion of li2018federated: 'najlepsze wyniki uzyskano dla wartości znacznie przekraczających 0.0, 0.001, 0.01, 0.1, 1.0, używaną w zbananowanym eksperymencie.' The list of values is repeated verbatim where the original sentence presumably referred to the set {0.001, 0.01, 0.1, 1.0}, and the word 'zbananowanym' (banned?) is clearly a corrupted insertion — likely meant to be 'zanowanym' (used/banalized) or simply should read 'używaną w niniejszym eksperymencie'. — Rewrite to: '…parametr μ był strojony per dataset z dyskretnego zbioru wartości \\\\{0.001, 0.01, 0.1, 1.0\\\\}, a najlepsze wyniki uzyskano dla wartości znacznie przekraczających \\\\ref_csv{...mu_used}, używaną w niniejszym eksperymencie.' (Use the appropriate pointer for the mu value used in this experiment, and write 'niniejszym' instead of 'zbananowanym'.)"
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.1 states 'Adaptacyjny FedProx osiąga 0.986' in the context of alpha=10.0. From results.csv, the maximum per-seed accuracy for adaptive_fedprox at alpha=10.0 is 0.9856459330143541 (seed=7), which rounds to 0.9856, not 0.986. The thesis rounds up to three decimal places, overstating the value. Similarly at alpha=1.0, the text says 'Adaptacyjny FedProx osiąga 0.985' while results.csv gives 0.9853658536585366 for seed=42, which rounds to 0.985 — this one is acceptable. But the 0.986 claim for alpha=10.0 does not match any value in the CSV at that alpha level. — Correct the value for alpha=10.0 to match results.csv (0.986 → 0.986 is wrong; use the actual value from \\ref_csv for the specific seed and alpha being discussed). Ensure all accuracy numbers cited in the text correspond exactly to values in results.csv at the stated alpha level and seed."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Stabilność i wrażliwość na heterogeniczność — Odchylenie standardowe między powtórzeniami, wpływ α Dirichleta i stragglerów na wyniki metod.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Sections 4.2 and 4.3 contain numerous language errors: (1) 'W zbananowanym eksperymencie' (4.2) — 'zbananowanym' is not a Polish word; should be 'w zbanalizowanym' or more appropriately 'w prostym'/'w ograniczonym'. (2) 'Wyniki te stoją w kontrze do wyników' (4.2) — 'stoją w kontrze' is not idiomatic; should be 'Wyniki te kontrastują z wynikami' or 'Wyniki te są w sprzeczności z wynikami'. (3) 'krzywe przebiegają niemal nakładająco się' (4.1) — 'nakładająco się' is not a valid Polish adverb; should be 'nakładają się'. (4) 'przestrzeń parametrów jest wystarczająco niewielka, by nawet silnie odmiennych podziałów danych nie dało się skutecznie użyć do wyprowadzenia modelu globalnego daleko od optimum' (4.2) — grammatically broken; the clause structure is incoherent. (5) 'lokalne optymalizacje nie zdążą osiągnąć silnej rozbieżności' (4.2) — 'silnej rozbieżności' is an odd collocation; better 'wyraźnej rozbieżności'. (6) 'przy znikomym statystycznie niejednorodnym podziale danych' (4.3) — should be 'przy znikomej statystycznej niejednorodności podziału danych'. (7) 'W warunkach znikomym statystycznie niejednorodnym podziale danych' (4.3) — same error. (8) 'różnice na poziomie pojedynczych punktów procentowych' (4.3) after stating differences of 0.000 — the differences are not at the level of percentage points. (9) 'w zbananowanym eksperymencie' repeated in section 4.3. — Correct each of these passages: replace 'zbananowanym' with 'ograniczonym' or 'prostym'; replace 'stoją w kontrze' with 'kontrastują'; replace 'nakładająco się' with 'nakładają się'; rewrite the broken clause about parameter space to 'przestrzeń parametrów jest na tyle niewielka, że nawet silnie odmiennych podziałów danych nie da się skutecznie wykorzystać do odsunięcia modelu globalnego od optimum'; replace 'silnej rozbieżności' with 'wyraźnej rozbieżności'; fix the 'nikodem statystycznie niejednorodnym' cases; correct the 'punktów procentowych' claim to match the actual magnitude of differences."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.2 states: 'Przejście do umiarkowanie heterogenicznego scenariusza o α = 0.01, 0.1, 1.0, 10.0, 100.0 prowadzi do istotnej stabilizacji. Dla FedAvg odchylenie standardowe na tym poziomie wynosi 0.0062'. From results.csv, std_dev=0.0062 corresponds to alpha=0.1, not to a generic alpha level. But the surrounding text tries to describe multiple alpha levels in sequence without distinguishing them clearly. Similarly, 'Rozrzut jest jeszcze mniejszy przy α = 0.01, 0.1, 1.0, 10.0, 100.0 (FedAvg: std.\\\\ 0.007, ...)' — 0.007 corresponds to alpha=1.0, and 'dla α w przedziale 0.01, 0.1, 1.0, 10.0, 100.0 wyniki stają się niemal deterministyczne' covers three distinct alpha levels. The paragraph tries to walk through alpha levels from low to high but the pointer expansions make it impossible to follow which alpha is being discussed at each point. — Restructure section 4.2 to discuss each alpha level as a distinct paragraph, using \\\\ref_ast pointers for the specific alpha value (e.g. 'α = \\\\ref_ast{fl_parameters.py:ALPHA_0_1}') rather than expanding to the full list. State the std_dev and mean accuracy for each level with its correct alpha value so the reader can follow the progression from most to least heterogeneous."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.3 claims that in the cited work (li2018federated) the best results were obtained for proximal parameter values 'znacznie przekraczających' (far exceeding) MU_MAX=1.0, which is the clip ceiling used by Adaptive FedProx (MU_MAX=1.0 in fl_parameters.py). If the best literature values truly exceed 1.0, then the clipping cap itself — not merely the scale factor — is a structural limitation that prevents Adaptive FedProx from ever using those optimal values, making this a more fundamental explanation for the null result than the one currently given. The text should explicitly identify the clipping ceiling as a methodological constraint and quantify which literature-reported optimal values fall outside [MU_MIN, MU_MAX]=[0.0, 1.0]. — Add a sentence in section 4.3 (or 4.2) acknowledging that MU_MAX=1.0 may itself be too restrictive, and identify which specific mu values reported by li2018federated exceed this ceiling, so the reader can distinguish between 'the scale factor is too small' and 'the cap is too low' as explanations for the null result."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.2 contains the claim 'stałe wartości parametru proksymalnego μ z dyskretnego zbioru kandydujących wartości są zbyt niewielkie w porównaniu z skalą gradientów w tym modelu.' This is an analytical assertion about why the proximal term had no effect. However, results.csv shows that FedProx with μ=1.0 (the maximum tested value, and not 'small' in absolute terms) produces identical results to μ=0.0 across all runs. The thesis explanation that μ values are 'too small' is contradicted by the fact that even μ=1.0 has no effect. The real issue — identified in the code analysis — is that the proximal term may be numerically inert due to the scale of weight differences in early training rounds with a linear model, or there is a code-level issue with how mu is passed. The thesis should not attribute the null result solely to small μ values when μ=1.0 also shows no effect. — Revise the explanation to acknowledge that even the largest tested μ value (1.0) produces no measurable difference, indicating the issue is not merely the magnitude of μ but potentially the interaction between the proximal term formulation and the model/data scale, or a code-level limitation. Reference the specific evidence: identical accuracies across all μ values including μ=1.0."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Porównanie metod na wykresach — Bezpośrednie porównanie adaptive_fedprox vs fedprox_fixed vs fedavg na wspólnych wykresach dla każdego poziomu α.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Resolved symbolic pointers expand to full lists throughout section 4.1 and 4.2, making the text unreadable. For example: 'przy alpha0.01, 0.1, 1.0, 10.0, 100.0' (repeated ~10 times) should read 'przy danym alpha' or 'przy tym poziomie alpha'. Similarly 'Dla ziarna 42, 123, 7, 999, 2024 przy alpha0.01, 0.1, 1.0, 10.0, 100.0 Adaptacyjny FedProx osiąga 0.986' lists all seeds and all alphas where only one specific value is meant. The section 'wartość stałego parametru proksymalnego 0.0, 0.001, 0.01, 0.1, 1.0' expands to list all mu values where a specific one is intended. 'dyskretnego zbioru wartości 0.0, 0.001, 0.01, 0.1, 1.0' in section 4.3 is acceptable only if the source paper (li2018federated) actually lists exactly those values. — Replace every expanded pointer list with either a single value (pointing to the specific alpha/seed/mu intended) or a general phrase (e.g. 'przy tym poziomie alpha', 'dla wszystkich badanych ziaren', 'z dyskretnego zbioru wartości parametru mu'). Do not expand pointers into full enumerations in the thesis text."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Multiple numbers in the thesis text contradict results.csv. (1) Section 4.1 states 'Adaptacyjny FedProx notuje 0.976, a FedAvg 0.966' for alpha=0.1, seed=42; results.csv gives 0.9757 and 0.9660, so '0.976' overstates the value by rounding up from 0.9757. (2) Section 4.2 states 'uśredniona dokładność 0.970' for FedAvg at the moderately heterogenic level; results.csv gives 0.9702 for alpha=0.1, but the text says this is for a different alpha level (implied by the surrounding context about 'umiarkowanie heterogenicznego scenariusza') which is ambiguous. (3) Section 4.1 says 'Adaptacyjny FedProx osiąga 0.986' for some scenario; results.csv shows 0.9853658 (alpha=1.0, seed=42), not 0.986. (4) In section 4.3, 'Adaptacyjny FedProx notuje 0.976, a FedAvg 0.966' — the same rounding issue as in (1). — Cross-check every number quoted in sections 4.1–4.3 against results.csv and correct all values to match. Use \\\\ref_csv pointers where possible so values stay in sync. Round consistently (e.g. three decimal places) and state the rounding convention."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Sections 4.2 and 4.3 contain numerous language errors: (1) 'W zbananowanym eksperymencie' (4.2) — 'zbananowanym' is not a Polish word; should be 'w zbanalizowanym' or more appropriately 'w prostym'/'w ograniczonym'. (2) 'Wyniki te stoją w kontrze do wyników' (4.2) — 'stoją w kontrze' is not idiomatic; should be 'Wyniki te kontrastują z wynikami' or 'Wyniki te są w sprzeczności z wynikami'. (3) 'krzywe przebiegają niemal nakładająco się' (4.1) — 'nakładająco się' is not a valid Polish adverb; should be 'nakładają się'. (4) 'przestrzeń parametrów jest wystarczająco niewielka, by nawet silnie odmiennych podziałów danych nie dało się skutecznie użyć do wyprowadzenia modelu globalnego daleko od optimum' (4.2) — grammatically broken; the clause structure is incoherent. (5) 'lokalne optymalizacje nie zdążą osiągnąć silnej rozbieżności' (4.2) — 'silnej rozbieżności' is an odd collocation; better 'wyraźnej rozbieżności'. (6) 'przy znikomym statystycznie niejednorodnym podziale danych' (4.3) — should be 'przy znikomej statystycznej niejednorodności podziału danych'. (7) 'W warunkach znikomym statystycznie niejednorodnym podziale danych' (4.3) — same error. (8) 'różnice na poziomie pojedynczych punktów procentowych' (4.3) after stating differences of 0.000 — the differences are not at the level of percentage points. (9) 'w zbananowanym eksperymencie' repeated in section 4.3. — Correct each of these passages: replace 'zbananowanym' with 'ograniczonym' or 'prostym'; replace 'stoją w kontrze' with 'kontrastują'; replace 'nakładająco się' with 'nakładają się'; rewrite the broken clause about parameter space to 'przestrzeń parametrów jest na tyle niewielka, że nawet silnie odmiennych podziałów danych nie da się skutecznie wykorzystać do odsunięcia modelu globalnego od optimum'; replace 'silnej rozbieżności' with 'wyraźnej rozbieżności'; fix the 'nikodem statystycznie niejednorodnym' cases; correct the 'punktów procentowych' claim to match the actual magnitude of differences."
+          ]
+        },
+        {
+          "task_id": "V3_4",
+          "issues": [
+            "Section 4.3 claims that in the cited work (li2018federated) the best results were obtained for proximal parameter values 'znacznie przekraczających' (far exceeding) MU_MAX=1.0, which is the clip ceiling used by Adaptive FedProx (MU_MAX=1.0 in fl_parameters.py). If the best literature values truly exceed 1.0, then the clipping cap itself — not merely the scale factor — is a structural limitation that prevents Adaptive FedProx from ever using those optimal values, making this a more fundamental explanation for the null result than the one currently given. The text should explicitly identify the clipping ceiling as a methodological constraint and quantify which literature-reported optimal values fall outside [MU_MIN, MU_MAX]=[0.0, 1.0]. — Add a sentence in section 4.3 (or 4.2) acknowledging that MU_MAX=1.0 may itself be too restrictive, and identify which specific mu values reported by li2018federated exceed this ceiling, so the reader can distinguish between 'the scale factor is too small' and 'the cap is too low' as explanations for the null result."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski — Odpowiedź na tezę, pozycjonowanie wyników względem literatury, ograniczenia i kierunki dalszych badań.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=42:value}: Row selector 'fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=42' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;seed=42, fedavg+test_accuracy@alpha=0.01;seed=42, fedavg+test_accuracy@alpha=100.0;seed=42.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=7:value}: Row selector 'fedavg+test_accuracy@alpha=0.01;mu=0.0;seed=7' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;seed=7, fedavg+test_accuracy@alpha=0.01;seed=7, fedavg+test_accuracy@alpha=100.0;seed=7.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=100.0;mu=0.0;seed=42:value}: Row selector 'fedavg+test_accuracy@alpha=100.0;mu=0.0;seed=42' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=100.0;seed=42, fedavg+test_accuracy@alpha=10.0;seed=42, fedavg+test_accuracy@alpha=1.0;seed=42."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+test_accuracy:value}: 0.9483762472548325 -> 0.9505030985518483",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=7:value}: 0.9702970297029703 -> 0.9752475247524752",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.9483762472548326 -> 0.9505030985518484"
+          ],
+          "sections": [
+            1,
+            2
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:adaptive_fedprox+final_accuracy_std:value}: 0.06374813430819422 -> 0.06372249754823438",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}: 0.9505030985518483 -> 0.9503079677261835",
+            "\\ref_csv{results.csv:fedavg+test_accuracy:value}: 0.9505030985518483 -> 0.9503079677261835",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=7:value}: 0.9752475247524752 -> 0.9801980198019802",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.9505030985518484 -> 0.9503958984207811"
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:adaptive_fedprox+final_accuracy_std:value}: 0.06372249754823438 -> 0.06397471467719483",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}: 0.9503079677261835 -> 0.9501147310112077",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.9503958984207811 -> 0.9503649075531129"
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Podsumowanie i weryfikacja tezy — Czy adaptacyjne μ_t potwierdza hipotezę; podsumowanie głównych wyników liczbowych.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W §5.1 podano Test Accuracy 0.951 dla każdej z trzech metod (adaptacyjny FedProx, FedAvg i FedProx ze stałym μ), lecz results.csv zawiera wartości 0.9505 (adaptive_fedprox i fedavg) oraz 0.9484 (fedprox_fixed, std_dev=0.1189, 155 runs — wszystkie μ niezerowe). Różnica 0.0021 między adaptacyjnym FedProx a FedProx ze stałym μ jest widoczna w danych, mimo że tekst zaprzecza każdej różnicy. Jednocześnie w §5.3 ('wszystkie trzy badane metody … notują dokładność poniżej 52.83±1.26') i w innym miejscu §5.2 ('dokładność przekracza 0.951 niezależnie od metody') tekst sprzecznie podaje, że 0.951 to wartość przekraczana przez wszystkie metody — podczas gdy fedprox_fixed (0.9484) jest poniżej 0.951. — Przytoczyć dokładne wartości z \\ref_csv{results}: adaptacyjny FedProx i FedAvg osiągają \\ref_csv{…} (0.9505), FedProx ze stałym μ — \\ref_csv{…} (0.9484). Stwierdzić, że różnica adaptacyjny–stały wynosi 0.0021, mieści się w rozrzucie odchylenia standardowego między powtórzeniami i jest statystycznie nierozstrzygalna, lecz nie jest zerowa. Poprawić także zdanie w §5.2 'dokładność przekracza 0.951 niezależnie od metody' na 'dokładność wszystkich metod mieści się w okolicach 0.95' lub 'bliska 0.95'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W §5.1 ('Przy najbardziej ekstremalnej niejednorodności (Dirichlet alpha = 0.01, 0.1, 1.0, 10.0, 100.0)') oraz w §5.2 ('przy wartościach $\\alpha$ z zakresu 0.01, 0.1, 1.0, 10.0, 100.0') myląco wymieniono wszystkie pięć wartości alpha w nawiasie po sformułowaniu 'najbardziej ekstremalnej niejednorodności', sugerując, że chodzi o wszystkie poziomy. Najbardziej ekstremalna niejednorodność to wyłącznie alpha = 0.01. — W §5.1 zastąpić przez 'Przy najbardziej ekstremalnej niejednorodności (Dirichlet alpha = 0.01) wszystkie trzy metody…' — i ewentualnie dodać osobne zdanie o pozostałych poziomach. W §5.2 zastąpić '(z zakresu 0.01, 0.1, 1.0, 10.0, 100.0)' przez 'z zakresu od 0.01 do 100.0'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 5.1 states 'Wyniki eksperymentu nie dostarczają wystarczających dowodów na to, by uznać hipotezę o wyższości adaptacyjnego μ_t za potwierdzoną' and later 'nie wymaga ręcznego strojenia parametru μ, a uzyskana dokładność jest co najmniej porównywalna z obiema metodami odniesienia.' However, the results.csv shows that FedProx with every tested μ value (including μ=1.0) produces byte-identical accuracy to FedAvg across all 25 runs (5 α × 5 seeds). The adaptive FedProx also produces identical results to FedAvg. This means FedProx is not being tested as a distinct method at all — only FedAvg is effectively evaluated. The thesis claims the adaptive FedProx is 'at least comparable' to FedProx with fixed μ, but both are producing the same results as FedAvg, so this comparison is vacuous. The text does not acknowledge that the experimental setup failed to differentiate the proximal methods from the baseline, which is a fundamental methodological failure rather than a simple 'inconclusive' outcome. — Section 5.1 must explicitly state that all three methods produced identical results across every experimental condition, indicating that the proximal regularization mechanism (whether fixed or adaptive) had no measurable effect. This is not merely an 'inconclusive' hypothesis test but evidence that the experimental setup failed to activate the proximal term. The conclusion about adaptive FedProx being 'at least comparable' cannot be drawn from results where all methods are identical — this requires a working implementation where FedProx actually differs from FedAvg."
+          ]
+        },
+        {
+          "task_id": "V3_5",
+          "issues": [
+            "Section 5.1 states 'FedProx ze stałym μ — 0.950' and 'Różnica między adaptacyjnym FedProx a FedProx ze stałym μ jest niezerowa', but results.csv shows adaptive_fedprox mean accuracy = 0.9503079677261835 (n_runs=30) and fedprox_fixed = 0.9503958984207811 (n_runs=155). The difference is 8.79e-05, which rounds to 0.000, not merely 'nonzero' — it is numerically zero at any meaningful precision. Characterising the difference as 'niezerowa' (nonzero) is misleading because it implies a substantive distinction between the methods, whereas the actual difference is three orders of magnitude smaller than the standard deviation (~0.064). — Replace 'Różnica między adaptacyjnym FedProx a FedProx ze stałym μ jest niezerowa, lecz mieści się w granicach odchylenia standardowego' with a statement that the difference is approximately 0.0001 (or numerically negligible / at the level of floating-point precision), well within the standard deviation, rather than merely 'nonzero'. Do not type the exact number — use the appropriate \\ref_csv or \\ref_ast pointer."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Porównanie z istniejącymi metodami — Pozycjonowanie uzyskanych wyników względem metod z literatury (FedAvg, SCAFFOLD, Kuramoto-FedAvg) w kontekście dokładności i stabilności.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "The conclusions chapter does not adequately discuss why the experiment produced a null result given what the literature predicts. The abstract classifies the hypothesis as 'nierozstrzygnięta' (unresolved), but the conclusions do not engage with morafah2022rethinking's finding that Dirichlet partitioning produces near-IID behavior (explaining why heterogeneity-aware methods show no difference), nor with the possibility that the linear model on 10 features is too simple for the proximal term to matter. The limitation is mentioned briefly but not connected to the literature's predictions. — Expand section 5.2 to explicitly connect the null result to: (1) morafah2022rethinking showing Dirichlet α≥0.1 may not create severe enough heterogeneity to differentiate FedProx from FedAvg; (2) the linear model with 10 features having limited capacity for client drift to manifest; (3) the possibility that the proximal term's benefit emerges primarily with deep non-convex models as shown by li2018federated on LSTM and CNN architectures."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W §5.1 podano Test Accuracy 0.951 dla każdej z trzech metod (adaptacyjny FedProx, FedAvg i FedProx ze stałym μ), lecz results.csv zawiera wartości 0.9505 (adaptive_fedprox i fedavg) oraz 0.9484 (fedprox_fixed, std_dev=0.1189, 155 runs — wszystkie μ niezerowe). Różnica 0.0021 między adaptacyjnym FedProx a FedProx ze stałym μ jest widoczna w danych, mimo że tekst zaprzecza każdej różnicy. Jednocześnie w §5.3 ('wszystkie trzy badane metody … notują dokładność poniżej 52.83±1.26') i w innym miejscu §5.2 ('dokładność przekracza 0.951 niezależnie od metody') tekst sprzecznie podaje, że 0.951 to wartość przekraczana przez wszystkie metody — podczas gdy fedprox_fixed (0.9484) jest poniżej 0.951. — Przytoczyć dokładne wartości z \\ref_csv{results}: adaptacyjny FedProx i FedAvg osiągają \\ref_csv{…} (0.9505), FedProx ze stałym μ — \\ref_csv{…} (0.9484). Stwierdzić, że różnica adaptacyjny–stały wynosi 0.0021, mieści się w rozrzucie odchylenia standardowego między powtórzeniami i jest statystycznie nierozstrzygalna, lecz nie jest zerowa. Poprawić także zdanie w §5.2 'dokładność przekracza 0.951 niezależnie od metody' na 'dokładność wszystkich metod mieści się w okolicach 0.95' lub 'bliska 0.95'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W §5.1 ('Przy najbardziej ekstremalnej niejednorodności (Dirichlet alpha = 0.01, 0.1, 1.0, 10.0, 100.0)') oraz w §5.2 ('przy wartościach $\\alpha$ z zakresu 0.01, 0.1, 1.0, 10.0, 100.0') myląco wymieniono wszystkie pięć wartości alpha w nawiasie po sformułowaniu 'najbardziej ekstremalnej niejednorodności', sugerując, że chodzi o wszystkie poziomy. Najbardziej ekstremalna niejednorodność to wyłącznie alpha = 0.01. — W §5.1 zastąpić przez 'Przy najbardziej ekstremalnej niejednorodności (Dirichlet alpha = 0.01) wszystkie trzy metody…' — i ewentualnie dodać osobne zdanie o pozostałych poziomach. W §5.2 zastąpić '(z zakresu 0.01, 0.1, 1.0, 10.0, 100.0)' przez 'z zakresu od 0.01 do 100.0'."
+          ]
+        },
+        {
+          "task_id": "V3_5",
+          "issues": [
+            "W §5.2 niekonsekwentnie stosowany jest Format cytowań: odnośniki do tabel używają składni \\cite{key} (poprawnie), ale liczby z prac cytowane są z surowym formatem nawiasowym zamiast \\ref_lit{key}. Przykłady błędów w tekście: 'o 22% [li2018federated]' (3 wystąpienia w §5.2), '98.4 [suleiman2024optimisation]', '98.2 [suleiman2024optimisation]', '98.5 [suleiman2024optimisation]', '52.9 [suleiman2024optimisation]', '52.2 [suleiman2024optimisation]', '71.78± 0.66 [tastan2024fedpews]', '72.27± 0.88 [tastan2024fedpews]', '71.83± 0.24 [tastan2024fedpews]', '52.83± 1.26 [tastan2024fedpews]', '53.05± 0.60 [tastan2024fedpews]', '51.28± 1.03 [tastan2024fedpews]', '20 [muhebwa2025kuramotofeda]', '10 [muhebwa2025kuramotofeda]', '32.12 [guo2025distributed]', '507.81 [guo2025distributed]', '1 [zaccone2025limits]'. W §5.3 analogiczny błąd: '52.83± 1.26 [tastan2024fedpews]'. — W każdej z powyższych sekcji zastąpić format '[key]' odpowiednim odnośnikiem \\ref_lit{key}, tak aby liczba w tekście była pointrem do wartości zgłoszonej w pracy literackiej. Upewnić się, że \\cite{key} ( cytowanie tekstu ) i \\ref_lit{key} ( cytowanie wartości liczbowej ) są używane konsekwentnie w całym rozdziale."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ograniczenia i kierunki dalszych badań — Jednomodulowy model, syntetyczne dane, brak frameworków FL; propozycje rozszerzeń: większe modele, rzeczywiste zbiory danych, asynchroniczna federacja.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Section 5.3 contains the non-existent Polish word 'cunggerminowałoby' (should be 'ugruntowałoby' or better 'pozwoliłoby') and 'Po trzcie' (missing 'e' — should be 'Po trzecie'). Also 'wyjmuje daleko poza' is not idiomatic Polish; the correct phrasing is 'wyjmuje daleko poza ramy' or simply 'wykracza daleko poza'. — Replace 'cunggerminowałoby' with 'pozwoliłoby', 'Po trzcie' with 'Po trzecie', and 'wyjmuje daleko poza symulacyjne ramy' with 'wykracza daleko poza symulacyjne ramy'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W §5.1 średnia dokładność podana jest jako 0.951 dla adaptacyjnego FedProx i 0.948 dla FedAvg oraz FedProx ze stałym μ, ale z wyników odczytujemy adaptive_fedprox = 0.9505 i fedavg = 0.9484, co po zaokrągleniu do trzech miejsc daje 0.951 (dla 0.9505) i 0.948 (dla 0.9484) — wartości w tekście są w porządku co do zaokrąglenia, jednak różnica adaptive vs fixed (0.9505 − 0.9484 = 0.0021) jest pomijalna; to jest spójne z hipotezą nierozstrzygniętą i nie wymaga korekty liczbowej. Brak jednak w §5.1 jawnego stwierdzenia, że frakcja odpadających klientów wynosi 0.5, mimo że weryfikacja tezy odnosi się do warunków z tezy; w sekcji 5.1 jest \"0.5 frakcji udziału klientów w każdej rundzie\", podczas gdy w sekcji 5.3 \"frakcja 0.3 jest stała i losowa\" — niespójność co do frakcji odpadania. — Ujednolicić informację o frakcji odpadania klientów między §5.1 i §5.3 — sprawdzić wartość z fl_parameters.py i użyć jej konsekwentnie w obu sekcjach; jeśli frakcja udziału (C=0.5) oznacza, że 50% klientów odpadnie, to \"frakcja 0.3\" w §5.3 jest błędna i powinna zostać poprawiona na 0.5."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "W §5.1 podano Test Accuracy 0.951 dla każdej z trzech metod (adaptacyjny FedProx, FedAvg i FedProx ze stałym μ), lecz results.csv zawiera wartości 0.9505 (adaptive_fedprox i fedavg) oraz 0.9484 (fedprox_fixed, std_dev=0.1189, 155 runs — wszystkie μ niezerowe). Różnica 0.0021 między adaptacyjnym FedProx a FedProx ze stałym μ jest widoczna w danych, mimo że tekst zaprzecza każdej różnicy. Jednocześnie w §5.3 ('wszystkie trzy badane metody … notują dokładność poniżej 52.83±1.26') i w innym miejscu §5.2 ('dokładność przekracza 0.951 niezależnie od metody') tekst sprzecznie podaje, że 0.951 to wartość przekraczana przez wszystkie metody — podczas gdy fedprox_fixed (0.9484) jest poniżej 0.951. — Przytoczyć dokładne wartości z \\ref_csv{results}: adaptacyjny FedProx i FedAvg osiągają \\ref_csv{…} (0.9505), FedProx ze stałym μ — \\ref_csv{…} (0.9484). Stwierdzić, że różnica adaptacyjny–stały wynosi 0.0021, mieści się w rozrzucie odchylenia standardowego między powtórzeniami i jest statystycznie nierozstrzygalna, lecz nie jest zerowa. Poprawić także zdanie w §5.2 'dokładność przekracza 0.951 niezależnie od metody' na 'dokładność wszystkich metod mieści się w okolicach 0.95' lub 'bliska 0.95'."
+          ]
+        },
+        {
+          "task_id": "V3_5",
+          "issues": [
+            "W §5.2 niekonsekwentnie stosowany jest Format cytowań: odnośniki do tabel używają składni \\cite{key} (poprawnie), ale liczby z prac cytowane są z surowym formatem nawiasowym zamiast \\ref_lit{key}. Przykłady błędów w tekście: 'o 22% [li2018federated]' (3 wystąpienia w §5.2), '98.4 [suleiman2024optimisation]', '98.2 [suleiman2024optimisation]', '98.5 [suleiman2024optimisation]', '52.9 [suleiman2024optimisation]', '52.2 [suleiman2024optimisation]', '71.78± 0.66 [tastan2024fedpews]', '72.27± 0.88 [tastan2024fedpews]', '71.83± 0.24 [tastan2024fedpews]', '52.83± 1.26 [tastan2024fedpews]', '53.05± 0.60 [tastan2024fedpews]', '51.28± 1.03 [tastan2024fedpews]', '20 [muhebwa2025kuramotofeda]', '10 [muhebwa2025kuramotofeda]', '32.12 [guo2025distributed]', '507.81 [guo2025distributed]', '1 [zaccone2025limits]'. W §5.3 analogiczny błąd: '52.83± 1.26 [tastan2024fedpews]'. — W każdej z powyższych sekcji zastąpić format '[key]' odpowiednim odnośnikiem \\ref_lit{key}, tak aby liczba w tekście była pointrem do wartości zgłoszonej w pracy literackiej. Upewnić się, że \\cite{key} ( cytowanie tekstu ) i \\ref_lit{key} ( cytowanie wartości liczbowej ) są używane konsekwentnie w całym rozdziale."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V3_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/comparison_0_1.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/comparison_1_0.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/comparison_10_0.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/comparison_0_01.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/comparison_100_0.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/bar_chart_final_accuracy.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:fl_parameters.py": {
+      "type": "I",
+      "members": {
+        "fl_parameters.py": "P",
+        "synthetic_data.py": "C",
+        "local_model.py": "C",
+        "fl_engine.py": "C",
+        "adaptive_prox.py": "C",
+        "experiment.py": "C",
+        "figures.py": "C"
+      },
+      "spec": {
+        "import": "fl_parameters",
+        "symbols": {
+          "N_ROUNDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_REPETITIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "tuple[int, ...]"
+          },
+          "N_CLIENTS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "CLIENT_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "LOCAL_EPOCHS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "LOCAL_LR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "N_FEATURES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_CLASSES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_SAMPLES_TOTAL": {
+            "kind": "const",
+            "type": "int"
+          },
+          "STRAGGLER_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ALPHA_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "MU_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "MU_MIN": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MU_MAX": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MU_SCALE_FACTOR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          },
+          "METHOD_NAMES": {
+            "kind": "const",
+            "type": "list[str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Holds all research parameters for the federated learning experiment: experiment constants, Dirichlet heterogeneity factor levels, FedProx mu values, adaptive proximal scaling and bounds, smoke overrides, and human-readable labels for metrics and methods.\"\"\"\n\n\nN_ROUNDS: int = 50\nN_REPETITIONS: int = 5\nSEEDS: tuple[int, ...] = (42, 123, 7, 999, 2024)\nN_CLIENTS: int = 20\nCLIENT_FRACTION: float = 0.5\nLOCAL_EPOCHS: int = 5\nLOCAL_LR: float = 0.01\nN_FEATURES: int = 10\nN_CLASSES: int = 3\nN_SAMPLES_TOTAL: int = 1000\nSTRAGGLER_FRACTION: float = 0.3\nALPHA_LEVELS: list[float] = [0.01, 0.1, 1.0, 10.0, 100.0]\nMU_LEVELS: list[float] = [0.0, 0.001, 0.01, 0.1, 1.0]\nMU_MIN: float = 0.0\nMU_MAX: float = 1.0\nMU_SCALE_FACTOR: float = 0.5\nSMOKE_OVERRIDES: dict[str, int] = {'N_ROUNDS': 10, 'N_REPETITIONS': 2, 'N_SAMPLES_TOTAL': 300}\nLABELS: dict[str, str] = {'test_accuracy': 'Test Accuracy', 'final_accuracy_std': 'Final Accuracy Std Dev', 'adaptive_fedprox': 'Adaptive FedProx', 'fedprox_fixed': 'FedProx (Fixed mu)', 'fedavg': 'FedAvg', 'alpha': 'Dirichlet alpha', 'mu': 'Proximal Parameter mu'}\nMETHOD_NAMES: list[str] = ['fedavg', 'fedprox_fixed', 'adaptive_fedprox']\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:synthetic_data.py": {
+      "type": "I",
+      "members": {
+        "synthetic_data.py": "P",
+        "experiment.py": "C",
+        "tests/test_synthetic_data.py": "T"
+      },
+      "spec": {
+        "import": "synthetic_data",
+        "symbols": {
+          "generate_data": {
+            "kind": "func",
+            "params": [
+              "n_features",
+              "n_classes",
+              "n_samples"
+            ],
+            "required": [
+              "n_features",
+              "n_classes",
+              "n_samples"
+            ]
+          },
+          "partition_dirichlet": {
+            "kind": "func",
+            "params": [
+              "X",
+              "y",
+              "n_clients",
+              "alpha"
+            ],
+            "required": [
+              "X",
+              "y",
+              "n_clients",
+              "alpha"
+            ]
+          }
+        },
+        "uses": {
+          "fl_parameters.py": [
+            "N_CLASSES",
+            "N_FEATURES",
+            "N_SAMPLES_TOTAL"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "random"
+        ],
+        "interface": "\"\"\"Generates a synthetic multi-class logistic-regression dataset and partitions it across clients using a Dirichlet distribution to control the degree of statistical heterogeneity.\"\"\"\n\n\nimport numpy as np\nfrom random import Random\nfrom fl_parameters import N_CLASSES, N_FEATURES, N_SAMPLES_TOTAL\n\n\ndef generate_data(n_features: int, n_classes: int, n_samples: int) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generates a synthetic multi-class classification dataset whose class-conditional distributions are Gaussian with distinct class centers, making logistic regression a well-suited model. Each class center is a vector of length n_features drawn independently from a standard normal distribution using a Random(n_classes) seeded PRNG, so two calls with the same n_classes produce identical class centers regardless of other state. Feature vectors are drawn from N(center_c, I) where center_c is the center of the assigned class and I is the identity matrix. Samples are assigned to classes uniformly at random (equal class proportions), and the full dataset is shuffled. Returns (X, y) where X is a float64 array of shape (n_samples, n_features) and y is an int64 array of shape (n_samples,) with values in [0, n_classes-1]. Edge case: n_samples < n_classes may produce classes with very few samples but will not raise an error.\"\"\"\n    ...\n\n\ndef partition_dirichlet(X: np.ndarray, y: np.ndarray, n_clients: int, alpha: float) -> list[tuple[np.ndarray, np.ndarray]]:\n    \"\"\"Partitions a dataset across n_clients clients using a Dirichlet distribution with concentration parameter alpha to control statistical heterogeneity. For each class, the indices of samples belonging to that class are permuted and then split into n_clients contiguous blocks, where block sizes are determined by sampling proportions from Dirichlet([alpha] * n_clients). Each client receives all samples of every class assigned to its block, producing a heterogeneous local distribution whose skew increases as alpha decreases. When alpha approaches zero, the partition becomes highly non-IID (most data concentrated on a few clients); when alpha is large, the partition approaches a uniform (IID) split. Returns a list of length n_clients where each element is a tuple (X_i, y_i) with X_i of shape (n_i, n_features), y_i of shape (n_i,), and n_i the number of samples for that client (may be zero if the Dirichlet draw assigns an extremely small proportion). If n_i is zero, X_i has shape (0, n_features) and y_i has shape (0,). The union of all client subsets covers every sample in the input exactly once. Deterministic given the same numpy random state.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:local_model.py": {
+      "type": "I",
+      "members": {
+        "local_model.py": "P",
+        "fl_engine.py": "C",
+        "adaptive_prox.py": "C",
+        "tests/test_local_model.py": "T",
+        "experiment.py": "C"
+      },
+      "spec": {
+        "import": "local_model",
+        "symbols": {
+          "DEFAULT_LOCAL_EPOCHS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_LOCAL_LR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "WEIGHTS_ROWS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "WEIGHTS_COLS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "LogisticModel": {
+            "kind": "class"
+          },
+          "LogisticModel.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "weights"
+            ],
+            "required": []
+          },
+          "LogisticModel.forward": {
+            "kind": "method",
+            "params": [
+              "self",
+              "X"
+            ],
+            "required": [
+              "X"
+            ]
+          },
+          "LogisticModel.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "X"
+            ],
+            "required": [
+              "X"
+            ]
+          },
+          "LogisticModel.loss": {
+            "kind": "method",
+            "params": [
+              "self",
+              "X",
+              "y",
+              "weights"
+            ],
+            "required": [
+              "X",
+              "y"
+            ]
+          },
+          "LogisticModel.weights": {
+            "kind": "attr"
+          },
+          "train_local": {
+            "kind": "func",
+            "params": [
+              "model",
+              "X",
+              "y",
+              "local_epochs",
+              "lr",
+              "global_weights",
+              "mu"
+            ],
+            "required": [
+              "model",
+              "X",
+              "y"
+            ]
+          }
+        },
+        "uses": {
+          "fl_parameters.py": [
+            "N_CLASSES",
+            "N_FEATURES"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements multinomial logistic regression (weights + bias, softmax, cross-entropy loss) and a local SGD training loop with an optional FedProx proximal regularization term.\"\"\"\n\n\nimport numpy as np\nfrom fl_parameters import N_FEATURES, N_CLASSES\n\n\nDEFAULT_LOCAL_EPOCHS: int = 5\nDEFAULT_LOCAL_LR: float = 0.01\nWEIGHTS_ROWS: int = N_FEATURES + 1\nWEIGHTS_COLS: int = N_CLASSES\n\n\nclass LogisticModel:\n    \"\"\"Multinomial logistic regression model with a weight matrix and bias vector, supporting forward pass (logits), prediction (argmax), and cross-entropy loss computation. All parameters are stored as numpy arrays of shape (n_features+1, n_classes) where the last row of the weight matrix encodes the bias and is shared with the bias attribute.\"\"\"\n    weights: np.ndarray  # shape (n_features+1, n_classes), last row is bias, initialised to zeros\n\n    def __init__(self, weights: np.ndarray = None):\n        \"\"\"Initialises the logistic model. If weights is provided (shape (n_features+1, n_classes)), it is used directly and stored as a float64 copy. If weights is None, initialises all weights to zeros. The last row is treated as the bias term.\"\"\"\n        ...\n\n    def forward(self, X: np.ndarray) -> np.ndarray:\n        \"\"\"Computes the raw logits (no softmax) for input data X of shape (n_samples, n_features). Returns an array of shape (n_samples, n_classes). The bias row is appended internally to each input row before the matrix product. For empty X, returns an empty array of shape (0, n_classes).\"\"\"\n        ...\n\n    def predict(self, X: np.ndarray) -> np.ndarray:\n        \"\"\"Predicts class labels for input data X by taking the argmax of the logits returned by forward. Returns an integer array of shape (n_samples,) with values in [0, n_classes). Ties are broken by taking the lowest index.\"\"\"\n        ...\n\n    def loss(self, X: np.ndarray, y: np.ndarray, weights: np.ndarray = None) -> float:\n        \"\"\"Computes the mean cross-entropy loss over all samples. If weights is provided (shape (n_features+1, n_classes)), uses those weights; otherwise uses self.weights. For numerical stability, a small epsilon is added inside the log. Returns a float in [0, +inf). For empty X or y, returns 0.0.\"\"\"\n        ...\n\n\ndef train_local(model: LogisticModel, X: np.ndarray, y: np.ndarray, local_epochs: int = DEFAULT_LOCAL_EPOCHS, lr: float = DEFAULT_LOCAL_LR, global_weights: np.ndarray = None, mu: float = 0.0) -> np.ndarray:\n    \"\"\"Trains the model on local data (X, y) using full-batch gradient descent for the given number of local epochs at the specified learning rate. If global_weights is not None and mu is positive, a FedProx proximal regularization term mu/2 * ||w - w_global||^2 is added to the loss and its gradient is included in each update step (this is the FedProx algorithm). If mu is 0.0, the method reduces to standard local SGD (FedAvg). The proximal term is only applied when both global_weights is not None and mu > 0. Returns the updated weight matrix of shape (n_features+1, n_classes), where the last row is the bias vector. The model's internal weights are updated in place and also returned. If X is empty or y is empty, returns the current weights unchanged. Deterministic given fixed weights, data, and learning rate.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": [
+        "experiment.py"
+      ]
+    },
+    "I:server.py": {
+      "type": "I",
+      "members": {
+        "server.py": "P",
+        "fl_engine.py": "C",
+        "adaptive_prox.py": "C",
+        "tests/test_server.py": "T"
+      },
+      "spec": {
+        "import": "server",
+        "symbols": {
+          "select_clients": {
+            "kind": "func",
+            "params": [
+              "n_clients",
+              "fraction",
+              "rng"
+            ],
+            "required": [
+              "n_clients",
+              "fraction",
+              "rng"
+            ]
+          },
+          "select_stragglers": {
+            "kind": "func",
+            "params": [
+              "active_clients",
+              "fraction",
+              "rng"
+            ],
+            "required": [
+              "active_clients",
+              "fraction",
+              "rng"
+            ]
+          },
+          "aggregate": {
+            "kind": "func",
+            "params": [
+              "client_weights",
+              "client_sizes"
+            ],
+            "required": [
+              "client_weights",
+              "client_sizes"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Server-side aggregation logic for federated learning: client sampling, straggler selection, and weighted FedAvg averaging of client model weight matrices.\"\"\"\n\n\nimport numpy as np\n\n\ndef select_clients(n_clients: int, fraction: float, rng: np.random.Generator) -> list[int]:\n    \"\"\"Samples a subset of client indices without replacement, simulating partial participation in a communication round. Returns a sorted list of len(round(fraction * n_clients)) distinct integers in [0, n_clients). Deterministic when called with the same rng state. If fraction == 1.0, returns list(range(n_clients)). If n_clients == 0, returns an empty list. Raises ValueError if fraction is outside (0, 1].\"\"\"\n    ...\n\n\ndef select_stragglers(active_clients: list[int], fraction: float, rng: np.random.Generator) -> list[int]:\n    \"\"\"Selects a random subset of the given active clients that become stragglers (fail to complete local training) in the current round. Returns an unsorted list of floor(fraction * len(active_clients)) indices drawn from active_clients without replacement. Deterministic when called with the same rng state. If fraction == 0.0, returns an empty list (no stragglers). If active_clients is empty, returns an empty list. Raises ValueError if fraction is outside [0, 1).\"\"\"\n    ...\n\n\ndef aggregate(client_weights: list[np.ndarray], client_sizes: list[int]) -> np.ndarray:\n    \"\"\"Computes the size-weighted average of client weight matrices (FedAvg). Each element of client_weights is a 2-D np.ndarray of shape (n_features + 1, n_classes) representing one client's locally trained weight matrix (weights and bias stacked); client_sizes[i] is the number of local samples for client i. Internally flattens each matrix, computes the weighted average over the flattened vectors using client_sizes as weights, then reshapes the result back to the original 2-D shape (n_features + 1, n_classes). Returns a single np.ndarray of that shape. When sum(client_sizes) == 0 (all client sizes are zero), the function does not raise an error; instead it returns a zero matrix of the same shape as client_weights[0]. Raises ValueError if client_weights and client_sizes have different lengths or if client_weights is empty.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:fl_engine.py": {
+      "type": "I",
+      "members": {
+        "fl_engine.py": "P",
+        "experiment.py": "C",
+        "tests/test_fl_engine.py": "T"
+      },
+      "spec": {
+        "import": "fl_engine",
+        "symbols": {
+          "run_federation": {
+            "kind": "func",
+            "params": [
+              "mu_value",
+              "client_data",
+              "X_test",
+              "y_test",
+              "seed"
+            ],
+            "required": [
+              "mu_value",
+              "client_data",
+              "X_test",
+              "y_test",
+              "seed"
+            ]
+          }
+        },
+        "uses": {
+          "fl_parameters.py": [
+            "CLIENT_FRACTION",
+            "LOCAL_EPOCHS",
+            "LOCAL_LR",
+            "N_CLIENTS",
+            "N_ROUNDS",
+            "STRAGGLER_FRACTION"
+          ],
+          "local_model.py": [
+            "LogisticModel",
+            "train_local"
+          ],
+          "server.py": [
+            "aggregate",
+            "select_clients",
+            "select_stragglers"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Orchestrates the federated learning simulation loop for FedAvg (mu=0) and FedProx with fixed mu, managing client selection, straggler simulation, local training, aggregation, and per-round test accuracy tracking.\"\"\"\n\n\nimport numpy as np\nfrom fl_parameters import N_ROUNDS, N_CLIENTS, CLIENT_FRACTION, LOCAL_EPOCHS, LOCAL_LR, STRAGGLER_FRACTION\nfrom local_model import LogisticModel, train_local\nfrom server import select_clients, select_stragglers, aggregate\n\n\ndef run_federation(mu_value: float, client_data: list[tuple[np.ndarray, np.ndarray]], X_test: np.ndarray, y_test: np.ndarray, seed: int) -> dict[str, list[float] | np.ndarray | str]:\n    \"\"\"Runs one complete federated learning simulation for N_ROUNDS communication rounds using either FedAvg (mu_value==0) or FedProx with a fixed mu_value > 0. Initialises the global model with zero weights (LogisticModel with no argument), then for each of the N_ROUNDS rounds: (1) selects a random subset of CLIENT_FRACTION of clients via select_clients, (2) selects STRAGGLER_FRACTION of those active clients to fail via select_stragglers, (3) runs train_local on each non-straggler client's data with the given mu_value as the FedProx proximal parameter, passing global_weights from the current model so that the proximal term is applied when mu_value > 0, (4) aggregates updated weights from successful clients using size-weighted averaging via aggregate, (5) evaluates test accuracy on the provided X_test, y_test using the current global model via predict and comparison to y_test, and (6) records the per-round accuracy. Uses a numpy Generator seeded with the provided seed for all select_clients and select_stragglers calls so that two calls with the same seed and data produce identical results. Returns a dict with exactly three keys: 'method' mapping to a string — 'fedavg' when mu_value is 0, 'fedprox_fixed' when mu_value > 0 — identifying the FL method used; 'test_accuracies' mapping to a list of N_ROUNDS floats each in [0.0, 1.0] representing the test accuracy after each communication round; and 'final_weights' mapping to a numpy array of shape (n_features+1, n_classes) containing the final global model weights after the last round. Edge cases: if all selected clients become stragglers in a round (the non-straggler set is empty), the global model weights are not updated for that round and the test accuracy is recorded using the previous round's model; if all rounds have every client as a straggler, the returned final_weights are the initial zero-weight matrix and test_accuracies reflects the untrained model's accuracy throughout.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:adaptive_prox.py": {
+      "type": "I",
+      "members": {
+        "adaptive_prox.py": "P",
+        "experiment.py": "C",
+        "tests/test_adaptive_prox.py": "T"
+      },
+      "spec": {
+        "import": "adaptive_prox",
+        "symbols": {
+          "compute_mu_adaptive": {
+            "kind": "func",
+            "params": [
+              "global_weights",
+              "client_weights_list",
+              "client_sizes_list"
+            ],
+            "required": [
+              "global_weights",
+              "client_weights_list",
+              "client_sizes_list"
+            ]
+          },
+          "run_adaptive_federation": {
+            "kind": "func",
+            "params": [
+              "client_data",
+              "X_test",
+              "y_test",
+              "alpha",
+              "seed"
+            ],
+            "required": [
+              "client_data",
+              "X_test",
+              "y_test",
+              "alpha",
+              "seed"
+            ]
+          }
+        },
+        "uses": {
+          "fl_parameters.py": [
+            "CLIENT_FRACTION",
+            "LOCAL_EPOCHS",
+            "LOCAL_LR",
+            "MU_MAX",
+            "MU_MIN",
+            "MU_SCALE_FACTOR",
+            "N_CLIENTS",
+            "N_ROUNDS",
+            "STRAGGLER_FRACTION"
+          ],
+          "local_model.py": [
+            "LogisticModel",
+            "train_local"
+          ],
+          "server.py": [
+            "aggregate",
+            "select_clients",
+            "select_stragglers"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements the proposed adaptive FedProx method where the proximal parameter mu_t is dynamically adjusted each round based on a normalized client-weight divergence metric computed on the server, clipped to a configurable range; local training uses train_local directly and the run function accepts X_test and y_test explicitly.\"\"\"\n\n\nimport numpy as np\nfrom fl_parameters import N_ROUNDS, N_CLIENTS, CLIENT_FRACTION, LOCAL_EPOCHS, LOCAL_LR, STRAGGLER_FRACTION, MU_MIN, MU_MAX, MU_SCALE_FACTOR\nfrom local_model import LogisticModel, train_local\nfrom server import select_clients, select_stragglers, aggregate\n\n\ndef compute_mu_adaptive(global_weights: np.ndarray, client_weights_list: list[np.ndarray], client_sizes_list: list[int]) -> float:\n    \"\"\"Computes the adaptive proximal parameter mu_t for the current round using a normalized client-weight divergence metric. The procedure is: (1) Flatten global_weights (a 2-D np.ndarray of shape (n_features+1, n_classes)) into a 1-D vector. (2) For each client i in client_weights_list whose corresponding client_sizes_list[i] > 0, flatten its weight matrix (a 2-D np.ndarray of shape (n_features+1, n_classes)) and compute the Euclidean distance (L2 norm) to the flattened global weights vector. (3) Compute the median of these distances across all clients with non-zero sample counts. (4) Multiply the median by MU_SCALE_FACTOR (imported from fl_parameters) to obtain the raw mu. (5) Clip the raw mu to [MU_MIN, MU_MAX] (both imported from fl_parameters). Returns a float in [MU_MIN, MU_MAX]. Returns MU_MIN (0.0) when client_weights_list is empty, when all client_sizes_list values are zero, or when the number of non-zero-size clients is fewer than one. Each element of client_weights_list must be a 2-D np.ndarray of shape (n_features+1, n_classes), not a list.\"\"\"\n    ...\n\n\ndef run_adaptive_federation(client_data: list[tuple[np.ndarray, np.ndarray]], X_test: np.ndarray, y_test: np.ndarray, alpha: float, seed: int) -> dict:\n    \"\"\"Orchestrates a full Adaptive FedProx federated learning simulation. Each element of client_data is a 2-tuple (train_X, train_y) where train_X is a 2-D np.ndarray of shape (n_local_samples, n_features) and train_y is a 1-D integer np.ndarray of shape (n_local_samples,). The pooled evaluation set (X_test, y_test) is used for global accuracy measurement after each round. client_data must contain exactly N_CLIENTS 2-tuples. A single np.random.default_rng(seed) is created at the start and passed to every call of select_clients and select_stragglers. The algorithm proceeds as follows: (1) Initialise global weights to zeros via LogisticModel() (i.e. LogisticModel(weights=None)); initialise mu_t = MU_MIN. (2) For each of N_ROUNDS rounds: (a) select participating clients via select_clients(N_CLIENTS, CLIENT_FRACTION, rng); (b) select stragglers via select_stragglers(active, STRAGGLER_FRACTION, rng) and remove them from active to form non_straggler; (c) for each client in non_straggler, create a local LogisticModel initialized with a copy of current global weights, call train_local(model, X_i, y_i, LOCAL_EPOCHS, LOCAL_LR, global_weights=global_weights, mu=mu_t) to obtain updated local weights; collect local weights and their sample counts into lists; (d) compute new mu_t via compute_mu_adaptive(global_weights, collected_local_weights, collected_sizes); (e) aggregate via aggregate(collected_local_weights, collected_sizes) to obtain new global weights; (f) evaluate global model on (X_test, y_test) using LogisticModel(global_weights).predict(X_test) and compute accuracy as the fraction of correct predictions; (g) append accuracy and mu_t to per-round tracking lists. (3) Returns a dict with keys: 'method' (str, always 'adaptive_fedprox'), 'alpha' (float, the Dirichlet alpha used to generate the data partition), 'seed' (int), 'test_accuracies' (list[float] of length N_ROUNDS with per-round test accuracy), 'final_accuracy' (float, equal to test_accuracies[-1]), and 'mu_values' (list[float] of length N_ROUNDS with the mu_t used in each round). Deterministic given the same seed and identical client_data, X_test, y_test. If all clients are stragglers in a round (non_straggler is empty), global weights remain unchanged for that round, mu_t is set to MU_MIN, and accuracy is still evaluated and recorded.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "main": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "fl_parameters.py": [
+            "ALPHA_LEVELS",
+            "METHOD_NAMES",
+            "MU_LEVELS",
+            "N_CLASSES",
+            "N_CLIENTS",
+            "N_FEATURES",
+            "N_REPETITIONS",
+            "N_ROUNDS",
+            "N_SAMPLES_TOTAL",
+            "SEEDS"
+          ],
+          "synthetic_data.py": [
+            "generate_data",
+            "partition_dirichlet"
+          ],
+          "fl_engine.py": [
+            "run_federation"
+          ],
+          "adaptive_prox.py": [
+            "run_adaptive_federation"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "pandas"
+        ],
+        "interface": "\"\"\"Experiment entrypoint that generates synthetic data, partitions it across clients with Dirichlet heterogeneity, runs FedAvg, FedProx with every fixed mu level, and Adaptive FedProx across all heterogeneity levels and repetitions, then writes tidy results to results.csv with setting columns for alpha and mu.\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nfrom fl_parameters import N_ROUNDS, N_REPETITIONS, SEEDS, N_CLIENTS, N_FEATURES, N_CLASSES, N_SAMPLES_TOTAL, ALPHA_LEVELS, MU_LEVELS, METHOD_NAMES\nfrom synthetic_data import generate_data, partition_dirichlet\nfrom fl_engine import run_federation\nfrom adaptive_prox import run_adaptive_federation\n\n\ndef main() -> None:\n    \"\"\"Entrypoint that runs the full federated learning experiment and writes results.csv to the workspace root. Creates the synthetic dataset once via synthetic_data.generate_data using N_FEATURES, N_CLASSES, and N_SAMPLES_TOTAL from fl_parameters. For each Dirichlet heterogeneity level in ALPHA_LEVELS and each repetition index i (over N_REPETITIONS entries of SEEDS), partitions the data across N_CLIENTS clients via synthetic_data.partition_dirichlet(X, y, N_CLIENTS, alpha) using a numpy Generator seeded with SEEDS[i] for the partition RNG state, then holds back the last 20% of each client's samples as a per-client test set (deterministically by sorting indices and taking the last 20%) so the remaining 80% forms the training set. Concatenates all per-client test splits into a single pooled test set X_test_pool (shape (total_test_samples, N_FEATURES)) and y_test_pool (shape (total_test_samples,)) for evaluation. For each method: (1) fedavg: calls fl_engine.run_federation with mu_value=0.0, the per-client training data as a list of (train_X, train_y) 2-tuples, X_test_pool, y_test_pool, and seed SEEDS[i]. (2) fedprox_fixed: loops over every value in MU_LEVELS, calling fl_engine.run_federation for each candidate mu with the same per-client training data, X_test_pool, y_test_pool, and seed, producing one set of results per (alpha, mu, seed) combination — no best-mu search is performed at this stage. (3) adaptive_fedprox: calls adaptive_prox.run_adaptive_federation with the per-client training data as a list of (train_X, train_y) 2-tuples, X_test_pool, y_test_pool, alpha, and seed SEEDS[i]. From each result extracts the per-round test accuracy list ('accuracies' key from fl_engine.run_federation, 'test_accuracies' key from adaptive_prox.run_adaptive_federation) and computes final_accuracy as the last element. Collects every measurement as a row dict with keys method, metric, value, std_dev, n_runs, setting. For per-repetition fedavg rows the setting column is 'alpha=<value>;seed=<seed_value>'. For per-repetition fedprox_fixed rows the setting column is 'alpha=<value>;mu=<mu_value>;seed=<seed_value>', producing one row per (alpha, mu, seed) combination so that every MU_LEVEL is a distinct condition. For per-repetition adaptive_fedprox rows the setting column is 'alpha=<value>;seed=<seed_value>'. Aggregate rows (empty setting) for test_accuracy: mean of per-repetition final accuracies, std_dev is the numpy standard deviation (ddof=1) of the per-repetition final accuracies, n_runs is N_REPETITIONS. For fedprox_fixed, per-mu aggregate rows have setting 'alpha=<value>;mu=<mu_value>' (no seed), and an overall fedprox_fixed aggregate row with empty setting is also produced where the value is the mean across all repetitions of the best final accuracy for each repetition (best mu selected per repetition by highest final_accuracy, first mu wins ties), std_dev is the numpy standard deviation (ddof=1) of those per-repetition best final accuracies, n_runs is N_REPETITIONS. Aggregate rows for final_accuracy_std: for each method (and for fedprox_fixed also per-mu), value is the numpy standard deviation (ddof=1) of the per-repetition final accuracies across repetitions, std_dev is empty string, n_runs is N_REPETITIONS. This definition of final_accuracy_std measures between-repetition stability of the final accuracy, not within-repetition volatility across rounds. Writes all rows to results.csv with columns method, metric, value, std_dev, n_runs, setting. Methods appear as 'fedavg', 'fedprox_fixed', 'adaptive_fedprox' matching METHOD_NAMES from fl_parameters. Metrics appear as 'test_accuracy' and 'final_accuracy_std' as specified in the academic blueprint. The hypothesis method 'adaptive_fedprox' is compared against baseline 'fedprox_fixed' on metric 'test_accuracy' where higher is better. Conditions varied: alpha (Dirichlet concentration parameter) and mu (proximal parameter for FedProx), both recorded in the setting column as key=value pairs separated by semicolons. Deterministic: two calls with the same environment state produce identical results.csv.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/comparison_0_1.png": "O",
+        "figures/comparison_1_0.png": "O",
+        "figures/comparison_10_0.png": "O",
+        "figures/comparison_0_01.png": "O",
+        "figures/comparison_100_0.png": "O",
+        "figures/bar_chart_final_accuracy.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "create_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "fl_parameters.py": [
+            "ALPHA_LEVELS",
+            "LABELS",
+            "METHOD_NAMES"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas"
+        ],
+        "interface": "\"\"\"Reads results.csv from the workspace root and produces publication-quality figures into figures/: bar charts of final test accuracy with standard deviation across heterogeneity levels, and grouped comparison bar charts per alpha level.\"\"\"\n\n\nimport os\nimport pandas as pd\nimport numpy as np\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom fl_parameters import LABELS, METHOD_NAMES, ALPHA_LEVELS\n\n\ndef create_figures() -> None:\n    \"\"\"Reads 'results.csv' from the workspace root (tidy rows with columns: method, metric, value, std_dev, n_runs, setting where setting is a semicolon-delimited string of key=value pairs including 'alpha'). Creates the 'figures/' directory if it does not exist. Parses the 'alpha' key from the 'setting' column to identify heterogeneity levels. Produces the following figures: (1) bar_chart_final_accuracy.png — a grouped bar chart of final test_accuracy (metric value 'test_accuracy' in the metric column) aggregated across repetitions (rows with empty setting are aggregate rows, or average across rows sharing method and alpha) per method per alpha level, with error bars representing standard deviation; each alpha level forms a group on the x-axis and each method is a distinct coloured bar within the group; (2) comparison_<alpha>.png for each alpha level found in results.csv — a direct side-by-side bar chart comparing all methods (values from METHOD_NAMES) on the same axes for that specific alpha level, with error bars for standard deviation and value annotations above each bar. Uses the LABELS dictionary for axis labels, legend entries, and figure titles (keys 'test_accuracy', 'final_accuracy_std', and method name strings). Applies matplotlib.use('Agg') before importing pyplot. Returns None. If results.csv is missing the function raises FileNotFoundError. If a given alpha level has no rows with metric 'test_accuracy' in results.csv the corresponding comparison figure for that alpha is skipped without error. If results.csv contains no rows with metric 'test_accuracy' at all, the bar chart is skipped without error.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "adaptive_prox.py": "C",
+        "fl_engine.py": "C",
+        "fl_parameters.py": "C",
+        "local_model.py": "C",
+        "server.py": "C",
+        "synthetic_data.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:main",
+        "metrics": [
+          "test_accuracy",
+          "final_accuracy_std"
+        ],
+        "plots": "figures.py:create_figures",
+        "parameters": "fl_parameters.py"
+      },
+      "fingerprint": "b15b94952913442dbe5416c724c94dcbe561693c528cbd89ac5e44955d985359",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S",
+        "fl_parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Problem uczenia sfederowanego pod niejednorodnością danych, cel artykułu, teza i kryterium sukcesu, struktura artykułu.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie sfederowane jako paradygmat, wyzwanie niejednorodności danych (non-IID), odpadający klienci (stragglers)."
+          },
+          {
+            "title": "Cel, teza i zakres",
+            "focus": "Sformułowanie tezy: adaptacyjny μ_t w FedProx pokonuje FedAvg i stałe μ; zakres eksperymentu, ograniczenia symulacji."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przewodnik po kolejnych rozdziałach artykułu i ich zawartości."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{fl_parameters.py:ALPHA_LEVELS}\": \"[0.01, 0.1, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{fl_parameters.py:CLIENT_FRACTION}\": \"0.5\", \"\\\\ref_ast{fl_parameters.py:MU_LEVELS}\": \"[0.0, 0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{fl_parameters.py:MU_MAX}\": \"1.0\", \"\\\\ref_ast{fl_parameters.py:MU_MIN}\": \"0.0\", \"\\\\ref_ast{fl_parameters.py:MU_SCALE_FACTOR}\": \"0.5\", \"\\\\ref_ast{fl_parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{fl_parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{fl_parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{fl_parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{fl_parameters.py:N_ROUNDS}\": \"50\", \"\\\\ref_ast{fl_parameters.py:N_SAMPLES_TOTAL}\": \"1000\", \"\\\\ref_ast{fl_parameters.py:SEEDS}\": \"(42, 123, 7, 999, 2024)\", \"\\\\ref_ast{fl_parameters.py:STRAGGLER_FRACTION}\": \"0.3\"}",
+      "observed": [
+        "fl_parameters.py"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S"
+      },
+      "spec": {
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z lat 2018–2026: metody optymalizacji sfederowanej pod heterogeniczność, podejścia do odpadających klientów, luki badawcze.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "FedAvg i problemy z niejednorodnością danych",
+            "focus": "FedAvg jako punkt odniesienia, zjawisko dryfu klientów, wpływ Dirichleta na zbieżność."
+          },
+          {
+            "title": "FedProx i metody proksymalne",
+            "focus": "FedProx (Li 2018), parametr μ, gwarancje zbieżności, problem ręcznego strojenia μ."
+          },
+          {
+            "title": "Nowoczesne podejścia do radzenia sobie z heterogenicznością",
+            "focus": "Kuramoto-FedAvg, FedSkip, SCAFFOLD, adaptacyjne próbkowanie klientów, luki w badaniach."
+          },
+          {
+            "title": "Symulacja odpadających klientów w literaturze",
+            "focus": "Podejścia do obsługi stragglerów w literaturze: akceptacja częściowej pracy (li2018), kodowane gradienty (schlegel2021), invariant dropout (wang2023)."
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "thesis.md#ch3.5": "S",
+        "fl_parameters.py": "C"
+      },
+      "spec": {
+        "title": "Metodyka",
+        "focus": "Opis modelu, symulacji federacji, wszystkich trzech metod (FedAvg, stałe i adaptacyjne FedProx), danych syntetycznych i protokołu eksperymentu.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model i symulacja uczenia sfederowanego",
+            "focus": "Regresja logistyczna, podział danych Dirichletem, agregacja wagowa — implementacja w jednym procesie."
+          },
+          {
+            "title": "Symulacja odpadania klientów",
+            "focus": "Model stragglerów: frakcja odpadających klientów wybiorcza losowo w każdej rundzie, wpływ na agregację i zbieżność."
+          },
+          {
+            "title": "FedProx ze stałym parametrem proksymalnym",
+            "focus": "Formuła FedProx, regularyzacja proksymalna, wybór wartości μ z siatki, porównanie z FedAvg (μ=0)."
+          },
+          {
+            "title": "Adaptacyjny FedProx",
+            "focus": "Formuła adaptacji μ_t: mediana odległości Euklidesowych wag klientów, normalizacja, clipowanie; uzasadnienie metryki."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Liczba rund, powtórzeń, ziaren losowości, poziomy α Dirichleta, frakcja stragglerów, metryki oceny."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{fl_parameters.py:ALPHA_LEVELS}\": \"[0.01, 0.1, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{fl_parameters.py:CLIENT_FRACTION}\": \"0.5\", \"\\\\ref_ast{fl_parameters.py:LOCAL_EPOCHS}\": \"5\", \"\\\\ref_ast{fl_parameters.py:LOCAL_LR}\": \"0.1\", \"\\\\ref_ast{fl_parameters.py:MU_LEVELS}\": \"[0.0, 0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{fl_parameters.py:MU_MAX}\": \"1.0\", \"\\\\ref_ast{fl_parameters.py:MU_MIN}\": \"0.0\", \"\\\\ref_ast{fl_parameters.py:MU_SCALE_FACTOR}\": \"0.5\", \"\\\\ref_ast{fl_parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{fl_parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{fl_parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{fl_parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{fl_parameters.py:N_ROUNDS}\": \"50\", \"\\\\ref_ast{fl_parameters.py:N_SAMPLES_TOTAL}\": \"1000\", \"\\\\ref_ast{fl_parameters.py:SEEDS}\": \"(42, 123, 7, 999, 2024)\", \"\\\\ref_ast{fl_parameters.py:STRAGGLER_FRACTION}\": \"0.3\", \"\\\\ref_ast{local_model.py:WEIGHTS_COLS}\": \"N_CLASSES\", \"\\\\ref_ast{local_model.py:WEIGHTS_ROWS}\": \"N_FEATURES + 1\"}",
+      "observed": [
+        "fl_parameters.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "fl_parameters.py": "C",
+        "figures/comparison_1_0.png": "C",
+        "figures/comparison_0_01.png": "C",
+        "figures/bar_chart_final_accuracy.png": "C",
+        "figures/comparison_0_1.png": "C",
+        "figures/comparison_10_0.png": "C",
+        "figures/comparison_100_0.png": "C"
+      },
+      "spec": {
+        "title": "Wyniki",
+        "focus": "Wyniki eksperymentu: krzywe zbieżności, dokładność końcowa, stabilność między powtórzeniami, bezpośrednie porównanie metod.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Krzywe zbieżności i dokładność końcowa",
+            "focus": "Wykresy dokładności testowej w funkcji rund dla każdej metody i poziomu heterogeniczności, analiza wizualna."
+          },
+          {
+            "title": "Stabilność i wrażliwość na heterogeniczność",
+            "focus": "Odchylenie standardowe między powtórzeniami, wpływ α Dirichleta i stragglerów na wyniki metod."
+          },
+          {
+            "title": "Porównanie metod na wykresach",
+            "focus": "Bezpośrednie porównanie adaptive_fedprox vs fedprox_fixed vs fedavg na wspólnych wykresach dla każdego poziomu α."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{fl_parameters.py:LOCAL_EPOCHS}\": \"5\", \"\\\\ref_ast{fl_parameters.py:LOCAL_LR}\": \"0.1\", \"\\\\ref_ast{fl_parameters.py:MU_LEVELS}\": \"[0.0, 0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{fl_parameters.py:MU_MAX}\": \"1.0\", \"\\\\ref_ast{fl_parameters.py:MU_MIN}\": \"0.0\", \"\\\\ref_ast{fl_parameters.py:MU_SCALE_FACTOR}\": \"0.5\", \"\\\\ref_ast{fl_parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{fl_parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{fl_parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{fl_parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{fl_parameters.py:N_ROUNDS}\": \"50\", \"\\\\ref_ast{fl_parameters.py:STRAGGLER_FRACTION}\": \"0.3\", \"\\\\ref_csv{results.csv:adaptive_fedprox+final_accuracy_std:value}\": \"0.06397471467719483\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:std_dev}\": \"0.12208003907106943\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}\": \"0.9501147310112077\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.01;seed=2024:value}\": \"0.9655172413793104\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.01;seed=42:value}\": \"0.31862745098039214\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.01;seed=7:value}\": \"0.9801980198019802\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1:std_dev}\": \"0.003485509383358869\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1:value}\": \"0.9759279557862127\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=0.1;seed=42:value}\": \"0.9757281553398058\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=1.0:std_dev}\": \"0.009234537956265124\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=1.0:value}\": \"0.9778416876980426\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=1.0;seed=42:value}\": \"0.9853658536585366\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy@alpha=10.0;seed=42:value}\": \"0.9855769230769231\", \"\\\\ref_csv{results.csv:fedavg+final_accuracy_std:value}\": \"0.06372249754823438\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy:value}\": \"0.9503079677261835\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=2024:value}\": \"0.9655172413793104\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=42:value}\": \"0.31862745098039214\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=7:value}\": \"0.9801980198019802\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1:std_dev}\": \"0.002224423738556605\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1:value}\": \"0.9768941393610919\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.1;seed=42:value}\": \"0.9757281553398058\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0:std_dev}\": \"0.009234537956265124\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0:value}\": \"0.9778416876980426\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0;seed=42:value}\": \"0.9853658536585366\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=10.0;seed=42:value}\": \"0.9855769230769231\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=100.0;seed=42:value}\": \"0.9855769230769231\", \"\\\\ref_csv{results.csv:fedprox_fixed+final_accuracy_std:value}\": \"0.063858339988625\", \"\\\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}\": \"0.9503649075531129\", \"\\\\ref_csv{results.csv:fedprox_fixed+test_accuracy@alpha=1.0;mu=0.001;seed=42:value}\": \"0.9853658536585366\"}",
+      "observed": [
+        "figures/bar_chart_final_accuracy.png",
+        "figures/comparison_0_01.png",
+        "figures/comparison_0_1.png",
+        "figures/comparison_100_0.png",
+        "figures/comparison_10_0.png",
+        "figures/comparison_1_0.png",
+        "fl_parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "fl_parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę, pozycjonowanie wyników względem literatury, ograniczenia i kierunki dalszych badań.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy adaptacyjne μ_t potwierdza hipotezę; podsumowanie głównych wyników liczbowych."
+          },
+          {
+            "title": "Porównanie z istniejącymi metodami",
+            "focus": "Pozycjonowanie uzyskanych wyników względem metod z literatury (FedAvg, SCAFFOLD, Kuramoto-FedAvg) w kontekście dokładności i stabilności."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Jednomodulowy model, syntetyczne dane, brak frameworków FL; propozycje rozszerzeń: większe modele, rzeczywiste zbiory danych, asynchroniczna federacja."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{fl_parameters.py:ALPHA_LEVELS}\": \"[0.01, 0.1, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{fl_parameters.py:CLIENT_FRACTION}\": \"0.5\", \"\\\\ref_ast{fl_parameters.py:MU_LEVELS}\": \"[0.0, 0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{fl_parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{fl_parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{fl_parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{fl_parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{fl_parameters.py:N_ROUNDS}\": \"50\", \"\\\\ref_ast{fl_parameters.py:STRAGGLER_FRACTION}\": \"0.3\", \"\\\\ref_csv{results.csv:adaptive_fedprox+final_accuracy_std:value}\": \"0.06397471467719483\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}\": \"0.9501147310112077\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy:value}\": \"0.9503079677261835\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=42:value}\": \"0.31862745098039214\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=0.01;seed=7:value}\": \"0.9801980198019802\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@alpha=100.0;seed=42:value}\": \"0.9855769230769231\", \"\\\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}\": \"0.9503649075531129\"}",
+      "observed": [
+        "fl_parameters.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:adaptive_prox.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:adaptive_prox.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:adaptive_prox.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:adaptive_prox.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:adaptive_prox.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:adaptive_prox.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:adaptive_prox.py",
+      "R:run"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:fl_engine.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:fl_engine.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:fl_engine.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:fl_engine.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:fl_engine.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:fl_engine.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:fl_engine.py",
+      "R:run"
+    ],
+    [
+      "I:fl_parameters.py",
+      "I:adaptive_prox.py"
+    ],
+    [
+      "I:fl_parameters.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:fl_parameters.py",
+      "I:figures.py"
+    ],
+    [
+      "I:fl_parameters.py",
+      "I:fl_engine.py"
+    ],
+    [
+      "I:fl_parameters.py",
+      "I:local_model.py"
+    ],
+    [
+      "I:fl_parameters.py",
+      "I:synthetic_data.py"
+    ],
+    [
+      "I:fl_parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:fl_parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:fl_parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:fl_parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:fl_parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:fl_parameters.py",
+      "R:run"
+    ],
+    [
+      "I:local_model.py",
+      "I:adaptive_prox.py"
+    ],
+    [
+      "I:local_model.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:local_model.py",
+      "I:fl_engine.py"
+    ],
+    [
+      "I:local_model.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:local_model.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:local_model.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:local_model.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:local_model.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:local_model.py",
+      "R:run"
+    ],
+    [
+      "I:server.py",
+      "I:adaptive_prox.py"
+    ],
+    [
+      "I:server.py",
+      "I:fl_engine.py"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:server.py",
+      "R:run"
+    ],
+    [
+      "I:synthetic_data.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:synthetic_data.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:synthetic_data.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:synthetic_data.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:synthetic_data.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:synthetic_data.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:synthetic_data.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

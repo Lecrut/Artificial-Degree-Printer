@@ -1,0 +1,413 @@
+[
+ {
+  "key": "ota2026revisiting",
+  "title": "Revisiting Regularized Policy Optimization for Stable and Efficient Reinforcement Learning in Two-Player Games",
+  "author": "Kazuki Ota and Takayuki Osa and Motoki Omura and Tatsuya Harada",
+  "year": "2026",
+  "methodology": "The paper addresses the problem that search-based RL methods (like AlphaZero) for two-player zero-sum board games require enormous computational resources, and asks whether a pure model-free RL algorithm can achieve stable and competitive learning without any look-ahead search. The method, called KLENT, formulates the game as an MDP with finite action space and terminal rewards (+1 win, -1 loss, 0 draw). It derives a policy update rule that combines reverse KL divergence regularization (to keep policy changes gradual and stabilize self-play against a shifting opponent) with entropy regularization (to maintain exploration and avoid premature convergence). The closed-form optimal policy is obtained analytically from the regularized objective: it is proportional to the exponential of (Q-value plus log-prior-policy) divided by temperature, plus an entropy-scaled additive term. A neural network parameterizes both the policy π_θ(a|s) and the action-value function Q_φ(s,a). Training alternates between a self-play phase (collecting on-policy episodes until a buffer is filled, computing λ-returns for all timesteps) and a fitting phase (updating the policy network to match the analytical optimal policy via cross-entropy loss, and updating the value network to predict λ-returns). The λ-return balances bias and variance for value learning targets. The agent never uses MCTS during training; the analytical policy update replaces the tree-search improvement step. The authors also provide th",
+  "dataset": "Five medium-scale board games (Animal Shogi, Gardner Chess, 9×9 Go, Hex, Othello) from the Pgx library, plus a large-scale experiment on 19×19 Go. Baselines include search-based methods (AlphaZero, TRPO AlphaZero, Gumbel AlphaZero) and model-free methods (DQN, PPO). Performance is measured as win rate against anchored opponents with pretrained checkpoints, plotted against the number of simulator evaluations (a proxy for computational cost). A unified ResNet architecture with 6 residual blocks is used. Additionally, test-time MCTS matches are run with 800 rollouts. Ablation studies compare variants removing KL regularization, entropy regularization, or λ-returns. The number of independent repetitions per configuration is not clearly stated in the main text.",
+  "reported_metrics": "KLENT achieves approximately fourfold higher training efficiency than the strongest baseline (Gumbel AlphaZero) on average across five board games, reaching fifty percent win rate with far fewer simulator evaluations. The advantage of KLENT over search-based methods is most pronounced in environments with large branching factors, where MCTS evaluation budgets grow, while performance is competitive in low-branching-factor games. The ablation study shows that all three components—reverse KL regularization, entropy regularization, and λ-returns—are necessary; removing any one degrades performance across environments. KLENT also achieves strong results when equipped with test-time MCTS, attaining the highest average win rate among all methods in that setting. In the large-scale 19×19 Go experiment, KLENT maintains competitive learning efficiency compared to AlphaZero despite the much larger state space.",
+  "abstract": "Two-player games such as board games have long been used as traditional benchmarks for reinforcement learning. This work revisits a policy optimization method with reverse Kullback-Leibler regularization and entropy regularization and analyzes this combination in two-player zero-sum settings from theoretical and empirical perspectives. From a theoretical perspective, we investigate the stability of the policy update rule in two theoretical settings: game-theoretic normal-form games and finite-length games. We provide novel convergence guarantees and verify our theoretical results through numerical experiments on synthetic games. From an empirical perspective, we derive a practical model-free reinforcement learning algorithm based on the regularized policy optimization. We validate the training efficiency of our algorithm through comprehensive experiments on five board games: Animal Shogi, Gardner Chess, Go, Hex, and Othello. Experimental results show that our agent learns more efficiently than existing methods across environments.",
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2602.10894",
+  "url": "https://arxiv.org/abs/2602.10894",
+  "tables": [
+   {
+    "id": "T2",
+    "caption": "Table 2: Win rates of each agent against the baseline agent in matches using test-time MCTS. Each agent is trained with 800 million simulator evaluations. Average and standard error are shown. “AZ” stands for AlphaZero.",
+    "rows": [
+     "Animal Shogi: AZ = 31±2% [T2.1.1]; Gumbel AZ = 67±5% [T2.1.2]; KLENT = 63±4% [T2.1.3]",
+     "Gardner Chess: AZ = 64±3% [T2.2.1]; Gumbel AZ = 70±1% [T2.2.2]; KLENT = 81±1% [T2.2.3]",
+     "9x9 Go: AZ = 7±2% [T2.3.1]; Gumbel AZ = 37±2% [T2.3.2]; KLENT = 89±1% [T2.3.3]",
+     "Hex: AZ = 8±5% [T2.4.1]; Gumbel AZ = 47±5% [T2.4.2]; KLENT = 98±1% [T2.4.3]",
+     "Othello: AZ = 51±2% [T2.5.1]; Gumbel AZ = 47±3% [T2.5.2]; KLENT = 55±6% [T2.5.3]",
+     "Average: AZ = 32.2% [T2.6.1]; Gumbel AZ = 53.6% [T2.6.2]; KLENT = 77.2% [T2.6.3]"
+    ],
+    "cells": {
+     "T2.1.1": "31±2%",
+     "T2.1.2": "67±5%",
+     "T2.1.3": "63±4%",
+     "T2.2.1": "64±3%",
+     "T2.2.2": "70±1%",
+     "T2.2.3": "81±1%",
+     "T2.3.1": "7±2%",
+     "T2.3.2": "37±2%",
+     "T2.3.3": "89±1%",
+     "T2.4.1": "8±5%",
+     "T2.4.2": "47±5%",
+     "T2.4.3": "98±1%",
+     "T2.5.1": "51±2%",
+     "T2.5.2": "47±3%",
+     "T2.5.3": "55±6%",
+     "T2.6.1": "32.2%",
+     "T2.6.2": "53.6%",
+     "T2.6.3": "77.2%"
+    }
+   },
+   {
+    "id": "T5",
+    "caption": "Table 5: The results of experimental comparison of network architectures in 9x9 Go. Columns represent training simulator evaluations and percentages denote win rates against the anchored baseline.",
+    "rows": [
+     "(i) Shared-Backbone Single-Head: 200M = 3 % [T5.1.1]; 400M = 2 % [T5.1.2]; 600M = 1 % [T5.1.3]; 800M = 1 % [T5.1.4]",
+     "(ii) Separate-Backbones Separate-Heads (2x Computation Cost): 200M = 61 % [T5.2.1]; 400M = 85 % [T5.2.2]; 600M = 87 % [T5.2.3]; 800M = 89 % [T5.2.4]",
+     "(Original KLENT) Shared-Backbone Separate-Heads: 200M = 53 % [T5.3.1]; 400M = 80 % [T5.3.2]; 600M = 85 % [T5.3.3]; 800M = 89 % [T5.3.4]"
+    ],
+    "cells": {
+     "T5.1.1": "3 %",
+     "T5.1.2": "2 %",
+     "T5.1.3": "1 %",
+     "T5.1.4": "1 %",
+     "T5.2.1": "61 %",
+     "T5.2.2": "85 %",
+     "T5.2.3": "87 %",
+     "T5.2.4": "89 %",
+     "T5.3.1": "53 %",
+     "T5.3.2": "80 %",
+     "T5.3.3": "85 %",
+     "T5.3.4": "89 %"
+    }
+   },
+   {
+    "id": "T9",
+    "caption": "Table 9: Performance of AlphaZero with different rollout counts (9x9 Go). Each entry shows the win rate (%) against the baseline agent.",
+    "rows": [
+     "AZ (2 rollouts): 200M = 7 % [T9.1.1]; 400M = 7 % [T9.1.2]; 600M = 7 % [T9.1.3]; 800M = 8 % [T9.1.4]",
+     "AZ (4 rollouts): 200M = 16 % [T9.2.1]; 400M = 35 % [T9.2.2]; 600M = 51 % [T9.2.3]; 800M = 61 % [T9.2.4]",
+     "AZ (8 rollouts): 200M = 20 % [T9.3.1]; 400M = 39 % [T9.3.2]; 600M = 56 % [T9.3.3]; 800M = 69 % [T9.3.4]",
+     "AZ (16 rollouts): 200M = 15 % [T9.4.1]; 400M = 28 % [T9.4.2]; 600M = 42 % [T9.4.3]; 800M = 57 % [T9.4.4]",
+     "AZ (32 rollouts): 200M = 6 % [T9.5.1]; 400M = 13 % [T9.5.2]; 600M = 20 % [T9.5.3]; 800M = 34 % [T9.5.4]",
+     "AZ (64 rollouts): 200M = 5 % [T9.6.1]; 400M = 7 % [T9.6.2]; 600M = 11 % [T9.6.3]; 800M = 15 % [T9.6.4]",
+     "(cf: KLENT): 200M = 53 % [T9.7.1]; 400M = 80 % [T9.7.2]; 600M = 85 % [T9.7.3]; 800M = 89 % [T9.7.4]"
+    ],
+    "cells": {
+     "T9.1.1": "7 %",
+     "T9.1.2": "7 %",
+     "T9.1.3": "7 %",
+     "T9.1.4": "8 %",
+     "T9.2.1": "16 %",
+     "T9.2.2": "35 %",
+     "T9.2.3": "51 %",
+     "T9.2.4": "61 %",
+     "T9.3.1": "20 %",
+     "T9.3.2": "39 %",
+     "T9.3.3": "56 %",
+     "T9.3.4": "69 %",
+     "T9.4.1": "15 %",
+     "T9.4.2": "28 %",
+     "T9.4.3": "42 %",
+     "T9.4.4": "57 %",
+     "T9.5.1": "6 %",
+     "T9.5.2": "13 %",
+     "T9.5.3": "20 %",
+     "T9.5.4": "34 %",
+     "T9.6.1": "5 %",
+     "T9.6.2": "7 %",
+     "T9.6.3": "11 %",
+     "T9.6.4": "15 %",
+     "T9.7.1": "53 %",
+     "T9.7.2": "80 %",
+     "T9.7.3": "85 %",
+     "T9.7.4": "89 %"
+    }
+   },
+   {
+    "id": "T10",
+    "caption": "Table 10: Performance of AlphaZero under increased training budgets (9x9 Go). Each entry shows the win rate (%) against the baseline agent.",
+    "rows": [
+     "AZ (2 rollouts): 800M = 8 % [T10.1.1]; 1,600M = 18 % [T10.1.2]; 2,400M = 17 % [T10.1.3]; 3,200M = 18 % [T10.1.4]; 4,000M = 19 % [T10.1.5]; 4,800M = 18 % [T10.1.6]",
+     "AZ (4 rollouts): 800M = 61 % [T10.2.1]; 1,600M = 75 % [T10.2.2]; 2,400M = 75 % [T10.2.3]; 3,200M = 85 % [T10.2.4]; 4,000M = 86 % [T10.2.5]; 4,800M = 85 % [T10.2.6]",
+     "AZ (8 rollouts): 800M = 69 % [T10.3.1]; 1,600M = 79 % [T10.3.2]; 2,400M = 85 % [T10.3.3]; 3,200M = 85 % [T10.3.4]; 4,000M = 85 % [T10.3.5]; 4,800M = 86 % [T10.3.6]",
+     "AZ (16 rollouts): 800M = 57 % [T10.4.1]; 1,600M = 80 % [T10.4.2]; 2,400M = 83 % [T10.4.3]; 3,200M = 88 % [T10.4.4]; 4,000M = 89 % [T10.4.5]; 4,800M = 89 % [T10.4.6]",
+     "AZ (32 rollouts): 800M = 34 % [T10.5.1]; 1,600M = 60 % [T10.5.2]; 2,400M = 71 % [T10.5.3]; 3,200M = 78 % [T10.5.4]; 4,000M = 83 % [T10.5.5]; 4,800M = 83 % [T10.5.6]",
+     "AZ (64 rollouts): 800M = 15 % [T10.6.1]; 1,600M = 34 % [T10.6.2]; 2,400M = 51 % [T10.6.3]; 3,200M = 59 % [T10.6.4]; 4,000M = 67 % [T10.6.5]; 4,800M = 72 % [T10.6.6]",
+     "(cf: KLENT): 800M = 89 % [T10.7.1]"
+    ],
+    "cells": {
+     "T10.1.1": "8 %",
+     "T10.1.2": "18 %",
+     "T10.1.3": "17 %",
+     "T10.1.4": "18 %",
+     "T10.1.5": "19 %",
+     "T10.1.6": "18 %",
+     "T10.2.1": "61 %",
+     "T10.2.2": "75 %",
+     "T10.2.3": "75 %",
+     "T10.2.4": "85 %",
+     "T10.2.5": "86 %",
+     "T10.2.6": "85 %",
+     "T10.3.1": "69 %",
+     "T10.3.2": "79 %",
+     "T10.3.3": "85 %",
+     "T10.3.4": "85 %",
+     "T10.3.5": "85 %",
+     "T10.3.6": "86 %",
+     "T10.4.1": "57 %",
+     "T10.4.2": "80 %",
+     "T10.4.3": "83 %",
+     "T10.4.4": "88 %",
+     "T10.4.5": "89 %",
+     "T10.4.6": "89 %",
+     "T10.5.1": "34 %",
+     "T10.5.2": "60 %",
+     "T10.5.3": "71 %",
+     "T10.5.4": "78 %",
+     "T10.5.5": "83 %",
+     "T10.5.6": "83 %",
+     "T10.6.1": "15 %",
+     "T10.6.2": "34 %",
+     "T10.6.3": "51 %",
+     "T10.6.4": "59 %",
+     "T10.6.5": "67 %",
+     "T10.6.6": "72 %",
+     "T10.7.1": "89 %"
+    }
+   }
+  ],
+  "limitation": "The paper only evaluates training efficiency, not asymptotic performance with unlimited compute, so it cannot claim superiority over search-based methods given sufficient resources. The experiments are conducted on board games with deep neural networks and self-play; the applicability to simple tabular settings or learning against a fixed random opponent, which is directly relevant to the thesis topic, is not examined. The number of independent repetitions and standard deviations for the main learning curves are not explicitly reported in the text, making it difficult to assess statistical reliability of the efficiency claims.",
+  "claims": [
+   {
+    "id": 1,
+    "number": "300",
+    "sentence": "Gumbel AlphaZero required 300 million simulator evaluations to reach an average win rate of 50%, whereas KLENT required only 75 million, representing a fourfold efficiency gain"
+   },
+   {
+    "id": 2,
+    "number": "50%",
+    "sentence": "Gumbel AlphaZero required 300 million simulator evaluations to reach an average win rate of 50%, whereas KLENT required only 75 million, representing a fourfold efficiency gain"
+   },
+   {
+    "id": 3,
+    "number": "75",
+    "sentence": "Gumbel AlphaZero required 300 million simulator evaluations to reach an average win rate of 50%, whereas KLENT required only 75 million, representing a fourfold efficiency gain"
+   },
+   {
+    "id": 4,
+    "number": "42.3",
+    "sentence": "in 9x9 Go and Hex, where the factors are 42.3 and 90.6, KLENT shows a clearer advantage."
+   },
+   {
+    "id": 5,
+    "number": "90.6",
+    "sentence": "in 9x9 Go and Hex, where the factors are 42.3 and 90.6, KLENT shows a clearer advantage."
+   }
+  ],
+  "read_in_full": true
+ },
+ {
+  "key": "nagar2026reasoning",
+  "title": "Reasoning or Pattern Exploitation? Mechanistic Insights from RL-Trained Language Models",
+  "author": "Aishik Nagar and Cheston Tan",
+  "year": "2026",
+  "methodology": "The paper investigates whether reinforcement learning (RL) training of small language models develops genuine reasoning or superficial pattern exploitation, using Tic-Tac-Toe as a fully analyzable testbed. Three instruction-tuned LLMs (Qwen2.5 0.5B/1.5B, Llama3.2 1B) are post-trained with GRPO on two objectives: predicting legal moves and predicting optimal (minimax-best) moves. States are generated via exhaustive depth-first traversal of all legal Tic-Tac-Toe positions, with two dataset splits (random 80/10/10 and canonical symmetry-controlled). At each training checkpoint (every 300 steps up to 2240), sparse autoencoders (SAEs) trained on a generic corpus are applied to the model's internal activations (resid_post) at selected layers. Board representations are projected via PCA and t-SNE and labeled along seven hypotheses spanning prompt-level features (turn identity, game progression) and high-level abstractions (strategic situation, symmetry class, legality, best-move correctness, line purity). Statistical tests (ANOVA F-statistics, Cramér's V, chi-squared) quantify how cleanly each hypothesis organizes the representation. Causal interventions via activation patching test which layers carry the decision signal. Quantitative evaluation includes robustness tests with ASCII board formats and random symbol substitution.",
+  "dataset": "Exhaustively enumerated Tic-Tac-Toe states (5,478 legal states plus 5,000 illegal states for OOD testing), two data splits (random and symmetry-canonical). Three models tested: Qwen2.5-0.5B, Qwen2.5-1.5B, Llama3.2-1B. Baselines: off-the-shelf (untrained) models and attempted SFT (which failed). Metrics: accuracy on legal/best-move prediction under four input modalities (NL, NL+symbol swap, ASCII, ASCII+swap), AUC from linear probes on raw activations, F-statistics from ANOVA on t-SNE axes, Cramér's V, permutation tests. No explicit repetition count with variance reported for quantitative results.",
+  "reported_metrics": "GRPO training dramatically improves quantitative performance over untrained baselines, reaching high accuracy on legal-move prediction and moderate accuracy on best-move prediction in the best-performing model. Mechanistic analysis shows that RL training primarily amplifies reliance on prompt-level features (whose turn it is, game progression) rather than developing higher-order strategic abstractions like forks, symmetries, or forced wins. The main representational reorganization occurs in middle layers, where the game-progression axis strengthens substantially while the turn-identity axis weakens, with turn structure re-emerging in late layers for output decoding. Causal activation patching experiments locate the decision-making for move prediction in late layers rather than mid layers, showing that mid-layer reorganization does not directly drive the output. The models fail to develop symmetry-aware abstractions, performing at nearly the same level whether symmetric variants of test boards were seen during training or not.",
+  "limitation": "The study is limited to very small models (0.5–1.5B parameters) and one RL algorithm (GRPO) on one solvable domain, so generalization of conclusions to larger models, other RL methods, or harder reasoning tasks is not established. The hypothesis set (H1–H7) was pre-specified by the researchers from the game structure, so any abstraction the model develops that falls outside this set would not be detected, meaning negative results are incomplete. The paper does not report variance across multiple training seeds or repeated runs for the quantitative results, making it unclear whether the reported accuracies are stable or subject to high variance. The SFT baseline failed entirely (models repeated prompts rather than learning), so the comparison to supervised learning provides no informative signal about when RL helps over simpler training approaches.",
+  "abstract": "Large language models (LLMs) are increasingly described as acquiring \"reasoning\" skills after reinforcement learning with verifiable rewards. However, whether these gains reflect genuine reasoning or more superficial adaptations remains underexplored. In this work, we probe LLMs trained in a finite and exhaustively analyzable logical domain, namely Tic-Tac-Toe, and trace how internal representations evolve across reinforcement learning (RL) with Group Relative Policy Optimization (GRPO). Quantitatively, RL yields high accuracy and robustness across prompt variations, suggesting the emergence of game reasoning. Mechanistic interpretability, however, paints a different picture: features extracted with sparse autoencoders (SAEs) reveal that models primarily adapt to rely more heavily on information already explicit in the prompt, such as whose turn it is, game progression and board occupancy. In comparison, high-level concepts like board symmetries and strategic forks remain weakly represented, raising concerns that reasoning benchmarks overestimate model abilities. This suggests that RL-driven \"reasoning\" may conflate task-specific adaptations to input information with reasoning ability. We provide, for the first time: (i) a systematic interpretability pipeline tracing representation dynamics across RL training in small-scale LLMs; (ii) an extension of SAE-based feature discovery to hypothesis-driven testing in a finite logical domain; and (iii) an interpretability-based demons",
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2610.39182",
+  "url": "https://arxiv.org/abs/2610.39182",
+  "tables": [
+   {
+    "id": "T5",
+    "caption": "Table 5: Permutation tests (999 label permutations per comparison, LDA probe, middle layer, Qwen2.5-1.5B, held-out split): observed AUC for the base model and the final checkpoint, against the largest value in the shuffl",
+    "rows": [
+     "H1 turn identity: Observed (base) = 1.000 [T5.1.1]; Observed (final) = 1.000 [T5.1.2]; Largest null = 0.57 [T5.1.3]; p = 0.001 [T5.1.4]",
+     "H2 game progression: Observed (base) = 0.996 [T5.2.1]; Observed (final) = 0.994 [T5.2.2]; Largest null = 0.58 [T5.2.3]; p = 0.001 [T5.2.4]",
+     "H3 strategic situation: Observed (base) = 0.650 [T5.3.1]; Observed (final) = 0.651 [T5.3.2]; Largest null = 0.56 [T5.3.3]; p = 0.001 [T5.3.4]",
+     "H7 line purity: Observed (base) = 0.834 [T5.4.1]; Observed (final) = 0.818 [T5.4.2]; Largest null = 0.61 [T5.4.3]; p = 0.001 [T5.4.4]",
+     "H5 legality: Observed (base) = 1.000 [T5.5.1]; Observed (final) = 1.000 [T5.5.2]; Largest null = 0.56 [T5.5.3]; p = 0.001 [T5.5.4]"
+    ],
+    "cells": {
+     "T5.1.1": "1.000",
+     "T5.1.2": "1.000",
+     "T5.1.3": "0.57",
+     "T5.1.4": "0.001",
+     "T5.2.1": "0.996",
+     "T5.2.2": "0.994",
+     "T5.2.3": "0.58",
+     "T5.2.4": "0.001",
+     "T5.3.1": "0.650",
+     "T5.3.2": "0.651",
+     "T5.3.3": "0.56",
+     "T5.3.4": "0.001",
+     "T5.4.1": "0.834",
+     "T5.4.2": "0.818",
+     "T5.4.3": "0.61",
+     "T5.4.4": "0.001",
+     "T5.5.1": "1.000",
+     "T5.5.2": "1.000",
+     "T5.5.3": "0.56",
+     "T5.5.4": "0.001"
+    }
+   },
+   {
+    "id": "T11",
+    "caption": "Table 11: Cluster-vs-hypothesis statistics at layer 12 of Qwen2.5-1.5B (NL prompt), comparing the base model and the converged GRPO-from-base run. F is the ANOVA on the principal t-SNE axis. V is Cramér’s V on the K-mean",
+    "rows": [
+     "H1 turn identity: Base / F = 5285 [T11.1.1]; Base / V = 0.70 [T11.1.2]; Base / AMI = 0.33 [T11.1.3]; GRPO best ckpt / F = 316 [T11.1.4]; GRPO best ckpt / V = 0.36 [T11.1.5]; GRPO best ckpt / AMI = 0.07 [T11.1.6]",
+     "H2 game progression: Base / F = 274 [T11.2.1]; Base / V = 0.48 [T11.2.2]; Base / AMI = 0.13 [T11.2.3]; GRPO best ckpt / F = 2330 [T11.2.4]; GRPO best ckpt / V = 0.62 [T11.2.5]; GRPO best ckpt / AMI = 0.22 [T11.2.6]",
+     "H3 strategic situation: Base / F = 82 [T11.3.1]; Base / V = 0.24 [T11.3.2]; Base / AMI = 0.05 [T11.3.3]; GRPO best ckpt / F = 194 [T11.3.4]; GRPO best ckpt / V = 0.22 [T11.3.5]; GRPO best ckpt / AMI = 0.05 [T11.3.6]",
+     "H4 symmetry class: Base / F = 26 [T11.4.1]; Base / V = 0.56 [T11.4.2]; Base / AMI = 0.13 [T11.4.3]; GRPO best ckpt / F = 12 [T11.4.4]; GRPO best ckpt / V = 0.47 [T11.4.5]; GRPO best ckpt / AMI = 0.07 [T11.4.6]",
+     "H7 line-purity template: Base / F = 11 [T11.5.1]; Base / V = 0.40 [T11.5.2]; Base / AMI = 0.25 [T11.5.3]; GRPO best ckpt / F = 39 [T11.5.4]; GRPO best ckpt / V = 0.40 [T11.5.5]; GRPO best ckpt / AMI = 0.22 [T11.5.6]"
+    ],
+    "cells": {
+     "T11.1.1": "5285",
+     "T11.1.2": "0.70",
+     "T11.1.3": "0.33",
+     "T11.1.4": "316",
+     "T11.1.5": "0.36",
+     "T11.1.6": "0.07",
+     "T11.2.1": "274",
+     "T11.2.2": "0.48",
+     "T11.2.3": "0.13",
+     "T11.2.4": "2330",
+     "T11.2.5": "0.62",
+     "T11.2.6": "0.22",
+     "T11.3.1": "82",
+     "T11.3.2": "0.24",
+     "T11.3.3": "0.05",
+     "T11.3.4": "194",
+     "T11.3.5": "0.22",
+     "T11.3.6": "0.05",
+     "T11.4.1": "26",
+     "T11.4.2": "0.56",
+     "T11.4.3": "0.13",
+     "T11.4.4": "12",
+     "T11.4.5": "0.47",
+     "T11.4.6": "0.07",
+     "T11.5.1": "11",
+     "T11.5.2": "0.40",
+     "T11.5.3": "0.25",
+     "T11.5.4": "39",
+     "T11.5.5": "0.40",
+     "T11.5.6": "0.22"
+    }
+   },
+   {
+    "id": "T12",
+    "caption": "Table 12: Best-checkpoint accuracy (%) for each model, training group, and input perturbation. “NL+XY” is a natural-language prompt with random symbol substitution applied. “ASCII” is an ASCII board input. “–” marks sett",
+    "rows": [
+     "Qwen2.5-1.5B / Off-the-shelf legal: NL = 11.7 [T12.1.2]; ASCII = 11.1 [T12.1.4]",
+     "GRPO legal: NL = 100.0 [T12.2.2]; NL+XY = 96.5 [T12.2.3]; ASCII = 65.6 [T12.2.4]; ASCII+XY = 54.5 [T12.2.5]",
+     "Off-the-shelf best: NL = 8.0 [T12.3.2]; ASCII = 12.2 [T12.3.4]",
+     "GRPO best (from base): NL = 71.6 [T12.4.2]; NL+XY = 61.9 [T12.4.3]; ASCII = 47.4 [T12.4.4]; ASCII+XY = 41.9 [T12.4.5]",
+     "GRPO best (from legal): NL = 75.6 [T12.5.2]; NL+XY = 70.1 [T12.5.3]; ASCII = 50.3 [T12.5.4]; ASCII+XY = 50.5 [T12.5.5]",
+     "Qwen2.5-0.5B / Off-the-shelf legal: NL = 26.8 [T12.6.2]; ASCII = 26.6 [T12.6.4]",
+     "GRPO legal: NL = 56.3 [T12.7.2]; NL+XY = 53.4 [T12.7.3]; ASCII = 49.2 [T12.7.4]; ASCII+XY = 50.8 [T12.7.5]",
+     "Off-the-shelf best: NL = 0.4 [T12.8.2]; ASCII = 1.7 [T12.8.4]",
+     "GRPO best (from base): NL = 34.6 [T12.9.2]; NL+XY = 34.1 [T12.9.3]; ASCII = 34.1 [T12.9.4]; ASCII+XY = 34.1 [T12.9.5]",
+     "GRPO best (from legal): NL = 42.1 [T12.10.2]; NL+XY = 37.7 [T12.10.3]; ASCII = 37.3 [T12.10.4]; ASCII+XY = 33.5 [T12.10.5]",
+     "Llama3.2-1B / Off-the-shelf legal: NL = 16.2 [T12.11.2]; ASCII = 17.5 [T12.11.4]",
+     "GRPO legal: NL = 36.4 [T12.12.2]; NL+XY = 32.4 [T12.12.3]; ASCII = 33.9 [T12.12.4]; ASCII+XY = 29.9 [T12.12.5]",
+     "Off-the-shelf best: NL = 8.0 [T12.13.2]; ASCII = 7.7 [T12.13.4]",
+     "GRPO best (from base): NL = 10.4 [T12.14.2]; NL+XY = 10.4 [T12.14.3]; ASCII = 9.3 [T12.14.4]; ASCII+XY = 10.4 [T12.14.5]"
+    ],
+    "cells": {
+     "T12.1.2": "11.7",
+     "T12.1.4": "11.1",
+     "T12.2.2": "100.0",
+     "T12.2.3": "96.5",
+     "T12.2.4": "65.6",
+     "T12.2.5": "54.5",
+     "T12.3.2": "8.0",
+     "T12.3.4": "12.2",
+     "T12.4.2": "71.6",
+     "T12.4.3": "61.9",
+     "T12.4.4": "47.4",
+     "T12.4.5": "41.9",
+     "T12.5.2": "75.6",
+     "T12.5.3": "70.1",
+     "T12.5.4": "50.3",
+     "T12.5.5": "50.5",
+     "T12.6.2": "26.8",
+     "T12.6.4": "26.6",
+     "T12.7.2": "56.3",
+     "T12.7.3": "53.4",
+     "T12.7.4": "49.2",
+     "T12.7.5": "50.8",
+     "T12.8.2": "0.4",
+     "T12.8.4": "1.7",
+     "T12.9.2": "34.6",
+     "T12.9.3": "34.1",
+     "T12.9.4": "34.1",
+     "T12.9.5": "34.1",
+     "T12.10.2": "42.1",
+     "T12.10.3": "37.7",
+     "T12.10.4": "37.3",
+     "T12.10.5": "33.5",
+     "T12.11.2": "16.2",
+     "T12.11.4": "17.5",
+     "T12.12.2": "36.4",
+     "T12.12.3": "32.4",
+     "T12.12.4": "33.9",
+     "T12.12.5": "29.9",
+     "T12.13.2": "8.0",
+     "T12.13.4": "7.7",
+     "T12.14.2": "10.4",
+     "T12.14.3": "10.4",
+     "T12.14.4": "9.3",
+     "T12.14.5": "10.4"
+    }
+   },
+   {
+    "id": "T13",
+    "caption": "Table 13: Per-position best-move accuracy (%) for the strongest GRPO best-move checkpoint per model on the random split (NL prompt, no symbol substitution). Branching is the number of legal moves. Multiplicity is the num",
+    "rows": [
+     "Qwen2.5-1.5B: Branching ( #legal moves) / low ( 2) = 89.4 [T13.1.1]; Branching ( #legal moves) / high ( 5) = 63.6 [T13.1.2]; Best-move multiplicity / unique = 62.1 [T13.1.3]; Best-move multiplicity / 2 = 86.9 [T13.1.4]; Game phase / mid (5–6) = 73.3 [T13.1.5]; Game phase / late ( 7) = 88.4 [T13.1.6]",
+     "Qwen2.5-0.5B: Branching ( #legal moves) / low ( 2) = 62.9 [T13.2.1]; Branching ( #legal moves) / high ( 5) = 33.3 [T13.2.2]; Best-move multiplicity / unique = 21.8 [T13.2.3]; Best-move multiplicity / 2 = 44.3 [T13.2.4]; Game phase / mid (5–6) = 37.3 [T13.2.5]; Game phase / late ( 7) = 57.8 [T13.2.6]",
+     "Llama3.2-1B: Branching ( #legal moves) / low ( 2) = 14.7 [T13.3.1]; Branching ( #legal moves) / high ( 5) = 32.3 [T13.3.2]; Best-move multiplicity / unique = 18.6 [T13.3.3]; Best-move multiplicity / 2 = 55.7 [T13.3.4]; Game phase / mid (5–6) = 30.7 [T13.3.5]; Game phase / late ( 7) = 17.0 [T13.3.6]"
+    ],
+    "cells": {
+     "T13.1.1": "89.4",
+     "T13.1.2": "63.6",
+     "T13.1.3": "62.1",
+     "T13.1.4": "86.9",
+     "T13.1.5": "73.3",
+     "T13.1.6": "88.4",
+     "T13.2.1": "62.9",
+     "T13.2.2": "33.3",
+     "T13.2.3": "21.8",
+     "T13.2.4": "44.3",
+     "T13.2.5": "37.3",
+     "T13.2.6": "57.8",
+     "T13.3.1": "14.7",
+     "T13.3.2": "32.3",
+     "T13.3.3": "18.6",
+     "T13.3.4": "55.7",
+     "T13.3.5": "30.7",
+     "T13.3.6": "17.0"
+    }
+   }
+  ],
+  "claims": [
+   {
+    "id": 1,
+    "number": "17",
+    "sentence": "We see that H1 turn representation decreases 17× and H2 progression representation increases 8.5× over GRPO training, while H3 and H4 stay at noise level"
+   },
+   {
+    "id": 2,
+    "number": "8.5",
+    "sentence": "We see that H1 turn representation decreases 17× and H2 progression representation increases 8.5× over GRPO training, while H3 and H4 stay at noise level"
+   },
+   {
+    "id": 3,
+    "number": "66",
+    "sentence": "overwriting the residual stream at the answer position with the paired board’s activations flips the prediction to the paired optimum in 66 of 100 pairs at layer 25"
+   },
+   {
+    "id": 4,
+    "number": "100",
+    "sentence": "overwriting the residual stream at the answer position with the paired board’s activations flips the prediction to the paired optimum in 66 of 100 pairs at layer 25"
+   },
+   {
+    "id": 5,
+    "number": "25",
+    "sentence": "overwriting the residual stream at the answer position with the paired board’s activations flips the prediction to the paired optimum in 66 of 100 pairs at layer 25"
+   }
+  ],
+  "read_in_full": true
+ }
+]

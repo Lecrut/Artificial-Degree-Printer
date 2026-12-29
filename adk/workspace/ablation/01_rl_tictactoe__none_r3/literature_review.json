@@ -1,0 +1,376 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "A Technique to Create Weaker Abstract Board Game Agents via Reinforcement Learning",
+   "year": "2022",
+   "key": "jamieson2022technique",
+   "approach": "The paper addresses training Q-learning agents for abstract board games of varying state-space complexity (Tic-Tac-Toe, Nine-Men's Morris, Mancala) and creating weakened versions of them. The method uses tabular Q-learning with the standard Bellman update equation, with learning rate 0.4 and discount factor 0.9, and an epsilon-greedy exploration strategy where with probability epsilon a random action is chosen, otherwise the action with the highest Q-value is selected. Training is done by having a 'learning agent' play many episodes against a 'teaching agent', which can be: a twin Q-learning agent (self-play), a deterministic Min-Max agent, a non-deterministic Min-Max agent, or a random agent. The reward function assigns +1 for winning, -1 for losing, and 0 otherwise. Convergence is defined in two stages: 'convergence until stability' (Convergence-ST) when win/draw/loss ratio stabilizes for 20 trials with fluctuation of one, and 'convergence until fully solved' (Convergence-FS) when the agent meets stopping criteria against a strong opponent, verified with an extra 5000 trials. Weakened agents are created by snapshotting the Q-matrix at various percentages of the total training episodes (e.g., a 50% agent uses the Q-matrix at N/2 epochs). Agents are evaluated through round-robin tournaments with a methodology to determine the minimum number of games needed for stable results.",
+   "evaluated_on": "Three abstract board games of increasing state-space complexity: Tic-Tac-Toe (log10 complexity 4), Nine-Men's Morris (log10 complexity 10), and Mancala (log10 complexity 13). Baselines include deterministic Min-Max, non-deterministic Min-Max, and random agents. Measures are win/draw/loss counts in round-robin tournaments of 100 games per matchup (115 for Mancala). The paper does not report multiple repetitions of the full experiment with different random seeds, nor does it report confidence intervals or variance across runs. Training convergence numbers are reported as approximate single values.",
+   "findings": [
+    {
+     "statement": "Training a Q-learning agent against a deterministic Min-Max opponent yields the fastest convergence to fully solved play across all three games tested.",
+     "quote": "We can see that the Deterministic Min-Max agent is the best teaching agent as it provides clearer guidance to the learning agent, but we also see that using a converged Q-learning agent has similar results"
+    },
+    {
+     "statement": "Training a Q-learning agent against a random agent in Tic-Tac-Toe fails to converge to fully solved play even after fifty thousand games, because the random teaching agent cannot demonstrate proper strategies.",
+     "quote": "We observe how a learning agent trains with a random teaching agent that even after fifty thousand games, our agent was still losing games"
+    },
+    {
+     "statement": "A fully converged Q-learning agent performs on par with Min-Max agents in round-robin tournaments, achieving near-optimal results in Tic-Tac-Toe, Nine-Men's Morris, and Mancala.",
+     "quote": "Table 7 shows that a fully converged Q-Learning (Q-100) agent is a \"good\" agent and performs almost on par with deterministic Min-Max agent and non-deterministic Min-Max agent"
+    },
+    {
+     "statement": "Increasing state-space complexity of the game leads to longer training times for the Q-learning agent to converge, as shown by comparing convergence epochs across the three games.",
+     "quote": "Also, notice how the increase in state-space complexity results in longer training times"
+    },
+    {
+     "statement": "The snapshot technique successfully creates weaker agents at various training percentages that perform progressively better than a random agent but worse than a fully converged agent.",
+     "quote": "It can also be seen that while Q-learning agent at 50 percent (Q-50) performs much better than a random agent"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper does not report results across multiple independent runs with different random seeds, making it impossible to assess the variance or reliability of the convergence numbers, which are given only as approximate values.",
+     "quote": "The number of iterations, denoted by N in algorithm 1, must be fairly substantial and we will show results n the next section of how we determine N experimentally",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The authors themselves acknowledge that they lack a hypothesis explaining why the deterministic Min-Max agent outperforms a converged Q-learning agent as a teaching agent.",
+     "quote": "Currently, we have no hypothesis on why the Deterministic Min-Max agent is better than the converged Q-learning agent",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The snapshot methodology for creating weaker agents is not validated against human players or any external quality measure, and the authors admit they lack conclusive data on whether this approach is optimal.",
+     "quote": "However, we do not have conclusive data on if this approach is best, and we leave this as future work where an experiment would need to be created",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper uses only a single fixed set of hyperparameters (alpha=0.4, gamma=0.9) across all games without justification beyond brief experimental trials and literature consultation, and does not explore the impact of different parameter settings.",
+     "quote": "Using a few experimental trials and consulting the literature ( , ), we set = 0.9 and = 0.4 in all of our experiments",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "Monte Carlo Q-learning for General Game Playing",
+   "year": "2018",
+   "key": "wang2018monte",
+   "approach": "The paper addresses the problem of applying table-based Q-learning to General Game Playing (GGP) for two-player zero-sum games, specifically Tic-Tac-Toe, Connect Four, and Hex. The authors first build a baseline Q-learning player (QPlayer) using epsilon-greedy exploration with a dynamically decreasing epsilon schedule (epsilon decays linearly from 0.5 to 0 over the total learning matches, while a fixed secondary epsilon handles continued exploration), learning rate 0.1, and gamma 0.9. The agent builds a Q(s,a) table updated online using the standard Q-learning update rule, with rewards set to zero for non-terminal states and goal values for terminal states; the Q-table is updated only at the end of each match. For two-player games, separate Q-tables are maintained for each role. The key enhancement, QM-learning, inserts a time-limited Monte Carlo Search (MCS) lookahead into the Q-learning loop: whenever the Q-table has no entry for a given (state, action) pair, instead of choosing randomly (as classical Q-learning does), the agent performs MCS rollouts (random playouts to terminal states with a 50 ms time limit) to estimate good moves. The MCS component dominates early in learning when the Q-table is empty, and the Q-table increasingly takes over as learning progresses. After training, both QPlayer and QMPlayer are evaluated by win rate against a random player and against each other, and compared with a basic MCTS player.",
+   "evaluated_on": "Tic-Tac-Toe on standard 3×3 board (primary), plus 3×3 Hex, 4×4 Connect Four, and Tic-Tac-Toe on 4×4 and 5×5 boards. Baselines: random player, Banerjee & Stone's TD(λ) player (ε=0.3, λ=1.0, γ=0.7, α=0.01), and a basic time-limited MCTS player. Measures: win rate against the random player tracked over matches, convergence win rate after exploitation period, and head-to-head win rates. Results averaged over 5 experiments per configuration, with total learning matches varied across 5000, 10000, 20000, 30000, 40000, 50000. The evaluation phase runs for 1.5× the learning matches. No confidence intervals or standard deviations are reported explicitly, though variance is discussed qualitatively across the 5 runs.",
+   "findings": [
+    {
+     "statement": "Table-based Q-learning with dynamically decreasing epsilon converges to a win rate of roughly 86–87% against a random player in Tic-Tac-Toe after sufficient training matches, with variance shrinking as the learning budget increases.",
+     "quote": "QMPlayer achieves a better performance than QPlayer with the higher convergence win rate (at least 87.5% after training 50000 matches"
+    },
+    {
+     "statement": "Inserting Monte Carlo Search into the Q-learning loop (QM-learning) consistently improves both the convergence speed and the final win rate compared to plain Q-learning, especially early in the learning phase when the Q-table is sparse.",
+     "quote": "QMPlayer can always achieve a higher win rate than QPlayer, not only at the beginning but also at the end of the learning period"
+    },
+    {
+     "statement": "A dynamically decreasing epsilon schedule outperforms fixed epsilon values, yielding a win rate several percentage points higher than static exploration rates.",
+     "quote": "the final win rate of dynamically decreasing is 4% higher than fixed =0.1 and 7% higher than fixed =0.2"
+    },
+    {
+     "statement": "MCTS achieves perfect play in Tic-Tac-Toe due to the small state space, while Q-learning players do not reach perfect play even with large training budgets.",
+     "quote": "MCTS wins 65% matches against QMPlayer since MCTS can win in the first hand matches and always get a draw in the second hand matches"
+    },
+    {
+     "statement": "Q-learning's performance degrades as board size increases, and for larger boards the agent does not achieve convergence within the tested learning budget.",
+     "quote": "The results show that with the increase of game board size, QPlayer performs worse and for larger boards does not achieve convergence"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is conducted on very small game boards (3×3 Tic-Tac-Toe, 3×3 Hex, 4×4 Connect Four) to limit computation, which restricts generalization of the findings to larger or more complex games.",
+     "quote": "In order to limit excessive learning times, following , we play Hex on a very small 3×3 board, and play ConnectFour on a 4×4 board",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The head-to-head comparison between players (Table 1) is based on only 100 matches, which is a very small sample for drawing conclusions about relative player strength.",
+     "quote": "QPlayer plays against the MCTS player in GGP by playing Tic-Tac-Toe for 100 matches",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Results are averaged over only 5 experiments, and no confidence intervals, standard deviations, or statistical significance tests are reported, making it difficult to assess the reliability of the win-rate differences.",
+     "quote": "We report results averaged over 5 experiments",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The improvement of QM-learning over QPlayer is modest (about one percentage point in converged win rate), and the paper does not analyze whether this difference is statistically significant or practically meaningful.",
+     "quote": "The convergence win rate of QMPlayer(87.5%) against to Random is slightly higher than QPlayer(86.5%",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "title": "Assessing the Potential of Classical Q-learning in General Game Playing",
+   "year": "2018",
+   "key": "wang2018assessing",
+   "approach": "The paper addresses the applicability of table-based Q-learning in General Game Playing (GGP), a framework where an agent must learn to play multiple games from formal rule descriptions. The method uses a standard Q-table with an ε-greedy exploration strategy; during learning the agent plays matches against a Random player, updates Q-values only at the end of each match via the Bellman update rule, and selects actions greedily from the Q-table during evaluation. Two enhancements are proposed over this baseline. First, a 'dynamic ε' enhancement replaces the fixed ε with a decaying schedule: ε decreases from a starting value (e.g., 0.5) to 0 over a pre-set number of matches l, using a specified decay function that controls the speed. Second, 'QM-learning' inserts a time-limited Monte Carlo Search (MCS) lookahead: when the Q-table has no entry for the current state-action pair, instead of choosing a random action the agent runs MCS for a fixed time budget (50 ms) to estimate a better move, effectively adding playout and backup stages from MCTS into the Q-learning loop. The games studied are Tic-Tac-Toe (3×3, 4×4, 5×5 boards), a small 3×3 Hex, and a 4×4 Connect Four, all two-player zero-sum alternating-move games within the GDL framework managed by a Game Manager over TCP/IP.",
+   "evaluated_on": "Tic-Tac-Toe on 3×3, 4×4, and 5×5 boards; 3×3 Hex; 4×4 Connect Four. Baselines: Random player, TD(λ) player from Banerjee & Stone (IJCAI 2007) with fixed parameters. Measures: win rate against the Random player plotted over the course of training (number of matches). QM-learning experiments run 5 rounds per decay-length setting. The number of training matches ranges from 5,000 to 80,000 depending on game and experiment. No confidence intervals or statistical tests are reported; variance across the 5 QM-learning runs is visible only in the figures.",
+   "findings": [
+    {
+     "statement": "Table-based Q-learning converges to a high win rate against a random opponent in small GGP games, confirming its basic applicability.",
+     "quote": "Q-learning is indeed general enough to achieve convergence in GGP games"
+    },
+    {
+     "statement": "A dynamically decaying ε schedule outperforms a fixed ε, yielding a higher final win rate and more stable convergence.",
+     "quote": "a value for that changes with the learning phases gives better performance (start with more exploration, become more greedy later on"
+    },
+    {
+     "statement": "The QM-learning enhancement, which inserts time-limited Monte Carlo search when the Q-table lacks an entry, improves both early and final win rates compared to plain Q-learning.",
+     "quote": "QMPlayer can always achieve a higher win rate than QPlayer, not only at the beginning but also at the end of the learning period"
+    },
+    {
+     "statement": "Convergence slows significantly and may not be achieved as board size increases, which is the known scalability limitation of table-based Q-learning.",
+     "quote": "with the increase of game board size, QPlayer performs worse. For larger boards can not achieve convergence"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The agent is always evaluated against a purely random opponent, so the results do not show how the learned policy performs against stronger or adversarial opponents, limiting the claim that Q-learning 'performs well'.",
+     "quote": "We find that Q-learning converges to a high win rate in GGP",
+     "said_by": "reader"
+    },
+    {
+     "statement": "All games studied are very small (3×3 Tic-Tac-Toe, 3×3 Hex, 4×4 Connect Four), which means the state space is small enough that tabular storage is trivially feasible; the authors acknowledge this restricts applicability.",
+     "quote": "Our Q-learning is table-based, limiting it to small games",
+     "said_by": "authors"
+    },
+    {
+     "statement": "QM-learning experiments are run only 5 times per configuration, and the paper reports no confidence intervals or statistical significance tests for the win rate comparisons between QPlayer and QMPlayer.",
+     "quote": "we make them play the game with the Random baseline player for 1.5 × l matches for 5 rounds respectively",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper is framed within General Game Playing using the GDL and Game Manager infrastructure, adding substantial system complexity that is orthogonal to the core question of how well tabular Q-learning learns a simple game like Tic-Tac-Toe.",
+     "quote": "A General Game Player must be able to accept formal GDL descriptions of a game and play games effectively without human intervention",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Finite-Sample Analysis of Decentralized Q-Learning for Stochastic Games",
+   "year": "2021",
+   "key": "gao2021finitesample",
+   "approach": "The paper addresses decentralized multi-agent Q-learning in general-sum stochastic games, specifically weakly acyclic games where agents cannot observe each other's actions or rewards. The method proceeds in two main algorithms. In the tabular setting (Algorithm 1), each agent maintains a Q-table and participates in a periodic 'explore-then-update' scheme: during an exploration phase of length T_k, the agent follows a behavior policy that mixes a baseline deterministic policy with uniform random exploration, updating its Q-function at each step via the standard Q-learning update rule. At the end of each phase, the agent applies a Best Reply Process with Inertia (BRPI) to update its baseline policy based on the learned Q-function. The paper proves the first finite-sample (non-asymptotic) complexity bound for convergence to a Markov perfect (Nash) equilibrium in multi-player general-sum stochastic games with infinite horizon, expressing the required exploration phase length and number of phases explicitly in terms of game parameters. In the linear function approximation setting (Algorithm 2), each agent replaces its Q-table with a d-dimensional linear representation using basis functions, and the paper introduces a new notion of 'linear approximated equilibrium' — a policy profile where each agent's policy is a best reply within the linear function space. The authors define six assumptions covering ergodicity of the induced Markov chain, bounded Bellman error, feature independe",
+   "evaluated_on": "A modified 3×3 grid-world stochastic game with two agents (one controlling vertical, one horizontal movement), yielding 1728 deterministic policies per agent and 1728×1728 possible joint policies. Rewards are -1 per step except 0 at the terminal state (upper-left corner). The metric is the fraction of exploration phases at which the joint policy is an equilibrium. Experiments vary K in [10,1000] and T in [10,2000] for the tabular case, and K in [10,5000] and T in [10,5000] for the linear approximation case. Each configuration is repeated 50 times, reporting the mean and min-max interval across runs. No comparison with baseline learning methods is provided; the paper is purely theoretical with illustrative experiments.",
+   "findings": [
+    {
+     "statement": "The paper establishes the first finite-sample complexity result for decentralized Q-learning to converge to a Markov perfect equilibrium in multi-player general-sum stochastic games with infinite horizon, in the tabular setting.",
+     "quote": "To the best of our knowledge, this is the first sample complexity result for convergence to Markov perfect equilibrium on multi-player general-sum stochastic games with infinite horizon"
+    },
+    {
+     "statement": "The sample complexity bound is expressed explicitly in terms of game parameters (number of states, actions, discount factor) by deriving new bounds on the minimum stationary distribution probability and mixing time that would otherwise remain implicit.",
+     "quote": "the sample complexity result is expressed explicitly in the game parameters (Corollary 1), which is made possible by developing new bounds (Proposition 2) on some implicit parameters"
+    },
+    {
+     "statement": "A new notion of equilibrium under linear function approximation — the linear approximated equilibrium — is introduced, and finite-sample convergence guarantees are proved for decentralized Q-learning with linear approximation in general-sum stochastic games.",
+     "quote": "we define a new notion of equilibrium – linear approximated equilibrium (Definiton 5). Roughly speaking, in a linear approximated equilibrium, each agent’s policy is a best reply"
+    },
+    {
+     "statement": "Numerical experiments on a grid-world game confirm that the fraction of times the joint policy is an equilibrium increases with more exploration phases and longer phases, consistent with the theoretical guarantees.",
+     "quote": "The experimental results confirm that, as the length and the number of exploration phases increase, the joint policy adopted by both agents converges to a Markov perfect equilibrium"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The experiments are conducted only on a single, simple, cooperative grid-world game (a Markov team problem), which is a special and easy subclass of general-sum stochastic games; the results do not demonstrate performance on competitive or genuinely general-sum games.",
+     "quote": "This cooperative game belongs to a common subclass of stochastic games with identical reward functions for all agents, namely, the Markov team problems",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Finite-sample Guarantees for Nash Q-learning with Linear Function Approximation",
+   "year": "2023",
+   "key": "cisnerosvelarde2023finitesample",
+   "approach": "The paper addresses learning Nash equilibria in episodic general-sum Markov games under linear function approximation, where the state space may be large or continuous. The authors propose NQOVI (Nash Q-learning with Optimistic Value Iteration), which extends the classical Nash Q-learning algorithm to the linear approximation regime. At each episode k and step h, the algorithm: (1) collects past state-action trajectory information into a covariance matrix; (2) solves a static game (stage game) at each step using optimistic Q-function estimates, computing a Nash equilibrium of that stage game; (3) updates optimistic Q-function estimates by adding an exploration bonus proportional to (φ(x,a)^T Λ_h^k)^{-1} φ(x,a) raised to power 1/2 (a confidence width based on the covariance matrix inverse); (4) all agents jointly explore by following the policies derived from stage-game Nash equilibria. The key theoretical contribution is a regret bound of O(Kd³H⁵) where K is the number of episodes, H is the episode length, and d is the feature dimension. The proof uses covering number arguments (Lemma 4.1), optimism bounds (Lemma 4.2), martingale concentration (Azuma-Hoeffding), and the elliptical potential lemma. The performance metric is regret — the gap between the best-response value and the policy's value — rather than convergence to a single Nash equilibrium. The feature map φ is assumed known and given.",
+   "evaluated_on": "This is a purely theoretical paper with no empirical experiments, no datasets, no simulations, and no baselines tested numerically. The evaluation consists entirely of mathematical proofs. The results are compared analytically against single-agent RL bounds (O(Kd³H⁴)) and tabular multi-agent results (O(H⁴S²∏A_i·K)). No number of repetitions or empirical measures are reported.",
+   "findings": [
+    {
+     "statement": "The paper provides the first finite-sample guarantees for Nash Q-learning under linear function approximation in general-sum Markov games, showing that a regret bound sublinear in the number of episodes is achievable.",
+     "quote": "We provide the first sample efficient guarantees for a Nash Q-learning algorithm in the linear function approximation regime for general-sum games"
+    },
+    {
+     "statement": "The sample efficiency of the proposed multi-agent algorithm nearly matches that of single-agent RL under the same representation regime, differing only by a factor of the episode length H.",
+     "quote": "our result is larger by a factor H – thus nearly-matching the sample efficiency"
+    },
+    {
+     "statement": "In the single-agent case, the NQOVI algorithm reduces to a known model-free single-agent RL algorithm, where the Nash equilibrium computation collapses to taking a greedy action.",
+     "quote": "In the single agent case, our NQOVI algorithm collapses to the model-free RL algorithm proposed by"
+    },
+    {
+     "statement": "When translated to the tabular case, the proposed algorithm has a polynomial gap in all factors except the number of episodes compared to the best-known model-based tabular result.",
+     "quote": "our performance bound has a polynomial gap on all factors except for the number of episodes K compared to the best-known result"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper is entirely theoretical with no empirical validation, simulations, or numerical experiments demonstrating the algorithm's practical performance on any game or environment.",
+     "quote": "Since our paper is of a theoretical nature, we limit ourselves to presenting prior work focused on theory",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The algorithm assumes the feature map for linear function approximation is known a priori, which limits its applicability in settings where good representations must be learned.",
+     "quote": "They focus on the harder problem of learning the feature vector of the linear approximation, whereas we assume it is given",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The algorithm requires solving a Nash equilibrium of a static game at every time step of every episode, which the authors acknowledge is computationally more complex than single-agent greedy action selection.",
+     "quote": "NQOVI requires solving for Nash equilibrium and thus is computationally more complex",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Efficient Model-free Reinforcement Learning in Metric Spaces",
+   "year": "2019",
+   "key": "song2019efficient",
+   "approach": "The paper addresses efficient model-free reinforcement learning in MDPs with continuous state-action spaces equipped with a natural metric. The authors propose Net-based Q-learning (NbQl), which constructs an ε-net over the state-action space and maintains Q-value estimates and visitation counts only at the points of the net. When a new state-action pair (x,a) is encountered, it is mapped via a nearest-point function ξ to the closest point (x̂,â) in the net; the Q-table entry at that net point is updated using a Q-learning-like update rule with a decreasing learning rate. An exploration bonus proportional to H³/√t (where t is the visit count at the mapped net point) is added to encourage visiting less-explored regions. The key theoretical assumption is that the optimal Q-function Q* is Lipschitz continuous with respect to the metric on the state-action space, meaning nearby state-action pairs have similar optimal values. The policy at any state is derived greedily from the Q-table by maximizing over actions at the nearest net point. The authors prove a regret bound scaling with the covering number (resolution of the metric space) rather than the cardinality of the state-action space, using Azuma-Hoeffding concentration inequalities and a recursive regret decomposition across time steps. The algorithm does not require a generative model, a transition model, or a planning oracle, distinguishing it from prior model-based approaches in metric spaces.",
+   "evaluated_on": "The paper is purely theoretical and presents no experiments. It evaluates its algorithm only through regret bounds derived analytically. There are no empirical comparisons against any baseline methods, no data sets, and no reported numerical metrics from simulations or benchmarks. The number of repetitions and runs is not applicable since no experiments were conducted.",
+   "findings": [
+    {
+     "statement": "The approximate count-based exploration strategy, which maintains visitation counts only over a subset of state-action pairs defined by the ε-net and generalizes to the entire space via the Lipschitz assumption, is theoretically justified by the regret analysis.",
+     "quote": "our work can be regarded as providing a theoretical justification for such approximate count-based exploration strategy"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper is entirely theoretical with no empirical validation whatsoever; there are no experiments, simulations, or benchmarks to confirm whether the algorithm performs well in practice or to compare it against existing Q-learning variants.",
+     "quote": "To the best of our knowledge, this is the first provably efficient model-free Q-learning algorithm in metric spaces",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The regret bound depends polynomially on the horizon H with a power that the authors themselves note could be improved, suggesting the bound may be loose in environments with moderate horizon lengths.",
+     "quote": "Future work includes improving the dependency on the horizon via using Bernstein-type concentration inequality rather than Hoeffding inequality",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "Federated Offline Reinforcement Learning: Collaborative Single-Policy Coverage Suffices",
+   "year": "2024",
+   "key": "woo2024federated",
+   "approach": "The paper addresses offline reinforcement learning in a federated setting where multiple agents each hold a local offline dataset (episodes collected by a behavior policy) and wish to collaboratively learn a near-optimal policy without sharing their datasets. The proposed algorithm, FedLCB-Q, is a model-free Q-learning variant for episodic finite-horizon tabular MDPs. Each agent performs local Q-function updates on its own data with a specifically designed learning-rate schedule that decays rapidly during local updates but more slowly after global synchronization. At scheduled synchronization rounds, agents send their local Q-tables to a central server, which aggregates them using importance averaging — assigning smaller weights to less frequently updated (more uncertain) local estimates — and subtracts a global pessimism penalty computed from aggregated visitation counters. The penalized global Q-function is then broadcast back to all agents. The paper provides a sample complexity analysis (Theorem 1) showing that the algorithm achieves linear speedup in the number of agents M, requires only collaborative (not individual) coverage of the optimal policy's state-action distribution, and achieves communication efficiency with O(H) synchronization rounds under exponential scheduling. Two synchronization schedules are analyzed: periodic (fixed interval) and exponential (increasing intervals). The analysis decomposes the estimation error into terms controlled by learning rates, av",
+   "evaluated_on": "The paper is purely theoretical — there are no empirical experiments, datasets, baselines, or numerical evaluations. All claims are sample complexity upper bounds proved for episodic finite-horizon tabular MDPs, compared analytically against minimax lower bounds and prior single-agent or federated algorithms (Table 1 compares complexity bounds). No game-playing experiments, simulations, or benchmark environments are presented.",
+   "findings": [
+    {
+     "statement": "FedLCB-Q achieves linear speedup in the number of federated agents, meaning the required per-agent sample complexity decreases proportionally as more agents collaborate.",
+     "quote": "FedLCB-Q achieves linear speedup in terms of the number of agents without requiring high-quality datasets at individual agents"
+    },
+    {
+     "statement": "The algorithm only requires that agents collectively cover the state-action pairs visited by the optimal policy, rather than each agent individually covering the entire state-action space.",
+     "quote": "as long as the local datasets collectively cover the state-action space visited by the optimal policy, highlighting the power of collaboration in the federated setting"
+    },
+    {
+     "statement": "The pessimism penalty, computed from globally aggregated visitation counters, effectively prevents overestimation of Q-values on unseen state-action pairs while remaining compatible with infrequent synchronization.",
+     "quote": "a global penalty calculated based on aggregated visitation counts is subtracted from the aggregated global Q-estimate"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper is entirely theoretical with no empirical validation, simulations, or experiments on any concrete environment or game, making it impossible to assess practical performance or ease of implementation.",
+     "quote": "Offline reinforcement learning (RL), which seeks to learn an optimal policy using offline data, has garnered significant interest due to its potential in critical applications where online data collection is infeasible or expensive",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The sample complexity bound has a suboptimal dependence on the horizon length H compared to the known minimax lower bound, leaving a polynomial gap that the authors acknowledge.",
+     "quote": "Although our sample complexity bound is nearly optimal with respect to most salient problem parameters, such as state space size and single-policy concentrability coefficient, it falls short of optimality in terms of horizon length",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The analysis is restricted to episodic finite-horizon tabular MDPs, excluding the more common infinite-horizon setting and any function approximation scenarios.",
+     "quote": "Extending episodic tabular MDPs, it would be interesting to broaden our analysis framework to encompass other RL settings, including, the infinite-horizon setting and the integration of function approximation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The algorithm assumes all agents face the same MDP without any perturbation or noise, which limits applicability to heterogeneous real-world federated settings.",
+     "quote": "Our work focuses on a scenario in which agents collect datasets from a common MDP without any disturbances",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  }
+ ],
+ "directions": [
+  {
+   "title": "Wpływ rozkładu epsilon-greedy (stały vs. dynamicznie malejący) na zbieżność tabelarycznego Q-Learningu w grze w kółko i krzyżyk",
+   "builds_on": "wang2018monte",
+   "gap": "Wang2018monte i Wang2018assessing demonstrują, że dynamicznie malejący rozkład epsilon (z 0.5 do 0) daje lepszy wynik końcowy niż stały epsilon (różnica 4–7 p.p.), ale nie badają tego systematycznie przy wielu ziarnach losowych ani nie podają przedziałów ufności. Jamieson2022technique używa stałego ",
+   "proposal": "Implementacja tabelarycznego Q-Learningu w grze w kółko i krzyżyk (agent uczy się przeciwko losowemu przeciwnikowi, standardowe nagrody +1/0/−1). Trzy warianty eksploracji: (1) epsilon-greedy ze stałym epsilon ∈ {0.05, 0.1, 0.2}, (2) epsilon malejący liniowo z epsilon_start=0.5 do 0 w ciągu N meczów",
+   "hypothesis": "Dynamicznie malejący epsilon (zarówno liniowy, jak i wykładniczy) osiągnie istotnie wyższy odsetek wygranych po treningu niż najlepszy stały epsilon, zgodnie z obserwacją Wang2018monte; różnica między rozkładem liniowym a wykładniczym będzie niesignifikantna statystycznie.",
+   "metric": "Odsetek wygranych agenta uczącego się vs. losowy przeciwnik w 1000 evaluatorowych meczach (średnia z 30 powtórzeń z przedziałami ufności 95%)",
+   "metric_source": "computed"
+  },
+  {
+   "title": "Wieloczynnikowa analiza wpływu parametrów Q-Learningu (alpha, gamma, epsilon) na jakość gry agenta w kółko i krzyżyk",
+   "builds_on": "jamieson2022technique",
+   "gap": "Jamieson2022technique używa pojedynczego zestawu hiperparametrów (alpha=0.4, gamma=0.9) we wszystkich badanych grach bez systematycznej analizy ich wpływu, co sam autorzy zakomunikowali i wskazali jako przyszłą pracę. Wang2018monte testuje warianty epsilon, ale utrzymuje stałe alpha=0.1 i gamma=0.9.",
+   "proposal": "Implementacja tabelarycznego Q-Learningu (agent vs. losowy przeciwnik). Grid search po przestrzeni: alpha ∈ {0.05, 0.1, 0.2, 0.4, 0.6}, gamma ∈ {0.7, 0.8, 0.9, 0.95}, epsilon ∈ {0.05, 0.1, 0.2, dynamicznie malejący od 0.5 do 0}. Łącznie 5×4×4=80 konfiguracji, każda powtórzona 5 razy z różnych ziaren",
+   "hypothesis": "Parametr gamma będzie miał największy pojedynczy wpływ na końcową skuteczność (wyższe gamma sprzyja planowaniu dalekosiężnemu w grach skończonych), a interakcja alpha × liczba_epizod_učących_parity będzie istotna — zbyt wysokie alpha przy małym budżecie treningowym zaburzy zbieżność.",
+   "metric": "Odsetek wygranych agenta vs. losowy przeciwnik w 500 evaluatorowych meczach (mediana z 5 powtórzeń na konfigurację)",
+   "metric_source": "computed"
+  },
+  {
+   "title": "Analiza zmienności i powtarzalności wyników Q-Learningu: wpływ ziarna losowości na zbieżność w grze w kółko i krzyżyk",
+   "builds_on": "jamieson2022technique",
+   "gap": "Jamieson2022technique raportuje pojedyncze przybliżone wartości zbieżności bez wielu powtórzeń ani przedziałów ufności (ich luka: 'impossible to assess the variance or reliability'). Wang2018monte i Wang2018assessing uśredniają tylko po 5 eksperymentach bez podawania odchylenia standardowego ani tes",
+   "proposal": "Implementacja tabelarycznego Q-Learningu (agent vs. losowy przeciwnik, alpha=0.4, gamma=0.9, epsilon-greedy z epsilon=0.1 oraz dynamicznie malejący epsilon). Eksperyment: 50 niezależnych uruchomień z różnych ziaren, każde po 20 000 meczów treningowych, po których agent gra 1000 gier vs. losowy przec",
+   "hypothesis": "Zmienność odsetka wygranych między uruchomieniami z różnymi ziarnami będzie istotna (odchylenie standardowe > 3 p.p.), a co najmniej 20 powtórzeń będzie potrzebnych do oszacowania średniej skuteczności z tolerancją ±1 p.p.; dynamicznie malejący epsilon da mniejszą zmienność niż stały epsilon dzięki ",
+   "metric": "Odsetek wygranych vs. losowy przeciwnik (rozkład między 50 uruchomieniami: średnia, odchylenie standardowe, 95% CI bootstrap, mediana, IQR)",
+   "metric_source": "computed"
+  }
+ ],
+ "direction": {
+  "title": "Wpływ rozkładu epsilon-greedy (stały vs. dynamicznie malejący) na zbieżność tabelarycznego Q-Learningu w grze w kółko i krzyżyk",
+  "builds_on": "wang2018monte",
+  "gap": "Wang2018monte i Wang2018assessing demonstrują, że dynamicznie malejący rozkład epsilon (z 0.5 do 0) daje lepszy wynik końcowy niż stały epsilon (różnica 4–7 p.p.), ale nie badają tego systematycznie przy wielu ziarnach losowych ani nie podają przedziałów ufności. Jamieson2022technique używa stałego ",
+  "proposal": "Implementacja tabelarycznego Q-Learningu w grze w kółko i krzyżyk (agent uczy się przeciwko losowemu przeciwnikowi, standardowe nagrody +1/0/−1). Trzy warianty eksploracji: (1) epsilon-greedy ze stałym epsilon ∈ {0.05, 0.1, 0.2}, (2) epsilon malejący liniowo z epsilon_start=0.5 do 0 w ciągu N meczów",
+  "hypothesis": "Dynamicznie malejący epsilon (zarówno liniowy, jak i wykładniczy) osiągnie istotnie wyższy odsetek wygranych po treningu niż najlepszy stały epsilon, zgodnie z obserwacją Wang2018monte; różnica między rozkładem liniowym a wykładniczym będzie niesignifikantna statystycznie.",
+  "metric": "Odsetek wygranych agenta uczącego się vs. losowy przeciwnik w 1000 evaluatorowych meczach (średnia z 30 powtórzeń z przedziałami ufności 95%)",
+  "metric_source": "computed"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "wang2018monte",
+    "wang2018assessing"
+   ],
+   "statement": "oba artykuły raportują praktycznie identyczne wyniki (QMPlayer ~87.5%, QPlayer ~86.5% wygranych), co sugeruje redundantność publikacji; Wang2018assessing dodatkowo twierdzi, że Q-learning 'converges to a high win rate', podczas gdy Wang2018monte precyzyjnie wykazuje, że 87% wygranych nie jest grą id",
+   "why": "oba artykuły pochodzą z tej samej grupy badawczej, używają tej samej gry, tego samego budżetu treningowego i bardzo podobnych metod (te same 5 powtórzeń, ten sam zakres meczów); Wang2018assessing jest prawdopodobnie wersją rozszerzoną/conferece-ową Wang2018monte, różniącą się ramą opowieści (GGP fra"
+  },
+  {
+   "papers": [
+    "jamieson2022technique",
+    "wang2018monte"
+   ],
+   "statement": "Jamieson2022technique twierdzi, że w pełni zbieżny agent Q-Learning (Q-100) osiąga wyniki porównywalne z Min-Max w turnieju kołowym w kółko i krzyżyk, lecz jednocześnie raportuje, że uczenie przeciwko losowemu agentowi nie prowadzi do w pełni rozwiązanej gry nawet po 50 000 meczach. Wang2018monte na",
+   "why": "różne kryteria zbieżności: Jamieson definiuje 'convergence-FS' jako spełnienie kryteriów against a strong opponent (Min-Max), a Wang używa progu wygranej vs. losowy gracz; 87% wygranych vs. losowy oznacza obecność przegranych, których Jamieson uznaje za brak pełnej zbieżności, podczas gdy Wang trakt"
+  }
+ ]
+}

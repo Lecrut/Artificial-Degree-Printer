@@ -1,0 +1,786 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Error Analysis and Correction for Weighted A*'s Suboptimality (Extended Version)",
+   "year": "2019",
+   "key": "holte2019error",
+   "approach": "The paper addresses the problem that Weighted A* (wA*), which uses f(s) = g(s) + W·h(s) with weight W > 1, has a theoretical suboptimality bound C/C* ≤ W that is widely believed to be loose but has lacked large-scale empirical evidence. The authors first conduct a large-scale experiment on 568 planning problems from 42 IPC domains plus 300 problems from non-IPC domains (15-puzzle, pancake puzzle, VRP), using six domain-independent heuristics and weights W ∈ {1.2, 1.5, 2, 4, 8, 16}, measuring the actual ratio C/C* of the solution cost to the optimal cost. They then analytically decompose the proof that C/C* ≤ W into four steps and identify two sources of overestimation: (1) using f^W_min from any iteration rather than the largest value encountered throughout execution (called F), and (2) replacing g*(n_opt) by W·g*(n_opt) when it could instead be replaced by W·g_min. These corrections yield a 'post hoc' bound called the F bound, computed after wA* finishes, which accounts for the actual maximum weighted f-value on the open list and the minimum g-value at the iteration when the goal was expanded. The accuracy of the F bound is measured by a score ε ∈ [0,1] in log space, where ε = 0 means perfect prediction of C/C* and ε = 0.5 means it is no better than W itself.",
+   "evaluated_on": "568 planning problems from 42 IPC domains (pre-2018 and 2018), 100 instances of the 15-puzzle with Manhattan Distance, 200 random pancake puzzle instances with GAP/GAP-1/GAP-2, and 100 random VRP instances with Minimum-Spanning-Tree heuristic. Six heuristics tested on IPC domains (LM-Cut, iPDB, Cegar, Operator-Counting, Potential, Saturated Cost-Partitioning). Weights W ∈ {1.2, 1.5, 2, 4, 8, 16}. Time limit 1800s, memory 8GB. No explicit repetition count mentioned for the IPC experiments; single runs on each instance. Compared against the a priori W bound itself (not against another algorithm).",
+   "findings": [
+    {
+     "statement": "The theoretical weight bound W is almost always far looser than the actual suboptimality C/C* in practice; for most problems the solution is near-optimal or optimal even with large weights.",
+     "quote": "W is, indeed, almost always a very loose bound on the suboptimality (C/C^ * ) of wA∗’s solutions, especially for larger W"
+    },
+    {
+     "statement": "The F bound, a post hoc correction accounting for the largest f-value encountered and the minimum g-value, provides significantly tighter suboptimality estimates than W for moderate to large weights.",
+     "quote": "the corrections embodied in the F bound are very effective (the F bound predicts C/C^ * much more accurately than W) for any of the heuristics we tested when W 8"
+    },
+    {
+     "statement": "In IPC domains, the median suboptimality ratio equals the optimal ratio for nearly all weights and heuristics, meaning wA* frequently finds optimal solutions despite its bias.",
+     "quote": "For all heuristics except Cegar, the median value of C/C^ * is 1.0 for all values of W"
+    },
+    {
+     "statement": "The F bound achieves perfect prediction (ε = 0) for at least 25% of IPC problems when W ≥ 2, though distributions remain broad and some problems have poor F bound accuracy.",
+     "quote": "the boxes are seated on =0 for W 2, meaning the F bound perfectly predicts C/C^ * for at least 25% of the problems when W 2"
+    },
+    {
+     "statement": "Even a tight theoretical bound exists for consistent heuristics that dominates the F bound, meaning the F bound is not the best possible post hoc bound.",
+     "quote": "we have proven, in that case, that the F bound is dominated by a bound based on the largest unweighted f-value on wA∗’s open list upon termination"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper focuses on automated planning domains (IPC problems, puzzles, VRP) rather than grid-based pathfinding, so results may not directly transfer to the spatial grid setting with octile heuristics where the paper's topic is relevant.",
+     "quote": "Our primary experiments began with 732 of the 747 IPC problems solved optimally by the lite-enhanced DM-HQ algorithm from 39 domains",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The F bound is a post hoc correction computed after wA* has already finished; it does not help reduce the number of nodes expanded during search, which is the practical motivation for using wA* over Dijkstra.",
+     "quote": "This method is based on the actual cost of the solution produced for the given problem and other information that is only available after the problem has been solved",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not measure or report the number of nodes expanded by wA* versus unweighted A* or Dijkstra, so it provides no evidence on the speed-efficiency tradeoff that is the main practical concern of weighted A*.",
+     "quote": "wA∗) is a widely used algorithm for rapidly, but suboptimally, solving planning and search problems",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The authors acknowledge that a tighter bound already exists for consistent heuristics (which include iPDB, Cegar, Potential, and thus many IPC domains), making the F bound redundant in those cases.",
+     "quote": "we know it is not when the heuristic being used is consistent, because we have proven, in that case, that the F bound is dominated by a bound based on the largest unweighted f-value",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "title": "TransPath: Learning Heuristics For Grid-Based Pathfinding via Transformers",
+   "year": "2022",
+   "key": "kirilenko2022transpath",
+   "approach": "The paper addresses pathfinding on 8-connected grids with non-uniform move costs (cardinal cost 1, diagonal cost 2), where instance-independent heuristics like Octile distance perform poorly in obstacle-rich environments. The method has two components: (1) a deep neural network with a convolutional encoder-decoder augmented by transformer (self-attention) blocks that processes the binary grid image and predicts learned heuristic proxies, and (2) a heuristic search algorithm that uses these predictions. Two heuristic proxies are proposed: a correction factor (ratio of Octile distance to the perfect cost-to-go, used in Weighted A*) and a path probability map (likelihood a cell lies on the shortest path, used as a secondary heuristic in Focal Search). Ground-truth correction factors are generated by running uninformed search from the goal; path probability maps are generated using Theta* any-angle search with a thresholding scheme. The network is trained in a supervised fashion with L2 loss, Adam optimizer, for 35 epochs. For the VP-problem (valid path), WA*+CF is used; for the BSP-problem (bounded sub-optimal path), FS+PPM is used with w=2. The approach explicitly does not target optimal solutions but bounded sub-optimality, trading cost quality for reduced search effort.",
+   "evaluated_on": "Evaluated on 640,000 pathfinding instances generated from the TMP dataset (augmented from 4,000 maps of 64×64 to 64,000 maps via mirroring and rotation, with 10 instances per map). Divided 8:1:1 into train/validation/test. Instances with hardness below 1.05 were excluded from the test set. Compared against A* (baseline), WA* (w=2), Neural A* (end-to-end learnable planner), and A*+HL (learned perfect heuristic prediction). Metrics are Expansions Ratio, Cost Ratio, and Optimal Found Ratio (all relative to A*). Results reported as averages and standard deviations across the test set. An ablation study compares the full transformer model against a CNN-only variant on hard instances (hardness > 1.5). An out-of-distribution evaluation is also reported (Appendix C, Table 4). No explicit mention of multiple repeated runs with different random seeds for the search itself; the variation reported is across test instances.",
+   "findings": [
+    {
+     "statement": "The proposed FS+PPM and WA+CF planners significantly reduce the number of node expansions compared to standard A* while maintaining near-optimal solution costs, with the number of expansions reduced to roughly a quarter or a third of A*'s expansions on average.",
+     "quote": "the techniques suggested in this work, in particular predicting pp-values in combination with FS and GBFS, managed to reduce the number of the expansions significantly (up to 4 times approximately) in numerous cases"
+    },
+    {
+     "statement": "Learning the correction factor (a ratio that combines instance-independent and instance-dependent information) outperforms learning the absolute cost-to-go heuristic values, both in expansions reduced and in cost ratio.",
+     "quote": "As confirmed by our experiments, learning cf-values instead of h^ * -values leads to a notable boost in the performance"
+    },
+    {
+     "statement": "The addition of transformer blocks to the convolutional network substantially improves heuristic prediction accuracy and downstream search efficiency compared to a CNN-only model, especially on harder instances.",
+     "quote": "Clearly the usage of transformers notably increases the performance across all of the considered metrics, as Table 2 tells"
+    },
+    {
+     "statement": "Supervised learning from ground-truth values is preferable to end-to-end training with a differentiable A* in the loop, yielding better expansion ratios, cost ratios, and optimal-found ratios.",
+     "quote": "our experiments showed that learning the suggested model with the supervision from the ground-truth values leads to a consistently better performance"
+    },
+    {
+     "statement": "On out-of-distribution maps with different topology and size, the learned planners still outperform the competitors, though the absolute performance degrades significantly for all methods compared to in-distribution results.",
+     "quote": "Overall, the results are similar to the ones reported above – our methods outperform the competitors"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The diagonal move cost is set to 2 (integer), which differs from the more standard formulation where diagonal cost is the square root of 2, meaning the octile heuristic must be adapted accordingly and results may not directly transfer to grids using Euclidean-cost diagonals.",
+     "quote": "The cardinal moves incur the cost of 1 while the diagonal ones incur the cost of 2",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method relies on a learned neural network requiring substantial training infrastructure (GPU, hours of training), making it impractical as a lightweight enhancement to A* compared to simply adjusting the weight factor w in Weighted A*, and the overhead of neural network inference partially offse",
+     "quote": "Prediction step for batch size of 64 and the native torch float32 type required 9.5ms on Tesla A100 GPU (and 40ms on GTX 1660S",
+     "said_by": "reader"
+    },
+    {
+     "statement": "WA+CF provides no theoretical guarantee on sub-optimality since the neural network prediction error is unbounded, unlike FS+PPM which preserves the bounded sub-optimality guarantee of Focal Search.",
+     "quote": "As there is no theoretical bound on the error of predicting cf-values by the neural network, the resultant search algorithm provides no guarantees on cost of the solution",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "UPath: Universal Planner Across Topological Heterogeneity For Grid-Based Pathfinding",
+   "year": "2026",
+   "key": "ananikian2026upath",
+   "approach": "The paper addresses grid-based pathfinding on 8-connected grids (with cardinal moves costing 1 and diagonal moves costing √2) by learning an instance-aware heuristic predictor called UPath. The core idea is to train a neural network to predict a correction-factor map cf(n), defined as the ratio between the octile distance heuristic and the perfect heuristic (true shortest-path cost-to-go), rather than predicting absolute cost-to-go. This preserves a geometric prior while allowing the model to account for obstacle-induced detours. The network takes a 2-channel input (obstacle indicator and goal indicator) and outputs a dense correction-factor map via an encoder–transformer–decoder backbone with long skip connections. Training labels are obtained by running Dijkstra from the goal to compute the perfect cost-to-go and deriving correction-factor targets; obstacle and goal cells are masked during training via a composite mask to avoid degenerate supervision. At test time, the predicted correction factors are converted into heuristic values for standard A* without modifying the search procedure. The key innovation is training exclusively on simple procedural priors (Uniform random noise, Beta-distributed density variation, Beta-Figures with basic geometric shapes) to achieve generalization across a wide spectrum of unseen grid topologies, following a 'train once, search everywhere' paradigm. The authors also introduce UPF, a 20,000-task evaluation suite spanning 10 qualitatively di",
+   "evaluated_on": "20,000 test tasks on 64×64 grids drawn from 10 topologies (UPF benchmark), plus a 128×128 scaling experiment. Compared against vanilla A* with octile heuristic, Weighted A* (w=2,5,10), and TransPath (prior learnable solver). Metrics include expansions ratio (relative to A*), optimal-found ratio, cost ratio (path length relative to optimal), total runtime, and a combined trade-off objective. Standard errors are reported; the paper does not state the number of repetitions but reports 20,000 tasks per evaluation.",
+   "findings": [
+    {
+     "statement": "UPath reduces node expansions by up to a factor of approximately 2.2 compared to vanilla A* while keeping solution cost within about 3% of optimal on average, across diverse out-of-distribution topologies.",
+     "quote": "compared to vanilla A*, our method reduces computational effort by up to a factor of 2.2 while producing solutions within approximately 3% of optimal cost on average"
+    },
+    {
+     "statement": "UPath dominates Weighted A* on the efficiency-quality trade-off: WA* achieves similar expansion reductions only at much lower optimal-solve rates and higher cost inflation.",
+     "quote": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+    },
+    {
+     "statement": "The prior state-of-the-art learnable solver TransPath fails to generalize on the topology-diverse benchmark, expanding more nodes than vanilla A* and producing the worst cost inflation.",
+     "quote": "TransPath is decisively outperformed on UPF: it expands more nodes than A* on average (111.4±134.3%) and incurs the worst cost inflation (125.9±49.7%"
+    },
+    {
+     "statement": "Loss masking of obstacle and goal cells is crucial for robust training and transfer; removing it collapses the optimal-found rate dramatically.",
+     "quote": "removing loss masking produces a much larger drop: expansions further rise to 77.4% and the success rate collapses (Optimal Found 51.64% ! !6.40%"
+    },
+    {
+     "statement": "The approach scales favorably to 128×128 maps when trained at the target resolution, outperforming competitors similarly to the 64×64 setting.",
+     "quote": "The obtained results demonstrate that the suggested solver performs well at higher resolutions (i.e. outperform competitors similarly to the presented 64× 64 evaluation"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The UPath models require training on a large dataset of procedurally generated maps with substantial computational resources, making them impractical as a lightweight alternative to simple heuristic tuning for small-scale or one-off problems.",
+     "quote": "we train only on maps generated from simple stochastic priors (including purely local randomness, global density variation, and structured obstacle patches",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The best variant still fails to find optimal paths in a substantial fraction of instances, and the cost standard deviation is non-negligible, indicating instance-dependent reliability that is harder to control than with a deterministic weighted A*.",
+     "quote": "it attains the highest Optimal Found Ratio (72.63%) while keeping solution quality essentially near-optimal (101.1±4.1%",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper focuses on finding valid paths efficiently rather than constructing optimal ones, so the theoretical guarantees of A* with an admissible heuristic are sacrificed, and the paper does not quantify worst-case suboptimality beyond average statistics.",
+     "quote": "In this paper, we focus on finding valid paths efficiently, rather than constructing the optimal ones",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Scaling to 128×128 maps requires training a separate model at that resolution, and applying the 64×64-trained model to 128×128 maps causes a dramatic drop in optimal-solve rate, limiting true universality across map sizes.",
+     "quote": "results on 128× 128 tasks indicate that the approach scales favorably when trained at the target resolution",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "SLOPE: Search with Learned Optimal Pruning-based Expansion",
+   "year": "2024",
+   "key": "bokan2024slope",
+   "approach": "The paper addresses the problem of reducing the number of expanded nodes and the size of the Open list in grid-based heuristic search for pathfinding. Instead of learning a cost-to-go heuristic, the authors learn a function that estimates a node's normalized distance to the nearest optimal path, called its 'optimality rating.' The dataset generation proceeds in two stages: first, a backward prolonged Dijkstra-like algorithm computes optimal cost-to-go values for all states; second, a forward Dijkstra from the start identifies the 'optimal path region' (all nodes where g*+h* is constant), which is then extended outward in k-step rings to create neighboring regions. Each node is labeled with a normalized value in [0,1]: 1 for nodes on the optimal path, decreasing toward 0 for nodes far from it. A simple CNN (three convolutional-maxpool blocks plus three fully connected layers) is trained on these labeled maps to regress the optimality rating from the grid image. During search, two pruning algorithms use the trained model: SLOPE evaluates each child node's optimality rating and either adds it to the Open list (if above a fixed threshold) or to a backup list; when the Open list empties, the threshold is halved and the backup list becomes active, guaranteeing completeness. SLOPEr, instead, discards non-optimal nodes entirely and recursively restarts the search with a threshold decremented by 0.1 each time the Open list is exhausted, from a starting threshold of 0.9. Both algorithm",
+   "evaluated_on": "8 grid domains from the SaIL benchmark (alternating gaps, shifting gaps, single bugtrap, forest, bugtrap+forest, gaps+forest, maze world, multiple bugtraps), rescaled from 200×200 to 32×32 maps. Training on 320 maps, validation on 80, testing on 100 maps. The model is trained for 45 epochs with Adam and step learning rate reduction. Metrics are the relative error of expanded nodes with respect to the global minimum, the relative error of reconstructed path length with respect to the global minimum, and normalized Open list size divided by 1024. Baselines are greedy best-first search with Euclidean heuristic (h_EUC) and greedy best-first search with a learned cost-to-go heuristic (h_ML). The number of repetitions per map is not explicitly stated; results appear to be aggregated over the 100 test maps. No standard deviation or confidence intervals are reported.",
+   "findings": [
+    {
+     "statement": "Both SLOPE variants achieve perfect (zero-error) node expansion on the shifting gaps dataset, attributed to the simple and repetitive map structure.",
+     "quote": "both SLOPE algorithms achieve perfect results on the shifting gaps dataset, mostly due to the simple and repetitive nature of the map types"
+    },
+    {
+     "statement": "Using ground-truth optimality labels instead of the trained model consistently improves results, demonstrating that the gap between trained and oracle pruning is a significant source of error.",
+     "quote": "Both ground truth experiments beat out the ML heuristic approach on all datasets, which is what we aimed to prove"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments are conducted on downscaled 32×32 maps rather than full-size 200×200 maps, which limits the generalizability of the reported results to larger environments.",
+     "quote": "as our experiments were run on downscaled maps, that is something that should be revised in future works",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No standard deviations, confidence intervals, or number of repetitions per test instance are reported, making it impossible to assess the statistical reliability of the results.",
+     "quote": "We use 320 maps for training, 80 maps for validation (80/20 split) and 100 test maps",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The threshold for the fixed-threshold SLOPE variant must be manually tuned per map type, and the optimal value varies substantially across domains, reducing the method's plug-and-play applicability.",
+     "quote": "we found determining to be a map-based task, considering the model has more difficulty learning the optimality ratings of certain map types than others",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The base search algorithm is greedy best-first search rather than A*, so the paper does not evaluate whether the pruning approach improves over an admissible weighted-A* search, which is a common practical baseline in pathfinding.",
+     "quote": "We have chosen greedy over A* search because not only does it outperform A* in these specific tasks",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Neural Weighted A*: Learning Graph Costs and Heuristics with Differentiable Anytime A*",
+   "year": "2021",
+   "key": "archetti2021neural",
+   "approach": "The paper addresses the problem of learning both graph costs and heuristic functions from raw map images for A* pathfinding on 8-connected grids. The Neural Weighted A* (NWA*) architecture consists of two modules: a neural module and a solver module. The neural module uses two fully-convolutional ResNet18 networks — the first predicts per-node traversal costs from a color image of the navigation area (target-agnostic), and the second predicts a heuristic modulation signal from the concatenation of the image and a target-position indicator. The predicted heuristic is computed as H = H_C * (1 + ε * H_neural), where H_C is the Chebyshev (octile) heuristic scaled by the minimum edge cost, H_neural is the network output in [0,1], and ε is a user-defined tradeoff parameter. The solver module contains two differentiable A* solvers during training: a Black-Box A* that computes the shortest path (differentiable w.r.t. costs) and a Neural A* that computes the expanded nodes set (differentiable w.r.t. the heuristic). Gradients are separated so that the heuristic network cannot influence the cost predictions via the target. Training uses Hamming loss on the ground-truth binary path and the expanded node set, with separate weighting parameters. At test time, a single standard A* execution with the predicted costs and heuristic produces the final path and expanded node count. The key theoretical guarantee is that, since the final heuristic is bounded above by (1+ε)·H_C and H_C is admissibl",
+   "evaluated_on": "Two tile-based datasets: (1) a modified Warcraft II dataset with 10,000/1,000/1,000 train/val/test 12×12-pixel maps with costs in [0.8, 9.2], yielding 48,000 source-target samples; (2) a novel Pokémon dataset with 3,000/500/500 train/val/test 20×20-tile (320×320 pixel) maps with costs in [1, 25], yielding 16,000 samples. Baselines: BBA* (Black-Box A* with Chebyshev heuristic), NA* (Neural A* with non-admissible heuristic), ADM_NA* (Neural A* with admissible Chebyshev heuristic), NS_NA* (source-free variant of ADM_NA*). Metrics: cost ratio (predicted path cost / optimal path cost), generalized cost ratio (random source), expanded nodes count, generalized expanded nodes. NWA* is evaluated at ε values from 0 to 9. Results are reported as mean ± standard deviation over five training restarts. No comparison with classical non-learned Weighted A* is provided.",
+   "findings": [
+    {
+     "statement": "NWA* maintains near-optimal path quality (cost ratio very close to one) for a wide range of the tradeoff parameter, while simultaneously expanding far fewer nodes than the cost-learning baseline BBA*.",
+     "quote": "NWA* reaches a nearly perfect cost ratio on both datasets for a considerable range of values"
+    },
+    {
+     "statement": "NWA* smoothly interpolates between accuracy and efficiency as a single real-valued parameter ε is increased, allowing runtime control of the tradeoff without retraining.",
+     "quote": "NWA*, on the other hand, smoothly interpolates between the accuracy of BBA* and the efficiency of NA*-related architectures, offering to the user the possibility of finely tuning to the desired planning behavior, from the most accurate to the most efficient"
+    },
+    {
+     "statement": "The solution suboptimality is theoretically guaranteed to be bounded by a factor proportional to the tradeoff parameter ε, due to the Weighted A* bounding result applied to the scaled Chebyshev heuristic.",
+     "quote": "we are guaranteed, by the Weighted A* bounding result (Sec. 3.1, Eq. 3), to never return a path whose cost exceeds the optimal one by a factor of 1"
+    },
+    {
+     "statement": "NWA* consistently outperforms all baselines in planning accuracy and efficiency across both tile-based datasets, including the novel and more complex Pokémon dataset.",
+     "quote": "Neural Weighted A* consistently outperforms the accuracy and the efficiency of the previous works, obtaining, in a single architecture, the best of the two worlds"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The work requires deep learning training with ground-truth paths and substantial GPU resources, making it impractical as a simple baseline comparison for classical weighted A* on procedurally generated grids; no comparison with a classical non-learned Weighted A* is provided.",
+     "quote": "Training occurs end-to-end on shortest-path examples, exploiting a fusion of differentiable planners from",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The datasets are small tile-based maps (12×12 and 20×20 grids), which limits the generality of the conclusions to very small search spaces and does not address the scalability concerns that motivate weighted A* in the first place.",
+     "quote": "the number of rows and columns increases from 12 to 20, making the search space nearly four times bigger",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The quality of learned costs and heuristics depends entirely on the training data and neural architecture; there is no guarantee that the approach generalizes to arbitrary graph structures beyond the two specific tile-based datasets tested.",
+     "quote": "The neural module is composed of two fully-convolutional neural networks",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Bidirectional Bounded-Suboptimal Heuristic Search with Consistent Heuristics",
+   "year": "2025",
+   "key": "shperberg2025bidirectiona",
+   "approach": "The paper addresses bounded-suboptimal bidirectional heuristic search (BSS in BiHS), where the goal is to find a path whose cost is within a factor W of the optimal cost C* while minimizing node expansions. The authors build on BAE*, a state-of-the-art optimal bidirectional algorithm that uses a priority function b(n) = f(n) + μ·d(n), where d(n) = g(n) − h_opposite(n) captures the heuristic error observed on the opposite search frontier. They introduce WBAE*, which inflates the heuristic by W (as in Weighted A*) and introduces a parameter μ controlling how much the heuristic-error term d contributes to the priority. The priority function becomes f_W(n) + μ·d(n), where f_W(n) = g(n) + W·h(n). They prove that WBAE* is bounded-suboptimal (solution cost ≤ W·C*) and requires no node re-expansions when given consistent heuristics. They also propose two techniques for tighter lower bounds: an Alternative Lower Bound (ALB) that uses the unweighted f-value minima multiplied by W, and a GCD-based tightening that exploits knowledge of the greatest common divisor of edge costs to round up the lower bound. The search runs forward from start and backward from goal in an alternating fashion, maintaining two open lists, and terminates when a meeting state is found whose implied cost passes the termination criterion.",
+   "evaluated_on": "Five domains: 12-disk 4-peg Towers of Hanoi with three additive pattern-database heuristics (10+2, 8+4, 6+6 disks), each with 100 instances; the standard 15-puzzle (100 instances, Manhattan distance heuristic); 18-pancake puzzle (100 instances, GAP heuristics of varying strength); 156 Dragon Age Origins grid maps (3149 start/goal instances, octile heuristic); and procedurally generated mazes (1200 instances, octile heuristic). W ranges from 1 to 10. Baselines are WA*, WBiA*, WMM, WBS*, and multiple WBAE* configurations with different μ values plus a tuned μ* per domain. The primary metric is average number of node expansions (and runtime in seconds/milliseconds). Results are averaged across instances but the paper does not report confidence intervals, standard deviations, or statistical significance tests.",
+   "findings": [
+    {
+     "statement": "WBAE* with optimal search (W=1) dramatically outperforms unidirectional A* and all other bidirectional baselines, reducing node expansions by roughly an order of magnitude on exponential-state domains.",
+     "quote": "In ToH, for optimal search (W=1), WBAE∗ (effectively BAE∗) significantly outperforms the other algorithms, and in particular, it outperforms WA* (effectively A*) by a factor of 6 to 10, depending on the heuristic"
+    },
+    {
+     "statement": "The best choice of the heuristic-error weight μ depends on the weight W and the heuristic strength: larger μ is better when the heuristic is weak and W is small, while smaller μ (or zero) is better when the heuristic is strong and W is large.",
+     "quote": "Larger values of are more effective when the heuristic is weak and the suboptimality bound W is small. Smaller values of are preferable when the heuristic is more accurate or when W is large"
+    },
+    {
+     "statement": "On grid-based pathfinding domains with polynomial state spaces (DAO, Mazes), the performance differences between all algorithms shrink considerably as W increases, making them nearly indistinguishable at large weights.",
+     "quote": "For Mazes and DAO, the performance of all algorithms is relatively similar, particularly as W increases. This is likely because the state space of these two domains is polynomial, which diminishes the differences between approaches"
+    },
+    {
+     "statement": "All algorithms produced solution qualities well within the theoretical bound, even at the highest weight tested.",
+     "quote": "All algorithms produced solutions well within bounds. Even for W=10, average costs never exceeded 2.3 C"
+    },
+    {
+     "statement": "The GCD-based lower bound tightening is free computationally and yields significant node reduction for small W, while the ALB enhancement adds overhead and rarely improves overall runtime.",
+     "quote": "the GCD improvement imposes minimal computational overhead, so the reduction in node expansions directly corresponds to a decrease in runtime"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper reports only average node expansions without standard deviations, confidence intervals, or statistical tests, making it impossible to assess whether differences between algorithms are statistically significant.",
+     "quote": "Analysis of experiments goes beyond single-dimensional summaries of performance (e.g., average; median) to include measures of variation, confidence, or other distributional information (yes/no) no",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The bidirectional setting and the requirement for consistent heuristics limit applicability to unidirectional grid pathfinding, which is the scenario of the thesis; the paper does not evaluate unidirectional weighted A* vs. Dijkstra directly.",
+     "quote": "BAE* guarantees optimality only when given consistent heuristics, due to the nature of the error-correction term d_ D",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The introduction of μ adds a hyperparameter that must be tuned per domain and weight, partially undermining the claim of simplicity and practical deployment of WBAE*.",
+     "quote": "To determine ^ * , we used Optuna , a hyperparameter optimization framework that automates the process of finding the best configuration parameters for a model. Optuna performed 50 trials",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The grid-based experiments (DAO, Mazes) show very small differences between algorithms, especially at larger W, which weakens the practical relevance of the bidirectional approach for the kind of spatial grid pathfinding the thesis targets.",
+     "quote": "This is likely because the state space of these two domains is polynomial, which diminishes the differences between approaches, unlike in other domains where the state space is exponential",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "Sample Complexity of Learning Heuristic Functions for Greedy-Best-First and A* Search",
+   "year": "2022",
+   "key": "sakaue2022sample",
+   "approach": "The paper addresses the problem of determining how many training instances are needed to learn heuristic function values for GBFS and A* with generalization guarantees on search performance. The authors adopt a data-driven algorithm design framework, treating heuristic values as parameters in R^n and defining utility functions that measure algorithm performance (path cost, time, space) on path-finding instances drawn i.i.d. from an unknown distribution over a fixed vertex set of size n. The core technique is bounding the pseudo-dimension of the class of utility functions U: for GBFS, the behavior is fully determined by the total order of heuristic values (n! regions), yielding O(n log n). For A*, scores combine g-costs with heuristic values, requiring hyperplane arrangement analysis over possible (vertex, g-cost) pairs, yielding O(n^2 log n) in general, improvable to O(n^2 d) for bounded degree d and O(n log(nW)) for bounded integer edge weights W. Lower bounds of Ω(n) are proved by constructing n−4 shatterable unweighted graph instances. Finally, for suboptimality of A*, the paper exploits the inconsistency function (accumulated heuristic violation along an optimal path), showing its pseudo-dimension is O(n log n), which can yield tighter generalization bounds than the raw suboptimality measure.",
+   "evaluated_on": "Purely theoretical analysis; no experiments or datasets. Results are mathematical upper and lower bounds on pseudo-dimensions, proved under stated assumptions (fixed vertex set, bounded degree, bounded integer weights). No empirical evaluation, no baselines, no repetitions.",
+   "findings": [
+    {
+     "statement": "Lower bounds of Ω(n) are proved for both GBFS and A* using explicit unweighted graph constructions with n−4 shatterable instances, showing the upper bounds are nearly tight under integer-weight assumptions.",
+     "quote": "We also give (n) lower bounds for GBFS and A*, which imply that our bounds for GBFS and A* under the integer-weight condition are tight up to a n factor"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The framework cannot handle heuristic functions that depend on instance-specific features, which is how most learned heuristics actually operate in practice.",
+     "quote": "our setting cannot deal with heuristic functions that take some instance-dependent features as input",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper provides no empirical validation whatsoever; all results are theoretical bounds whose practical relevance for a weighted A* on spatial grids with an octile heuristic is not demonstrated or discussed.",
+     "quote": "We have studied the sample complexity of learning heuristic functions for GBFS and A* on graphs with a fixed vertex set of size n",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Learning Local Heuristics for Search-Based Navigation Planning",
+   "year": "2023",
+   "key": "veerapaneni2023learning",
+   "approach": "The paper addresses the problem of speeding up graph-search-based navigation planning by learning a local heuristic to augment a global cost-to-go estimate. The authors define a local heuristic h_k(s) that predicts the additional cost to escape a small local region of size K centered at the current state s, incorporating local obstacle information and robot dynamics. The combined heuristic h_gk(s) = h_g(s) + h_k(s) is then used in a focal search variant called LoHA* (Local Heuristic A*), where h_g serves as the consistent heuristic for OPEN and the informed but potentially inadmissible h_gk is used for FOCAL, guaranteeing bounded suboptimality. To compute ground-truth h_k values, a bounded A* search is run within the local region. A neural network (convolutional layer on a 2-channel local region image plus MLP layers) approximates h_k via supervised learning on states encountered during weighted A* runs with the true local heuristic. The network is trained on log-relative-error regression targets. At planning time, the learned NN replaces the local search.",
+   "evaluated_on": "Custom random-obstacle maps of size 1024×1024 with 20% and 30% obstacle density, and 256×256 Denver city maps from Sturtevant's benchmarks. The agent is a non-holonomic car with Ackermann dynamics, state (x, y, θ, v), discretized position and heading, and velocities in {-1, 0, 1, 2, 3}. Compared against weighted A* baseline (with global L2/3 heuristic) using weights w ∈ {2, 8, 32, 128}. Two versions of the local heuristic are compared: ground-truth (A* w/TL) and learned (LoHA*). Metric is median multiplicative reduction in nodes expanded. Each configuration is run with 3 seeds. Training uses 200,000 states collected from weighted A* runs; 7 training and 3 testing maps for random maps, 2 training and 1 testing for Denver.",
+   "findings": [
+    {
+     "statement": "Using a true (oracle) local heuristic in weighted A* significantly reduces the number of nodes expanded compared to using only the global heuristic, with reductions growing as the weight increases.",
+     "quote": "The “A* w/TL” results reveal the usefulness of the local heuristic in reducing the total number of nodes expanded, ranging from 2-40x depending on the map and heuristic weight w"
+    },
+    {
+     "statement": "The learned neural-network approximation of the local heuristic (LoHA*) matches the order-of-magnitude node reductions of the oracle local heuristic, though with some degradation.",
+     "quote": "LoHA* is able to roughly match the order of magnitude of performance of the true local heuristic"
+    },
+    {
+     "statement": "The learned local heuristic generalizes to test maps not seen during training, which the authors attribute to the local formulation reducing the complexity of the learning problem.",
+     "quote": "Importantly, LoHA* is able to effectively generalize to the test maps not seen in during training"
+    },
+    {
+     "statement": "Increasing the local region size K degrades the neural network's ability to generalize to test maps, supporting the motivation for keeping the heuristic local.",
+     "quote": "As K increases, the neural network struggles to generalize to the test maps"
+    },
+    {
+     "statement": "Despite reducing node expansions, the overall wall-clock runtime of LoHA* is worse than plain weighted A* because neural-network inference dominates the per-node cost.",
+     "quote": "LoHA* expands roughly 4,500 nodes a second (with neural network inference time dominating) while A* with h_ g expands roughly 140,000 nodes a second"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The experiments use a complex non-holonomic vehicle model on large continuous-discretized grids rather than simple 8-connected grids, making it difficult to compare with the simpler octile-metric setting of the target project.",
+     "quote": "Our objective with this set-up is to show how a local heuristic can help in complex state and action spaces as opposed to many existing works combining search and machine learning on 4/8-connected grids",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only three seeds are run per configuration, which is a very small number for reporting median reductions and may not capture variability reliably.",
+     "quote": "each training/testing set has about 40/20 individual start-goal pairs correspondingly, with 3 seeds run per configuration",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The overall runtime is worse than the baseline A*, which undermines the practical value of the node-expansion reduction for domains where expansion cost is not the bottleneck.",
+     "quote": "LoHA* expands roughly 4,500 nodes a second (with neural network inference time dominating) while A* with h_ g expands roughly 140,000 nodes a second",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "A-MHA*: Anytime Multi-Heuristic A*",
+   "year": "2025",
+   "key": "natarajan2025amha",
+   "approach": "The paper addresses the problem of bounded suboptimal path planning where the designer has multiple heuristics that are informative but not globally admissible, and needs an algorithm that quickly produces a good-quality solution and keeps improving it over time. The method, called A-MHA*, extends Multi-Heuristic A* (MHA*) into an anytime algorithm inspired by Anytime Repairing A* (ARA*). It maintains an anchor search driven by one admissible heuristic with inflation factor w₁, and multiple inadmissible searches each with inflation factor w₂, so the solution returned after each ImprovePath() call is guaranteed to be at most w₁·w₂ times the optimal cost. The key design choice is an INCONS list that tracks states whose g-value decreased after expansion, allowing search results to be reused across iterations rather than restarting. At each iteration, inflation factors are decreased and the closed lists are cleared, forcing the search to re-examine previously expanded states with updated priorities. The algorithm proves that any state is expanded at most twice within a single ImprovePath() call (once from the anchor queue and once from an inadmissible queue). The ImprovePath() routine decides whether to expand from the anchor or inadmissible queue based on the minimum key and the constraint imposed by w₂.",
+   "evaluated_on": "Two domains: 3D path planning for a polygonal robot with (x, y, orientation) degrees of freedom in a 2-D planar environment with obstacles, and sliding tiles puzzles of size 48 and 63 (evaluated on 50 randomly generated instances each). Compared against ARA*, ANA*, and MHA*. Metrics include time to first solution, time to final solution, success rate (within a time limit), initial suboptimality bound, and final suboptimality bound. No explicit mention of the number of repetitions per instance or variance/spread of results; results are reported as averages over the 50 instances.",
+   "findings": [
+    {
+     "statement": "A-MHA* achieves the highest success rate on the 63-tile sliding puzzle, solving substantially more instances within the time limit than the other anytime algorithms.",
+     "quote": "A-MHA* has the highest success rate (number of instances for which the puzzle was solved within a limited time) and clearly outperforms the other algorithms consistently"
+    },
+    {
+     "statement": "A-MHA* produces high-quality initial solutions much faster than competing algorithms on both 3D planning and the 63-tile puzzle, but converges to the final suboptimality bound more slowly.",
+     "quote": "A-MHA* is capable of producing a high quality solution much quicker than the other algorithms, which it continues to improve over time"
+    },
+    {
+     "statement": "In smaller environments (48-tile puzzle), the advantage of multiple heuristics diminishes because the overhead of maintaining several priority heaps outweighs the benefit, making A-MHA* only comparable to ARA*.",
+     "quote": "the performance of A-MHA* is comparable to that of ARA*. This is because the effect of the additional heuristics in a smaller environment might not have the same impact"
+    },
+    {
+     "statement": "The use of inadmissible heuristics in A-MHA* delays convergence to the optimal solution, creating a trade-off between speed of initial solution quality and eventual optimality.",
+     "quote": "it has to be noted that the usage of inadmissible heuristics delays the convergence to optimal solution"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The algorithm requires the user to tune two inflation factors (w₁ and w₂), and the authors acknowledge that no principled method for setting them is provided, which limits practical applicability.",
+     "quote": "One interesting future work could be nonparametrize the inflation factors of A-MHA* to circumvent the tedious process of tuning them",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Results are reported only as averages over 50 instances without variance, confidence intervals, or repeated runs per instance, making it impossible to assess the statistical reliability of the comparisons.",
+     "quote": "We evaluate the performance of A-MHA* on the sliding tiles puzzle and 3D navigation (x,y,orientation) domains and compare it with the performance of other state of the art search algorithms",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The 3D path planning evaluation presents only figures without a corresponding table of numerical results, making quantitative comparison difficult for that domain.",
+     "quote": "Figure 1: Solution Cost vs Time for 3D planning Figure 2: Suboptimality of solution vs Time for 3D planning",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not evaluate against plain Dijkstra or standard A* baselines, which are the most common and simplest path-planning algorithms and the natural point of comparison for a weighted A* approach.",
+     "quote": "The experiments are setup similar to those in the original MHA* paper , to accurately evaluate the performance of our algorithm and compare in a fair manner",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Deep Heuristic Learning for Real-Time Urban Pathfinding",
+   "year": "2024",
+   "key": "elela2024deep",
+   "approach": "The paper addresses urban pathfinding under dynamic conditions (traffic congestion, weather), arguing that traditional A* and Dijkstra fail when edge costs change in real time. It proposes two approaches: (1) an enhanced A* algorithm whose heuristic function is augmented with additive penalty terms proportional to real-time traffic density and weather severity at each node — the cost function becomes f(n) = g(n) + h(n) + penalty_traffic(n) + penalty_weather(n), with tunable constants controlling penalty weight; and (2) a deep learning pipeline that reformulates pathfinding as a next-edge prediction problem, where models (MLP, GRU, LSTM, Autoencoder, Transformer) take current traffic/weather features as input and output the next edge to traverse. The deep learning models are trained on historical traffic and real-time weather data using the Adam optimizer with MSE loss. The standard A* and Dijkstra serve as baselines for comparison.",
+   "evaluated_on": "A single simulated urban environment based on a section of Berlin, combining historical traffic records and real-time weather data. Compared against standard A*, Dijkstra's, and the five deep learning architectures. Metrics include average travel time, percentage improvement, accuracy, precision, and F1 score. The paper does not state the number of repetitions, the number of query pairs tested, the grid size, or the obstacle density. No statistical significance tests or confidence intervals are reported.",
+   "findings": [
+    {
+     "statement": "The enhanced A* algorithm with dynamic traffic and weather penalties reduced average travel time compared to standard A* and Dijkstra in the simulated urban environment.",
+     "quote": "the enhanced A* algorithm reduced travel times by up to 34% compared to traditional methods, while the neural network-based model provided even greater flexibility, achieving reductions of up to 40%"
+    },
+    {
+     "statement": "The MLP deep learning model achieved the lowest average travel time among all methods tested, outperforming all other architectures.",
+     "quote": "The neural network-based model outperformed the enhanced A* algorithm, particularly in complex and unpredictable environments. With travel time reductions of up to 40%"
+    },
+    {
+     "statement": "The paper identifies a trade-off between computational efficiency (favoring enhanced A*) and adaptability (favoring neural networks) and suggests a hybrid approach.",
+     "quote": "A hybrid approach that leverages the computational speed of A* for initial route planning and the adaptability of neural networks for real-time refinement could provide the best of both worlds"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The experimental evaluation uses a single simulated city area (Berlin) with no information about grid size, number of test queries, obstacle density, or random seeds, making it impossible to assess reproducibility or generalizability.",
+     "quote": "The models were tested within a simulated urban section of Berlin, which provided a realistic environment for evaluating performance, robustness, and adaptability in real-time",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No statistical measures of variance, confidence intervals, or significance tests are reported despite the paper drawing strong conclusions from travel time comparisons, and the number of repetitions is never stated.",
+     "quote": "Model performance was assessed based on travel time reduction, prediction accuracy for the next edge, and the model’s ability to adapt to real-time variations in traffic and weather",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The accuracy, precision, and F1 scores in Table II are nearly identical across all deep learning models (accuracy 0.98, precision 0.96–0.97, F1 0.97–0.98), making it impossible to discriminate between them on these metrics; the paper does not explain what the classification task or ground truth labe",
+     "quote": "The performance metrics, as shown in Table II, further demonstrate the advantages of deep learning models, especially MLP and Transformer, which achieved better accuracy, precision, and F1 scores",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper claims the neural network generalizes better and adapts more effectively, but provides no analysis of generalization to unseen areas, no ablation of the penalty terms in the enhanced A*, and no measurement of inference latency that would substantiate the computational cost claims.",
+     "quote": "the neural network-based model is more resource-intensive, both in terms of training and real-time inference, making it less suitable for resource-constrained systems",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "VikPath: A Vision Kansformer Framework for Effective Obstacle Avoidance in Self-Supervised Pathfinding",
+   "year": "2026",
+   "key": "wang2026vikpath",
+   "approach": "The paper addresses pathfinding in grid-based environments with the dual goals of obstacle clearance and trajectory smoothness, beyond mere shortest-path optimality. The method is a two-stage framework. In the first stage, a Vision Kansformer — a Vision Transformer whose feed-forward blocks are replaced by Kolmogorov-Arnold Network layers using learnable B-spline functions — is trained via masked reconstruction of binary occupancy maps. Three training objectives are combined: a contrastive loss against a pretrained ViT teacher, a reconstruction loss against a proximity-weighted target obtained by iteratively dilating obstacle regions and assigning decreasing weights to expansion rings, and a perceptual loss computed on VGG16 features. A reconstruction head converts the encoder representations into a dense obstacle probability map via MLP layers, a KAN refinement, transposed convolution, and min-max normalization. In the second stage, path search is performed using a weighted A* whose cost function is augmented with two additional terms: an obstacle-proximity penalty derived from the learned probability map and a sharp-turn (smoothness) penalty computed from the angle between consecutive direction vectors. Search states include both current location and predecessor to account for direction-dependent turning costs. The priority function is f = g + w_h * h, where h is a geometric (Manhattan or octile) heuristic and w_h is a weight factor. The paper uses 4-connected neighborhoods",
+   "evaluated_on": "Three public pathfinding datasets at 64×64 grid resolution: Motion Planning (36,000 augmented maps from 1,000 originals), Bugtrap Forest (64,000 augmented maps from 1,000 originals), and Tiled Motion Planning (64,000 augmented maps from 4,000 originals). Two additional unseen datasets (City and Game, 1,000 maps each) are used for generalization. Baselines include standard WA*, Improved JPS, SAIL-SL, BB-A*, FDW-A*, and APF-A*. Metrics: path safety score, average obstacle distance, angular deviation score, average path cost, node exploration reduction, and inference latency. Ablation studies compare cost-function variants and reconstruction backbones (ViT/SiT vs. Vision Mamba vs. Vision Kansformer) using MSE, PSNR, and SSIM. No explicit number of repetitions or error bars are reported for the main experiments; a single seed of 39 is mentioned for training.",
+   "findings": [
+    {
+     "statement": "VikPath achieves the best overall balance between obstacle clearance, path smoothness, and search efficiency, outperforming six baselines across three datasets on path safety score, average obstacle distance, and inference latency.",
+     "quote": "compared with the second-best method, VikPath achieves, on average, a 3.28% higher path safety score, a 5.62% higher average obstacle distance, and a 4.09% lower average obstacle-related cost"
+    },
+    {
+     "statement": "VikPath achieves dramatically lower inference latency than all baselines, attributed to the precomputed obstacle probability map guiding search away from undesirable regions before search begins.",
+     "quote": "VikPath also achieves the lowest inference latency across all three datasets, outperforming the second-best baseline by an average of 87.06%"
+    },
+    {
+     "statement": "Ablation shows that the learned obstacle probability map and the smoothness penalty are complementary: removing either degrades path safety, obstacle clearance, or search efficiency, and both together outperform a variant using only geometric obstacle proximity.",
+     "quote": "Compared with the improved A* variant that incorporates geometrically computed obstacle proximity, VikPath achieves a 0.67% higher path safety score, a 6.83% higher average obstacle distance, a 26.90% lower angular deviation score"
+    },
+    {
+     "statement": "The Vision Kansformer backbone achieves better reconstruction quality (MSE, PSNR, SSIM) than both ViT/SiT and Vision Mamba on all three datasets, supporting the design choice of combining self-attention with KAN-based nonlinear transformations.",
+     "quote": "Vision Kansformer achieves consistently better reconstruction performance across the evaluated datasets than SiT and Vision Mamba"
+    },
+    {
+     "statement": "A model trained on the TMP dataset generalizes to two unseen datasets (City and Game) without fine-tuning, maintaining advantage in path safety score and inference latency.",
+     "quote": "we directly apply the model trained on the TMP dataset to two unseen datasets, City and Game , without any additional fine-tuning"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper does not report the number of evaluation repetitions or confidence intervals for any result, making it unclear whether the reported differences are statistically reliable.",
+     "quote": "We use a random seed of 39 for data shuffling and parameter initialization",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The main results use only 64×64 grids; it is unknown whether the approach scales to larger maps or different grid resolutions, limiting generalizability claims.",
+     "quote": "We apply rotation and translation augmentations to obtain 36,000 maps of size 64× 64",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The framework's advantage depends heavily on a complex learning pipeline requiring GPU training, pretrained ViT and VGG16 models, and multi-objective optimization, which is substantially more complex than the pure heuristic A* the thesis compares against.",
+     "quote": "The Vision Kansformer encoder consists of 12 layers with 6 attention heads and an embedding dimension of 384",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "DAA*: Deep Angular A Star for Image-based Path Planning",
+   "year": "2025",
+   "key": "xu2025daa",
+   "approach": "The paper addresses path planning on 2D image grids with the goal of imitating reference paths that may not be shortest, focusing on path similarity (both shortening and smoothness) rather than pure optimality. The core method, DAA*, extends A* by incorporating a novel Path Angular Freedom (PAF) term into the node expansion priority, which adaptively trades off between minimizing and maximizing the angle between consecutive path segments via a learned parameter λ∈[0,1]. The search uses a weighted heuristic distance (Chebyshev or Euclidean from node to target) with weight μ=0.001, combined with a neural-network-learned cost map (PPM) via a UNet or CNN encoder, trained end-to-end with an L1 path loss against binary reference path labels. Node expansion is performed via a message-passing scheme that propagates node priors and edge-based PAF values, selecting the next node from the open list by minimizing a combined objective of path shortening (weighted by α) and path smoothing (weighted by β). The PAF is computed as cosine similarity between consecutive edge vectors, with λ learned jointly during training. The method is applied to binary maze maps, video-game maps with varied terrain costs, and real-world drone-view maps with human-labelled paths.",
+   "evaluated_on": "7 datasets: 3 maze datasets (MPD with 800 training maps, TMPD with 3200, CSM with 3200), 2 video-game datasets (Warcraft, Pokémon with 4× augmentation), 1 drone-view dataset (SDD with ~7000–8000 samples for intra/inter-scene), and 1 augmented TMPD (Aug-TMPD, 512K training / 64K test). Compared against A*, Theta*, Neural A*, Random-walk Search, and TransPath. Metrics include shortest path ratio (SPR), path alignment similarity (PSIM), area similarity (ASIM), Chamfer distance (CD), search history ratio (Hist), and exploration reduction (Ep). Models trained with 3 random seeds; mean and standard deviation reported.",
+   "findings": [
+    {
+     "statement": "DAA* significantly outperforms Neural A* and TransPath in path similarity metrics across all dataset types while maintaining comparable or better search efficiency, demonstrating that learning path smoothness via PAF improves path imitation from expert demonstrations.",
+     "quote": "we demonstrate remarkable improvements of our DAA∗ over neural A∗ in path similarity between the predicted and reference paths with a shorter path length when the shortest path is plausible"
+    },
+    {
+     "statement": "Incorporating PAF introduces a minor trade-off between path optimality and search efficiency: search history increases slightly on maze and drone datasets but decreases on video-game datasets.",
+     "quote": "Our DAA∗ perturbs the search by considering both path shortening and smoothing, increasing Hist by 0.5%–6.4% on the maze datasets and SDD while decreasing it by 10.5%–25.7% on the video-game datasets"
+    },
+    {
+     "statement": "On video-game datasets, the minimum-angle variant (DAA*-min) performs best, suggesting that small path angles are preferred when learning from reference paths in environments with densely clustered distinct objects.",
+     "quote": "Notably, as shown by DAA∗-min’s superior performance, a small path angle is favoured. This may be caused by learning from the reference path"
+    },
+    {
+     "statement": "Training with only binary path loss (without requiring costly PPM references) still achieves competitive path imitation capability, making the method more practical than fully-supervised approaches like TransPath.",
+     "quote": "Even without reference PPM, DAA∗ trained with only path loss can achieve competitive path imitation capability"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The heuristic weight μ is set to an extremely small value (0.001) following Neural A*, which means the heuristic contributes very little to node prioritization and the method relies almost entirely on the learned cost map, making the theoretical guarantees of A* admissibility practically irrelevant.",
+     "quote": "By following the setting in , we set =0.001",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method requires a neural network trained on reference paths, so it cannot be directly compared to pure heuristic-based weighted A* on the same untrained grid without a learning pipeline, and the contribution of PAF versus the learned cost map alone is not fully isolated.",
+     "quote": "DAA∗ perturbs the search by considering both path shortening and smoothing, increasing Hist by 0.5%–6.4% on the maze datasets and SDD",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The trade-off parameter λ is learned per dataset and varies substantially across datasets (0.1 for SDD-intra, 0.17 for SDD-inter, 0.33–0.77 for mazes), suggesting sensitivity to the data and potential difficulty in generalizing to new scenarios without retraining.",
+     "quote": "The learned of DAA∗-mix for the datasets is 0.33, 0.77, and 0.69 accordingly",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper's focus on path imitation learning from demonstrations rather than pure shortest-path computation makes its conclusions about search efficiency and node expansion less directly transferable to the classical grid-based weighted A* problem with known admissible heuristics.",
+     "quote": "Different from those regarding the shortest path as the optimal, human-labelled paths on SDD are not the shortest. Hence, we refer to path optimality as path similarity",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    11,
+    12,
+    13,
+    14,
+    1,
+    8
+   ]
+  },
+  {
+   "title": "Resource Constrained Pathfinding with Enhanced Bidirectional A* Search",
+   "year": "2024",
+   "key": "ahmadi2024resource",
+   "approach": "The paper addresses the Resource Constrained Shortest Path (RCSP) problem: finding a cost-optimal path between two nodes in a directed graph such that resource usage stays within given limits. It builds on the bidirectional A* paradigm (specifically the RCBDA* algorithm) and introduces RCEBDA*, an enhanced bidirectional A* search. The method searches forward from the start and backward from the goal simultaneously, interleaving expansions by selecting the direction with the smallest f₁-value (cost estimate). Three key enhancements over RCBDA* are proposed: (1) better-initialized heuristics through k rounds of one-to-all searches in both directions with resource-based network reduction to prune out-of-bounds states, (2) efficient dominance pruning that splits explored nodes per state into two lists (non-dominated X^d and dominated X^d_Dom) to reduce dimensionality of dominance checks via truncation of the primary cost, with lazy checking deferred until node extraction, and (3) an optimized path-matching procedure that first tries matching against the non-dominated list and skips the dominated list when all joinings are infeasible. A perimeter strategy equally distributes a critical resource budget between directions, so each direction only expands nodes whose critical resource consumption is within half the budget. The algorithm also employs a quick pruning rule that checks candidate nodes against the most recently explored node at the same state before rigorous dominance chec",
+   "evaluated_on": "Benchmark instances from the 9th DIMACS Implementation Challenge road networks (three maps: New York with over 400K nodes and 1M edges, Bay area, and Colorado). For each map, 20 (start, goal) pairs are tested across five constraint tightness levels, yielding 100 instances per map per scenario. Two scenarios are studied: two resources (k=3) and three resources (k=4). Baselines are the improved RCBDA* (reimplemented by the authors) and ERCA* (using publicly available C++ code). The primary measure is runtime in seconds, with a one-hour timeout. A virtual best oracle provides a slowdown factor baseline. All experiments run on a single core of an Intel Xeon Platinum 8488C at 2.4 GHz with 32 GB RAM. The paper does not report multiple repetitions per instance; each instance appears to be run once.",
+   "findings": [
+    {
+     "statement": "RCEBDA* and its parallel variant solved all benchmark instances within 20 minutes, while RCBDA* and ERCA* failed to solve several instances within a one-hour timeout across both scenarios and all maps.",
+     "quote": "RCEBDA* and RCEBDA*par successfully solved 100% of instances within 20 minutes, RCBDA* and ERCA* were unable to solve several instances of each map"
+    },
+    {
+     "statement": "RCEBDA* achieves speed-ups of over two orders of magnitude compared to RCBDA* on the most challenging instances, particularly with three resources.",
+     "quote": "RCEBDA* and RCEBDA*par demonstrate superior performance in the more challenging instances, outperforming RCBDA* by over two orders of magnitude"
+    },
+    {
+     "statement": "The improved RCBDA* (with refined pseudocode including dominance and infeasibility pruning) consistently outperforms ERCA* across all maps in both solved cases and average runtime, despite ERCA* having been reported as superior to BiPulse.",
+     "quote": "the (improved) RCBDA* algorithm has consistently performed better than ERCA* in all maps in terms of solved cases and average runtime"
+    },
+    {
+     "statement": "Disabling the upper-bound state pruning during initialization leads to slower performance, especially under tight resource constraints, confirming the value of the enhanced initialization.",
+     "quote": "disabling state upper bounding during initialization results in slower performance across all tightness levels, the impact is more pronounced in tight constraints"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation uses only road networks from DIMACS; there is no experiment on grid-based or synthetic maps, which limits the generalizability of the findings to the spatial grid pathfinding domain.",
+     "quote": "We use the instances of , which are defined over the road networks from the 9th DIMACS Implementation Challenge",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Each instance appears to be evaluated only once without multiple repetitions or random seeds, so the variability of runtime measurements is unknown and no statistical confidence is reported.",
+     "quote": "Each ( start , goal ) pair is evaluated on five tightness levels, yielding 100 instances per map per scenario",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper measures only runtime and solved-case counts but does not report the number of nodes expanded, which would be the more direct and platform-independent comparison metric for search efficiency.",
+     "quote": "Table 2 presents the results for both scenarios. We report the number of solved cases S and runtime statistics",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The speed-up claim relies heavily on a virtual best oracle comparison rather than direct absolute performance guarantees, and the paper acknowledges that easy instances in the benchmark inflate the overall picture.",
+     "quote": "Despite the benchmark including numerous easy instances, we can observe that RCEBDA* and RCEBDA*par demonstrate superior performance in the more challenging instances",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Effective Integration of Weighted Cost-to-go and Conflict Heuristic within Suboptimal CBS",
+   "year": "2022",
+   "key": "veerapaneni2022effective",
+   "approach": "The paper addresses multi-agent path finding (MAPF) using Conflict-Based Search (CBS), a framework where a low-level single-agent planner finds paths and a high-level constraint tree resolves conflicts. The standard low-level planner in bounded-suboptimal CBS methods (ECBS, EECBS) uses a focal search with an unweighted cost-to-go heuristic and a conflict heuristic that minimizes path conflicts. The authors propose two variants for incorporating a weighted cost-to-go heuristic (weight w_h) into the low-level planner: (1) Weighted Open (WO-EECBS), which weights the OPEN queue priority by w_h while keeping FOCAL unchanged, scaling the focal bound to w_so/w_h; and (2) Weighted Focal (WF-EECBS), which keeps OPEN unweighted and instead incorporates the weighted heuristic in FOCAL alongside a relative conflict weight r in the priority function g + w_h*(h + r*c). The user sets w_so as the suboptimality bound and r to control the tradeoff between avoiding conflicts (higher r) and finding paths quickly (lower r). Both variants preserve the w_so suboptimality guarantee. The paper also proves that Prioritized Planning is equivalent to a specific degenerate case of suboptimal CBS with infinite w_so, making W-EECBS a natural generalization. Experiments are conducted on 8 maps with varying numbers of agents (increments of 50), averaging over 5 random seeds, with a 300-second timeout, comparing speedup ratios against unweighted baselines.",
+   "evaluated_on": "8 diverse maps from the MAPF literature (varying sizes and obstacle densities), tested with different agent counts in increments of 50, averaged over 5 random seeds, with a 300-second timeout per instance. Baselines are unweighted ECBS and EECBS. Primary metric is speedup ratio (baseline time / method time); secondary metrics include number of instances solved and percentage of instances faster than baseline.",
+   "findings": [
+    {
+     "statement": "The Weighted Focal variant (WF-EECBS) achieves substantial speedups over unweighted baselines, with large gains on most maps, demonstrating that a weighted cost-to-go heuristic can be effectively integrated into bounded-suboptimal CBS.",
+     "quote": "Table 3 demonstrates that WF-EECBS’s speed up is consistently higher than the baseline and WO-EECBS"
+    },
+    {
+     "statement": "The Weighted Focal variant reduces total low-level expansions by generating more constraint-tree nodes significantly faster, effectively rebalancing work between low-level and high-level search.",
+     "quote": "each WF-EECBS’s low level planner call does 5-150x fewer low level expansions than EECBS while WF-EECBS’s CT search does 2-20x more work"
+    },
+    {
+     "statement": "Prioritized Planning is formally equivalent to the first step of suboptimal CBS with infinite suboptimality, and W-EECBS naturally generalizes both approaches.",
+     "quote": "PP is actually equivalent to the first step of generating the initial agent paths in the root CT node in EECBS"
+    },
+    {
+     "statement": "The technique generalizes across different suboptimal CBS methods (ECBS and EECBS) and produces consistent speedups regardless of the high-level search strategy, with larger suboptimality bounds yielding larger benefits.",
+     "quote": "our method produces very similar speeds up in both ECBS and EECBS"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The originally reported speedups of 2-100x were later revised downward to 1.2-10x depending on how the conflict heuristic is computed, indicating the initial results were inflated by a particular implementation choice.",
+     "quote": "We found that the relative speedup decreases to around 1.2-10x depending on how the conflict heuristic is computed",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper operates in the multi-agent path finding domain with inter-agent conflicts, so its findings about weighted heuristics are tightly coupled to the conflict-heuristic mechanism and may not transfer cleanly to single-agent grid pathfinding without the conflict dimension.",
+     "quote": "We believe this finding has direct relevance for future Suboptimal CBS based methods, and even non-CBS MAPF methods like MAPF-LNS2",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The hyperparameters r and w_h are kept fixed throughout each MAPF instance, and the optimal values were not systematically tuned per scenario but selected from a single sweep, limiting the generality of the reported parameters.",
+     "quote": "These hyper-parameters were chosen solely based on Table 3 (on EECBS with w_ so =2) and were intentionally not optimized for this experiment",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The experiments use only 5 random seeds and a fixed timeout, with no reported confidence intervals or statistical significance tests, making it difficult to assess the reliability of the speedup measurements.",
+     "quote": "report the mean values across 5 seeds",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Systematyczna analiza wpływu współczynnika ważenia W na liczbę rozwijanych węzłów i jakość ścieżki w ważonym A* z heurystyką oktylową na proceduralnie generowanych siatkach",
+   "builds_on": "ananikian2026upath",
+   "gap": "Ananikian2026upath reportuje WA* z W∈{2,5,10} jako metodę odniesienia i stwierdza, że wzrost W redukuje ekspansje (do 45,1±29,2% przy W=10), ale degraduje optymalność (13–32% optimal found) i inflację kosztu (do 109,7±11,1%) — jedyny precyzyjny pomiar WA* na siatkach 8-spójnych z √2. Holte2019error ",
+   "proposal": "Rozbudować istniejący projekt o implementację ważonego A* (f = g + W·h_octile) dla serii wartości W∈{1.0, 1.2, 1.5, 2.0, 3.0, 5.0, 8.0, 10.0}. Dla każdego W przeprowadzić eksperyment na siatkach o rozmiarach 32×32, 64×64, 128×128 i gęstościach przeszkód 10%, 20%, 30%, z co najmniej 10 powtórzeniami ",
+   "hypothesis": "Dla niskich W (1.2–2.0) wA* rozwija istotnie mniej węzłów niż Dijkstra (redukcja 50–80%) przy C/C* bliskim 1.0, podczas gdy dla dużych W (≥5.0) redukcja ekspansji maleje na gęstych siatkach, a C/C* rośnie ponad 1.05. Na rzadkich siatkach (10% przeszkód) wpływ W będzie mniejszy, bo heurystyka oktylow",
+   "metric": "Średnia liczba rozwiniętych węzłów (stunek do Dijkstry) oraz stosunek kosztu ścieżki C/C*",
+   "metric_source": "computed"
+  },
+  {
+   "title": "Weryfikacja empirycznej luźności granicy suboptymalności W (bound C/C* ≤ W) na siatkach z heurystyką oktylową",
+   "builds_on": "holte2019error",
+   "gap": "Holte2019error wykazał na 568 problemach IPC, że mediana C/C* = 1.0 dla prawie wszystkich wag, a granica W jest 'almost always very loose'. Wynika to z domen planistycznych, nie z siatek空间 z przeszkodami, gdzie heurystyka oktylowa systematycznie zaniża koszt przez objazdy. Ananikian2026upath pokazuj",
+   "proposal": "Dla każdego W∈{1.5, 2.0, 3.0, 5.0, 8.0, 10.0} i każdego settingu siatki (rozmiar × gęstość × ziarno) zmierzyć rozkład C/C* (mediana, percentyl 95%, maksimum, odsetek C/C*=1.0). Nałożyć na niego granicę W jako poziom odniesienia. Dodać implementacjęboundu F (post-hoc) z Holte2019error: po zakończeniu",
+   "hypothesis": "Mediana C/C* będzie bliska 1.0 nawet dla dużych W (zgodnie z Holte2019error na IPC), ale 95. percentyl C/C* wzrośnie z gęstością przeszkód. Bound F będzie istotnie tighter niż W (niższe ε) dla W≥3 na gęstych siatkach, ale na rzadkich siatkach oba boundy będą luźne, bo C/C* ≈ 1.0.",
+   "metric": "Rozkład stosunku C/C* (mediana, max) oraz błąd boundu ε w przestrzeni log (W vs F)",
+   "metric_source": "computed"
+  },
+  {
+   "title": "Adaptacyjny dobór współczynnika ważenia W na podstawie gęstości przeszkód i odległości start–cel",
+   "builds_on": "ananikian2026upath",
+   "gap": "Shperberg2025bidirectiona wykazał, że 'the best choice of μ depends on W and heuristic strength' i że optymalne W jest domenowe. Ananikian2026upath pokazuje, że WA* z jednym W nie jest w stanie adaptować się do trudności instancji — UPath uczy się instance-aware korekcji. Holte2019error nie proponuj",
+   "proposal": "Zaimplementować wariant wA* z adaptacyjnym W: W_eff = W_max − (W_max − W_min)·s, gdzie s∈[0,1] jest znormalizowaną miarą trudności siatki (np. iloraz odległości oktylowej do prawdziwej odległości, szacowany na podstawie lokalnej gęstości przeszkód w promieniu=r/3 od węzła, lub prościej — na podstawi",
+   "hypothesis": "Adaptacyjne W osiągnie mniejszą liczbę ekspansji niż najlepsze stałe W na każdym poziomie gęstości (albo porównywalną liczbę ekspansji przy niższym C/C*), eliminując konieczność ręcznego strojenia W per setting.",
+   "metric": "Średnia liczba rozwiniętych węzłów (stunek do Dijkstry) oraz C/C*",
+   "metric_source": "computed"
+  }
+ ],
+ "direction": {
+  "title": "Systematyczna analiza wpływu współczynnika ważenia W na liczbę rozwijanych węzłów i jakość ścieżki w ważonym A* z heurystyką oktylową na proceduralnie generowanych siatkach",
+  "builds_on": "ananikian2026upath",
+  "gap": "Ananikian2026upath reportuje WA* z W∈{2,5,10} jako metodę odniesienia i stwierdza, że wzrost W redukuje ekspansje (do 45,1±29,2% przy W=10), ale degraduje optymalność (13–32% optimal found) i inflację kosztu (do 109,7±11,1%) — jedyny precyzyjny pomiar WA* na siatkach 8-spójnych z √2. Holte2019error ",
+  "proposal": "Rozbudować istniejący projekt o implementację ważonego A* (f = g + W·h_octile) dla serii wartości W∈{1.0, 1.2, 1.5, 2.0, 3.0, 5.0, 8.0, 10.0}. Dla każdego W przeprowadzić eksperyment na siatkach o rozmiarach 32×32, 64×64, 128×128 i gęstościach przeszkód 10%, 20%, 30%, z co najmniej 10 powtórzeniami ",
+  "hypothesis": "Dla niskich W (1.2–2.0) wA* rozwija istotnie mniej węzłów niż Dijkstra (redukcja 50–80%) przy C/C* bliskim 1.0, podczas gdy dla dużych W (≥5.0) redukcja ekspansji maleje na gęstych siatkach, a C/C* rośnie ponad 1.05. Na rzadkich siatkach (10% przeszkód) wpływ W będzie mniejszy, bo heurystyka oktylow",
+  "metric": "Średnia liczba rozwiniętych węzłów (stunek do Dijkstry) oraz stosunek kosztu ścieżki C/C*",
+  "metric_source": "computed"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "ananikian2026upath",
+    "shperberg2025bidirectiona"
+   ],
+   "statement": "Ananikian2026upath pokazuje na siatkach 64×64, że wzrost W od 1 do 10 daje istotne, mierzalne różnice w ekspansjach (od ~100% do ~45%) i w kosztach (od ~100% do ~110%). Shperberg2025bidirectiona na siatkach DAO/Mazes stwierdza, że 'performance of all algorithms is relatively similar, particularly as",
+   "why": "Ananikian2026upath testuje 8-spójne siatki z przeszkodami na ograniczonych przestrzeniach (64×64, polynomial state space), podczas gdy Shperberg2025bidirectiona testuje domeny DAO i Maze z innym generatorem przeszkód i rozmiarami. Różnica może wynikać z tego, że w siatkach Shperberga heurystyka okty"
+  },
+  {
+   "papers": [
+    "kirilenko2022transpath",
+    "ananikian2026upath"
+   ],
+   "statement": "Kirilenko2022transpath raportuje, że ich方法 (WA+CF z neuronową siecią) znacząco redukuje ekspansje (~4× mniej niż A*). Ananikian2026upath wykazuje, że 'TransPath is decisively outperformed on UPF: it expands more nodes than A* on average (111.4±134.3%)' i ma najgorszą inflację kosztu.",
+   "why": "TransPath był trenowany i evaluated na 64,000 instancjach z TMP dataset z kostką diagonalną=2, a UPF używa innych topologii i kostki √2. Model TransPath nie uogólnia się na rozłączne topologicznie rozkłady — UPath trenuje wyłącznie na prostych priorytach proceduralnych, co daje lepszy transfer. Różn"
+  },
+  {
+   "papers": [
+    "holte2019error",
+    "kirilenko2022transpath"
+   ],
+   "statement": "Holte2019error twierdzi, że 'W is almost always a very loose bound' i mediana C/C*=1.0 dla wszystkich wag — czyli wA* znajduje ścieżki optymalne nawet przy dużym W. Kirilenko2022transpath używa wA* z W=2 i neuronowym cf jako uzasadnionego toola do redukcji ekspansji, ale sam przyznaje, że 'WA+CF pro",
+   "why": "Holte mierzy C/C* w domenach planistycznych (IPC), gdzie struktura problemu sprawia, że wA* rzadko odbiega od optimum. Kirilenko operates na siatkach 8-spójnych z przeszkodami, gdzie heurystyka oktylowa jest systematycznie zaniżona przez objazdy — więc wA* tam może częściej tracić optymalność. Różni"
+  }
+ ]
+}

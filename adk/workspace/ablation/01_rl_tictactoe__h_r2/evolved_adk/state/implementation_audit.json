@@ -1,0 +1,821 @@
+{
+  "failed": [
+    "tests/test_game.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "figures.py",
+        "q_learning_agent.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 14,
+      "fingerprint": "e23898ca584659659a0dc67e2632e5a957310681fe963b0f04506908f43be6aa",
+      "imports": [],
+      "constants": [
+        "ALPHA_LEVELS",
+        "GAMMA_LEVELS",
+        "EPSILON_STRATEGIES",
+        "N_REPETITIONS",
+        "SEEDS",
+        "TRAINING_EPISODES",
+        "TEST_GAMES",
+        "ROLLING_WINDOW",
+        "LEARNING_THRESHOLD",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "DECAY_FACTOR"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "game.py": {
+      "file": "game.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 4,
+      "failures": 3,
+      "uses": {},
+      "used_by": [
+        "evaluation.py",
+        "experiment.py",
+        "training.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_game.py",
+          "state": "failed"
+        }
+      ],
+      "errors": [
+        "CODE_AUDIT not_the_planned_method [game.py > TicTacToeEnv.step]: After X wins (around line 63–66), if the board is full the code falls through to the draw check (`if not np.any(self.board == EMPTY)`) and returns DRAW_REWARD with `{'winner': 0}`, overwriting the win state. The planned interface requi",
+        "CODE_AUDIT test_fits_code [tests/test_game.py > test_step_on_occupied_field_raises]: The test asserts that stepping onto an occupied cell raises an exception (`pytest.raises(Exception)`), but the planned interface explicitly states: 'Jeśli pole action jest już zajęte … nie jest zgłaszany žaden wyjąt"
+      ],
+      "parses": true,
+      "lines": 100,
+      "fingerprint": "a40b671dc1d2d4e9a10fa9736e45b9416d5e28f3fce692a92d7a8471965c1217",
+      "imports": [
+        "import gymnasium as gym",
+        "import numpy as np",
+        "from gymnasium import spaces",
+        "from typing import Optional"
+      ],
+      "constants": [
+        "N_ACTIONS",
+        "WIN_REWARD",
+        "DRAW_REWARD",
+        "LOSE_REWARD",
+        "EMPTY",
+        "PLAYER_X",
+        "PLAYER_O",
+        "WINNING_LINES"
+      ],
+      "classes": [
+        {
+          "name": "TicTacToeEnv",
+          "bases": [
+            "gym.Env"
+          ],
+          "attributes": [
+            "board: np.ndarray"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "TicTacToeEnv.reset",
+          "signature": "reset(self, seed: Optional[int]=None, options: Optional[dict]=None) -> tuple[np.ndarray, dict]",
+          "docstring": "Resetuje planszę do stanu początkowego (wszystkie pola puste, wypełnione EMPTY=0).",
+          "calls": [
+            "hasattr",
+            "np.random.default_rng",
+            "np.zeros",
+            "self.board.copy"
+          ],
+          "raises": []
+        },
+        {
+          "name": "TicTacToeEnv.step",
+          "signature": "step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict]",
+          "docstring": "Wykonuje ruch gracza X na pozycji action, następnie losowy ruch gracza O.",
+          "calls": [
+            "gym.error.InvalidAction",
+            "gym.error.ResetNeeded",
+            "np.any",
+            "self._check_winner",
+            "self._is_draw",
+            "self._random_opponent_move",
+            "self.board.copy"
+          ],
+          "raises": [
+            "gym.error.InvalidAction",
+            "gym.error.ResetNeeded"
+          ]
+        },
+        {
+          "name": "TicTacToeEnv.action_space_size",
+          "signature": "action_space_size(self) -> int",
+          "docstring": "Zwraca liczbę wszystkich pól na planszy (stała N_ACTIONS = 9).",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "TicTacToeEnv._check_winner",
+          "signature": "_check_winner(self, player: int) -> bool",
+          "docstring": "Sprawdza, czy gracz o symbolu player ma trzy znaki w linii.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "TicTacToeEnv._is_draw",
+          "signature": "_is_draw(self) -> bool",
+          "docstring": "Zwraca True jeśli żadna linia nie jest wygrana i wszystkie 9 pól jest zajętych.",
+          "calls": [
+            "np.any",
+            "self._check_winner"
+          ],
+          "raises": []
+        },
+        {
+          "name": "TicTacToeEnv._random_opponent_move",
+          "signature": "_random_opponent_move(self) -> int",
+          "docstring": "Wybiera losowo jedną pustą pozycję na planszy przy użyciu self.rng.",
+          "calls": [
+            "int",
+            "np.flatnonzero",
+            "self.board.flatten",
+            "self.rng.choice"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "TicTacToeEnv.reset": "Takes an optional seed and options dict; initializes or recreates self.rng from the seed, fills self.board with EMPTY (0), sets self.done to False, and returns a copy of the empty (3,3) int board plus an empty dict. If no seed is given and self.rng already exists from a prior call, the existing generator is kept rather than re-seeded.",
+          "TicTacToeEnv.step": "Takes an integer action 0–8; raises InvalidAction if out of range and ResetNeeded if self.done is True. Places PLAYER_X on the board if the cell is empty (skips placement if occupied, per plan), then immediately checks whether X won — if so returns WIN_REWARD with terminated=True. If the game is not over, checks whether the board is full (draw), otherwise makes a random opponent move via _random_o",
+          "TicTacToeEnv.action_space_size": "Takes no arguments beyond self; returns the constant N_ACTIONS (9). No state is read or modified.",
+          "TicTacToeEnv._check_winner": "Takes a player symbol (1 or -1); iterates over all 8 tuples in WINNING_LINES, mapping each flat index to a (row, col) pair via integer division and modulo, and returns True if all three cells belong to that player. Returns False otherwise. No loops more than 8 iterations, no randomness.",
+          "TicTacToeEnv._is_draw": "Takes no arguments beyond self; first calls _check_winner for both players — if either has won it returns False. Otherwise it checks whether any cell equals EMPTY using np.any; returns the negation (True when the board is completely full).",
+          "TicTacToeEnv._random_opponent_move": "Flattens self.board, finds all indices where the value equals EMPTY using np.flatnonzero, then selects one uniformly at random via self.rng.choice. Returns the chosen index as a Python int. Raises no explicit error if the board is full (empty_indices would be empty, causing rng.choice to fail)."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "step: when X wins and the board becomes simultaneously full (e.g., X places the 9th piece and wins), the early-return on line ~63 prevents the draw check from running, but if a future refactor removes that return or reorders logic, the draw check `if not self.done and (not np.any(self.board == EMPTY",
+          "step: the planned interface says occupied-cell moves should skip X's placement and immediately execute O's move with no exception; the code does this correctly (the `if self.board[row, col] == EMPTY` block is skipped when occupied), but the test expects an exception, indicating a mismatch between th",
+          "_random_opponent_move: called unconditionally after the draw check, but if the board is full and no winner was detected by the earlier checks (should not happen due to _is_draw logic, but if _is_draw were somehow skipped), the function would receive an empty array to np.flatnonzero, causing rng.choi",
+          "reset: when called a second time without a seed argument and self.rng already exists, the old RNG state is preserved rather than re-seeded, which breaks the planned contract that 'same seed produces identical subsequent opponent moves' if the caller relies on reset to produce deterministic replays.",
+          "step: the info dict in the in-progress (non-terminal) return uses `{'winner': 0}`, which is the same value used for a draw; callers cannot distinguish 'game in progress' from 'game ended in draw' by the info dict alone — they must check the terminated flag."
+        ]
+      }
+    },
+    "q_learning_agent.py": {
+      "file": "q_learning_agent.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "parameters.py": []
+      },
+      "used_by": [
+        "evaluation.py",
+        "experiment.py",
+        "training.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_q_learning_agent.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 58,
+      "fingerprint": "07fa7e966723e154abf8c8276336c447776cb4fe189b6bbdf867c64e612c9bfa",
+      "imports": [
+        "import numpy as np",
+        "import parameters"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "QLearningAgent",
+          "bases": [],
+          "attributes": [
+            "q_table: dict[tuple[int, ...], np.ndarray]",
+            "alpha: float",
+            "gamma: float",
+            "epsilon: float",
+            "strategy: str",
+            "n_actions: int",
+            "rng: np.random.Generator"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "QLearningAgent.__init__",
+          "signature": "__init__(self, alpha: float, gamma: float, epsilon: float, strategy: str, n_actions: int, seed: int)",
+          "docstring": "Inicjalizuje agenta Q-Learningu. alpha — współczynnik uczenia (0, 1], gamma — współczynnik dyskontowania [0, 1), epsilon — początkowa wartoś",
+          "calls": [
+            "np.random.default_rng"
+          ],
+          "raises": []
+        },
+        {
+          "name": "QLearningAgent.select_action",
+          "signature": "select_action(self, state: tuple[int, ...], training: bool) -> int",
+          "docstring": "Wybiera akcję (int z zakresu [0, n_actions)) dla danego stanu. Tryb treningowy (training=True): strategia ε-greedy — z prawdopodobieństwem ε",
+          "calls": [
+            "int",
+            "max",
+            "np.flatnonzero",
+            "np.max",
+            "np.zeros",
+            "self.rng.choice",
+            "self.rng.integers",
+            "self.rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "QLearningAgent.update",
+          "signature": "update(self, state: tuple[int, ...], action: int, reward: float, next_state: tuple[int, ...], done: bool) -> None",
+          "docstring": "Aktualizuje Q-table regułą Q-Learningu (off-policy TD): Q(s,a) ← Q(s,a) + α·[r + γ·max_a' Q(s',a') − Q(s,a)], gdzie done determinuje wyraz d",
+          "calls": [
+            "np.max",
+            "np.zeros"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "QLearningAgent.__init__": "Takes learning rate alpha, discount factor gamma, initial exploration rate epsilon, exploration strategy string ('constant' or 'decay'), number of actions n_actions, and a random seed. Creates a numpy Generator via np.random.default_rng(seed), stores all parameters as instance attributes, and initializes q_table as an empty dict mapping board-state tuples to zero-filled numpy arrays of shape (n_ac",
+          "QLearningAgent.select_action": "Takes a board state (9-int tuple) and a boolean training flag, lazily creates a zero row in q_table if the state is unseen, then returns an int in [0, n_actions). In training mode it performs ε-greedy selection (random action with probability ε via rng.random/rng.integers, otherwise a uniformly random choice among argmax-tied actions via rng.choice); if strategy is 'decay', epsilon is multiplied b",
+          "QLearningAgent.update": "Takes the current state, chosen action, reward, next state, and a done flag; lazily creates zero rows for both states. Computes the Q-Learning target (reward alone if done, reward + gamma * max Q(next_state) otherwise) and applies the TD update in-place: Q(s,a) += alpha * (target − Q(s,a)). Modifies q_table in-place and returns None."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "select_action: epsilon decay is multiplicative (epsilon *= DECAY_FACTOR), not subtractive as the planned docstring states ('ε malejące o parameters.DECAY_FACTOR' — 'decreasing by'); the docstring in the source repeats 'zmniejszane o parameters.DECAY_FACTOR' which also implies subtraction, but the co",
+          "select_action: when the entire q_table row for a state is zeros (unvisited state in evaluation mode), all actions are tied at the same Q-value, so the agent selects uniformly at random among all n_actions — there is no learned preference, and callers expecting a deterministic or informed greedy choi",
+          "update: if action is out of range [0, n_actions), the numpy array assignment will raise an IndexError; no bounds checking is performed despite the card listing no raises."
+        ]
+      }
+    },
+    "random_agent.py": {
+      "file": "random_agent.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "evaluation.py",
+        "experiment.py",
+        "training.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_random_agent.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 37,
+      "fingerprint": "01278c84b85dbd19f30894f254b151d93e6cbb4a1ab9f173773c2ae07a18ae21",
+      "imports": [
+        "from typing import Optional",
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "RandomAgent",
+          "bases": [],
+          "attributes": [
+            "rng: np.random.Generator",
+            "n_actions: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "RandomAgent.__init__",
+          "signature": "__init__(self, n_actions: int, seed: Optional[int]) -> None",
+          "docstring": "Inicjalizuje losowego gracza z liczbą możliwych akcji (n_actions, zwykle 9) i ziarnem losowości.",
+          "calls": [
+            "np.random.default_rng"
+          ],
+          "raises": []
+        },
+        {
+          "name": "RandomAgent.select_action",
+          "signature": "select_action(self, state: np.ndarray, training: bool) -> int",
+          "docstring": "Wybiera równomiernie losowo jedną z dozwolonych pozycji na planszy.",
+          "calls": [
+            "int",
+            "np.nonzero",
+            "self.rng.choice"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "RandomAgent.__init__": "Takes an integer `n_actions` (total board positions, typically 9) and an optional seed. Creates a `np.random.Generator` via `np.random.default_rng(seed)` and stores it as `self.rng`; stores `n_actions` as `self.n_actions`. No state is read or files touched.",
+          "RandomAgent.select_action": "Takes a 3×3 numpy int array `state` (0=empty, 1=X, -1=O) and an ignored `training` flag. Computes `board_width` from `state.shape[1]`, finds all empty cells via `state == 0` and `np.nonzero`, maps each (row, col) to `row * board_width + col`, filters indices below `self.n_actions`, then picks one uniformly at random using `self.rng.choice`. Returns a single `int` in range 0–8."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "RandomAgent.select_action: if no cells are empty (board full), `valid_indices` is empty and `self.rng.choice` will raise a ValueError, but the planned interface says the caller must ensure this does not happen — no guard is present.",
+          "RandomAgent.select_action: uses `state.shape[1]` as `board_width` rather than a fixed constant, so behaviour silently changes if a non-square or different-width board is passed, even though the class docstring specifies a 3×3 board.",
+          "RandomAgent.select_action: the extra filter `valid_indices < self.n_actions` is redundant when `n_actions` equals the board area (9) and could silently discard valid cells if `n_actions` is set smaller than the board size."
+        ]
+      }
+    },
+    "training.py": {
+      "file": "training.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "game.py": [
+          "TicTacToeEnv"
+        ],
+        "q_learning_agent.py": [
+          "QLearningAgent"
+        ],
+        "random_agent.py": [
+          "RandomAgent"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_training.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 52,
+      "fingerprint": "e462af9db3ee6a0bbab45e3602105083bf43efd3c05ed2e5d9f283e086aebe79",
+      "imports": [
+        "import gymnasium as gym",
+        "import numpy as np",
+        "from game import TicTacToeEnv, EMPTY",
+        "from q_learning_agent import QLearningAgent",
+        "from random_agent import RandomAgent"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "train_agent",
+          "signature": "train_agent(env: TicTacToeEnv, agent: QLearningAgent, opponent: RandomAgent, n_episodes: int, seed: int) -> list[float]",
+          "docstring": "Prowadzi n_episodes epizodów gry w kółko i krzyżyk, w których agent Q-Learning gra jako X,",
+          "calls": [
+            "agent.select_action",
+            "agent.update",
+            "env.reset",
+            "env.step",
+            "obs.flatten",
+            "range",
+            "rewards.append",
+            "tuple"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "train_agent": "Takes a TicTacToeEnv, QLearningAgent, RandomAgent (discarded immediately via `del opponent`), episode count, and a base seed; returns a list of floats of length n_episodes, each being the terminal reward of one episode (1.0 win, 0.5 draw, 0.0 loss). For each episode it resets the environment with `seed + episode`, flattens the 3×3 observation board into a 9-element tuple, then loops until the epis"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "train_agent: the if/else branch checking whether `env.board[row, col] != EMPTY` is dead logic — both branches execute the same `env.step(action)` call, so the check has no effect; the docstring claims the agent 'loses its turn' on an occupied cell but no such skip is implemented",
+          "train_agent: `truncated` is used to set `done` but is never checked separately; if the environment ever returns `truncated=True` without `terminated=True`, the recorded reward may be an intermediate reward rather than a terminal one",
+          "train_agent: imports `gymnasium` and `numpy` but neither is referenced anywhere in the function body or module scope beyond the type-level use through TicTacToeEnv's return types"
+        ]
+      }
+    },
+    "evaluation.py": {
+      "file": "evaluation.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "game.py": [
+          "TicTacToeEnv"
+        ],
+        "q_learning_agent.py": [
+          "QLearningAgent"
+        ],
+        "random_agent.py": [
+          "RandomAgent"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 39,
+      "fingerprint": "a6a4efb1ea667574755ab721420f9de861bc97e46e0e10591fc6131bf44fb574",
+      "imports": [
+        "import numpy as np",
+        "from game import TicTacToeEnv",
+        "from q_learning_agent import QLearningAgent",
+        "from random_agent import RandomAgent"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "evaluate_agent",
+          "signature": "evaluate_agent(env: TicTacToeEnv, agent: QLearningAgent, opponent: RandomAgent, n_games: int, rolling_window: int, seed: int) -> tuple[float, float, list[float]]",
+          "docstring": "Ewaluuje wytrenowanego agenta Q-Learning rozgrywając n_games gier w kółko i krzyżyk, w których agent steruje pozycją X, a losowy przeciwnik ",
+          "calls": [
+            "agent.select_action",
+            "env.reset",
+            "env.step",
+            "float",
+            "game_win_rates.append",
+            "np.mean",
+            "obs.flatten",
+            "obs.flatten().tolist",
+            "range",
+            "tuple"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_learning_speed",
+          "signature": "compute_learning_speed(reward_history: list[float], threshold: float) -> int",
+          "docstring": "Oblicza liczbę epizodów treningowych potrzebnych do osiągnięcia zadanego progu skuteczności (learning speed). reward_history to lista średni",
+          "calls": [
+            "enumerate"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "evaluate_agent": "Takes a TicTacToeEnv, a trained QLearningAgent, a (unused) RandomAgent, a game count, a rolling-window size, and a base seed. Runs `n_games` sequential tic-tac-toe games (loop over `range(n_games)`), each seeded with `seed + game_index`; in each game the agent plays X, selecting greedy actions via `agent.select_action(state_tuple, training=False)` on the flattened 3×3 observation, while the oppone",
+          "compute_learning_speed": "Takes a list of rolling-mean reward floats and a threshold float. Iterates through the list with `enumerate` and returns the 1-based index of the first element whose value ≥ threshold; returns -1 if no element qualifies. Does not modify the input list."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "evaluate_agent: the `opponent` (RandomAgent) parameter is accepted but never used — the random opponent is entirely implicit inside `env.step`, so passing a configured RandomAgent instance has no effect and callers may be misled",
+          "evaluate_agent: `winner` is read from `info['winner']` every step of the loop, not only at termination; if `env.step` returns `info` without a `'winner'` key on non-terminal steps (e.g., a dict without that key or an empty dict), a KeyError will occur",
+          "evaluate_agent: the `winner` variable is initialised to 0 before the inner loop but is unconditionally overwritten inside the loop, so the initial value is dead code unless the while-loop body never executes (impossible when `done` starts False)"
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 5,
+      "uses": {
+        "game.py": [
+          "TicTacToeEnv"
+        ],
+        "q_learning_agent.py": [
+          "QLearningAgent"
+        ],
+        "random_agent.py": [
+          "RandomAgent"
+        ],
+        "training.py": [
+          "train_agent"
+        ],
+        "evaluation.py": [
+          "compute_learning_speed",
+          "evaluate_agent"
+        ],
+        "parameters.py": [
+          "ALPHA_LEVELS",
+          "EPSILON_STRATEGIES",
+          "GAMMA_LEVELS",
+          "LABELS",
+          "LEARNING_THRESHOLD",
+          "N_REPETITIONS",
+          "ROLLING_WINDOW",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "TEST_GAMES",
+          "TRAINING_EPISODES"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 78,
+      "fingerprint": "9116491957ec6b8bf655acc2fe5eae5ca711306298359aa361b737f5870c2733",
+      "imports": [
+        "import pandas as pd",
+        "import numpy as np",
+        "from game import TicTacToeEnv",
+        "from q_learning_agent import QLearningAgent",
+        "from random_agent import RandomAgent",
+        "from training import train_agent",
+        "from evaluation import evaluate_agent, compute_learning_speed",
+        "from parameters import ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_STRATEGIES, N_REPETITIONS, SEEDS, TRAINING_EPISODES, TEST_GAMES, ROLLING_WINDOW, LEARNING_THRESHOLD, SMOKE_OVERRIDES, LABELS"
+      ],
+      "constants": [
+        "_METRIC_WIN_RATE",
+        "_METRIC_LEARNING_SPEED",
+        "_METRIC_MEAN_REWARD",
+        "_METHOD_Q_LEARNING",
+        "_METHOD_RANDOM_AGENT"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Przeprowadza pełną wielczynnikową analizę eksperymentalną.",
+          "calls": [
+            "QLearningAgent",
+            "RandomAgent",
+            "TicTacToeEnv",
+            "_ls_all.append",
+            "_mr_all.append",
+            "_mr_base.append",
+            "_pooled_vals.extend",
+            "_wr_all.append",
+            "_wr_base.append",
+            "compute_learning_speed",
+            "df.to_csv",
+            "evaluate_agent"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments, returns None. Sweeps over the Cartesian product of ALPHA_LEVELS, GAMMA_LEVELS, and EPSILON_STRATEGIES; for each combination it runs N_REPETITIONS repetitions (cycling through SEEDS), trains a QLearningAgent via train_agent on a fresh TicTacToeEnv, then evaluates with evaluate_agent and compute_learning_speed, collecting win-rate, learning speed, and mean reward per repetition. "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: The baseline loop creates a QLearningAgent (alpha=0, gamma=0, epsilon=0, strategy='constant') as the evaluated agent rather than using RandomAgent directly, yet the output rows are labelled method='random_agent' — the measured win-rate and reward reflect the untrained Q-agent's behav",
+          "run_experiment: SMOKE_OVERRIDES is imported from parameters but never applied, so any smoke-test configuration is silently ignored.",
+          "run_experiment: LABELS is imported from parameters but never referenced in the function body.",
+          "run_experiment: The global aggregate for q_learning approximates pooled statistics by duplicating each per-setting mean n_runs times instead of pooling raw per-repetition values, which yields the same mean but a slightly biased pooled variance estimate when per-setting means differ.",
+          "run_experiment: The 'random_agent' baseline does not produce a learning_speed metric row, so any downstream consumer expecting three metrics for every method will encounter a missing entry."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "ALPHA_LEVELS",
+          "EPSILON_STRATEGIES",
+          "GAMMA_LEVELS",
+          "LABELS",
+          "LEARNING_THRESHOLD",
+          "ROLLING_WINDOW"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 218,
+      "fingerprint": "9e23274530bb5e1a10932758846bff1439b6feb9839b9366e1009d95aa4e9d67",
+      "imports": [
+        "from parameters import LABELS, ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_STRATEGIES, ROLLING_WINDOW, LEARNING_THRESHOLD",
+        "import os",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd",
+        "import seaborn as sns",
+        "import numpy as np"
+      ],
+      "constants": [
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_DPI",
+        "_FIGURES_DIR",
+        "_RESULTS_FILE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_label",
+          "signature": "_label(key: str) -> str",
+          "docstring": "Return a human-readable label from LABELS, falling back to key with underscores replaced.",
+          "calls": [
+            "LABELS.get",
+            "key.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(setting_str: str) -> dict[str, str]",
+          "docstring": "Parse a setting string like 'key1=val1;key2=val2' into a dictionary.",
+          "calls": [
+            "isinstance",
+            "k.strip",
+            "pair.split",
+            "setting_str.split",
+            "setting_str.strip",
+            "v.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_load_results",
+          "signature": "_load_results() -> pd.DataFrame | None",
+          "docstring": "Load results.csv and return a DataFrame, or None if file does not exist.",
+          "calls": [
+            "os.path.exists",
+            "pd.read_csv"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_save_figure",
+          "signature": "_save_figure(fig: plt.Figure, path: str) -> None",
+          "docstring": "Save figure with consistent settings and close it.",
+          "calls": [
+            "fig.savefig",
+            "plt.close"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Czyta results.csv z katalogu roboczego i generuje wykresy badawcze zapisywane do katalogu figures/ (tworzony jeśli nie istnieje). Metoda: 'q",
+          "calls": [
+            "_generate_comparison_plots",
+            "_generate_heatmap",
+            "_generate_histograms",
+            "_generate_learning_curves",
+            "_label",
+            "_load_results",
+            "_save_figure",
+            "ax.text",
+            "d.get",
+            "df['setting'].apply",
+            "os.makedirs",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_learning_curves",
+          "signature": "_generate_learning_curves(df: pd.DataFrame) -> None",
+          "docstring": "Generate learning curve plots for each parameter level.",
+          "calls": [
+            "_label",
+            "_parse_setting",
+            "_parse_setting(s).get",
+            "_save_figure",
+            "ax.axhline",
+            "ax.bar",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ep_df['setting'].apply",
+            "grouped['value'].rolling"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_comparison_plots",
+          "signature": "_generate_comparison_plots(df: pd.DataFrame) -> None",
+          "docstring": "Generate bar comparison plots for win_rate and learning_speed per parameter level.",
+          "calls": [
+            "_label",
+            "_save_figure",
+            "ax.bar",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "enumerate",
+            "float",
+            "len",
+            "means.append",
+            "np.arange"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_heatmap",
+          "signature": "_generate_heatmap(df: pd.DataFrame) -> None",
+          "docstring": "Generate heatmap of mean win_rate for alpha x gamma, averaged over epsilon_strategy.",
+          "calls": [
+            "_label",
+            "_save_figure",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "heatmap_rows.dropna",
+            "heatmap_rows.pivot_table",
+            "os.path.join",
+            "pd.to_numeric",
+            "plt.subplots",
+            "sns.heatmap",
+            "wr_df[(wr_df['alpha'] != '') & (wr_df['gamma'] != '')].copy"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_histograms",
+          "signature": "_generate_histograms(df: pd.DataFrame) -> None",
+          "docstring": "Generate histogram of learning_speed split by parameter (one panel per parameter).",
+          "calls": [
+            "_label",
+            "_save_figure",
+            "all_values.extend",
+            "ax.axvline",
+            "ax.hist",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "float",
+            "len",
+            "np.median",
+            "os.path.join"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_label": "Takes a string key and returns a human-readable string: looks up the key in the LABELS dictionary from parameters.py; if the key is missing, replaces underscores with spaces in the key itself and returns that.",
+          "_parse_setting": "Takes a semicolon-delimited string of key=value pairs and returns a dict mapping each key to its value, with whitespace stripped. Returns an empty dict if the input is not a string or is empty/blank. Splits on ';' first, then on '=' (at most once per pair).",
+          "_load_results": "Reads 'results.csv' from the current working directory using pandas. Returns the DataFrame if the file exists (adding an empty 'setting' column if missing), or None if the file does not exist.",
+          "_save_figure": "Saves the given matplotlib Figure as a file at the specified path using _DPI (150) and tight bounding box, then closes the figure to free memory.",
+          "generate_figures": "Creates the 'figures/' directory if needed, loads results.csv via _load_results, and if data is available parses the 'setting' column into alpha/gamma/epsilon_strategy columns on the DataFrame. Then delegates to four sub-functions to produce learning curves, comparison bars, a heatmap, and histograms. If data is missing or empty, produces a placeholder figure with a text message and returns.",
+          "_generate_learning_curves": "For each of alpha, gamma, and epsilon_strategy, generates a learning-curve plot (win_rate vs episode) or a fallback bar plot of mean win_rate per level. If the setting column contains an 'episode' key, groups by episode and applies a rolling mean over ROLLING_WINDOW; otherwise plots a bar chart of aggregated means. Draws a horizontal line at LEARNING_THRESHOLD and saves each figure as learning_cur",
+          "_generate_comparison_plots": "For each of alpha, gamma, and epsilon_strategy, creates a side-by-side bar chart of mean win_rate and mean learning_speed across the parameter levels, with error bars from std_dev. Filters out levels with zero mean before plotting. Saves each figure as comparison_{param}.png.",
+          "_generate_heatmap": "Filters to win_rate rows with non-empty alpha and gamma, coerces those columns to numeric, builds a pivot table (alpha rows × gamma columns) of mean win_rate, and renders it as a seaborn heatmap annotated with values. Saves as heatmap_alpha_gamma.png.",
+          "_generate_histograms": "Filters to learning_speed rows, then for each parameter (alpha, gamma, epsilon_strategy) draws a histogram panel of positive learning_speed values split by level, with a vertical dashed line at the overall median. Saves as histogram_learning_speed.png."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_generate_learning_curves: the fallback branch (no episode data) draws a bar chart but saves to the same filename pattern as the line-chart branch (learning_curves_{param}.png), conflating two different plot types under the same name.",
+          "_generate_learning_curves: if has_episode is True but no subset has data for any level, the figure is created but never saved and never closed, leaking a matplotlib figure object.",
+          "_generate_histograms: the overall median is computed across all three parameter panels' values and drawn identically on each panel, rather than per-panel, which may mislead the reader about the central tendency within each parameter.",
+          "_generate_comparison_plots: levels with a mean of exactly 0.0 are silently dropped rather than shown, which could hide a legitimate zero result and misrepresent the distribution.",
+          "generate_figures: when results.csv is None or empty, only a single placeholder figure is produced and the function returns; the plan says it should generate 'at least an empty figure' but the other three figure types are skipped entirely with no indication."
+        ]
+      }
+    }
+  }
+}

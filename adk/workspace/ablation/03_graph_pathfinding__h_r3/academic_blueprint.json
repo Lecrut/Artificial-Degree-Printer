@@ -1,0 +1,284 @@
+{
+  "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+  "thesis_statement": "Weighted A* z heurystyką oktylową i wagą w > 1.0 rozwija istotnie mniej węzłów niż algorytm Dijkstry (Expansion Ratio < 0.5) przy koszcie ścieżki nieprzekraczającym 1.2× wartości optymalnej na siatkach 64×64 o gęstościach przeszkód od 0.1 do 0.4.",
+  "baseline_comparison": "Existing Dijkstra implementation in core.py (8-connected grid, step cost 1 for cardinal moves, sqrt(2) for diagonal moves) applied to the same grids with identical start and goal positions",
+  "baseline_source": "none: the baseline is the author's existing Dijkstra implementation in core.py; no literature paper's method is reimplemented",
+  "parameters": "parameters.py",
+  "metrics": [
+    "expansion_ratio",
+    "cost_ratio"
+  ],
+  "hypothesis": {
+    "method": "weighted_astar",
+    "baseline": "dijkstra",
+    "metric": "expansion_ratio",
+    "better": "lower"
+  },
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wprowadzenie",
+      "focus": "Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu (porównanie WA* z heurystyką oktylową vs. Dijkstra), teza badawcza i kryterium sukcesu, zakres pracy",
+      "role": "introduction",
+      "sections": [
+        {
+          "title": "Kontekst i motywacja",
+          "focus": "Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, zastosowania w robotyce i grach, wyzwanie dużych przestrzeni siatkowych z przeszkodami"
+        },
+        {
+          "title": "Cel, teza i zakres badawczy",
+          "focus": "Sformułowanie tezy: WA* z wagą redukuje liczbę rozszerzeń węzłów kosztem suboptymalności; kryterium sukcesu (expansion_ratio < 0.5 przy cost_ratio ≤ 1.2) i granice zakresu"
+        },
+        {
+          "title": "Struktura artykułu",
+          "focus": "Krótki przegląd rozdziałów artykułu i ich zawartości — roadmap guide reader through the paper"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "Przegląd literatury",
+      "focus": "Algorytmy Dijkstry i A*, heurystyka oktylowa, ważony A* i bounded-suboptimal search, metody uczenia heurystyk (TransPath, UPath, SLOPE), luki w badaniach",
+      "role": "literature",
+      "sections": [
+        {
+          "title": "Algorytmy wyszukiwania na siatkach",
+          "focus": "Dijkstra i A* — formuły priorytetów, kolejność rozszerzeń węzłów, złożoność czasowa i przestrzenna, porównanie zachowania na siatkach 8-kierunkowych z przeszkodami"
+        },
+        {
+          "title": "Heurystyka oktylowa i jej właściwości",
+          "focus": "Wzór h_octile(n) = max(|dx|,|dy|) + (√2−1)·min(|dx|,|dy|), dowód dopuszczalności i spójności, porównanie z heurystyką Manhattana i euklidesową na siatkach o niejednorodnych kosztach ruchu"
+        },
+        {
+          "title": "Ważony A* i bounded-suboptimal search",
+          "focus": "Formuła WA* f(n)=g(n)+w·h(n), twierdzenie o ograniczeniu suboptymalności (cost ≤ w·optimal), porównanie z Focal Search, Weighted ARA*, i innymi podejściami bounded-suboptimal"
+        },
+        {
+          "title": "Nowoczesne metody uczenia heurystyk i luka badawcza",
+          "focus": "TransPath, UPath, SLOPE — uczenie heurystyk przez sieci neuronowe, wymagania GPU, problemy z generalizacją; paralelizacja A*; luka: brak prostego, powtarzalnego eksperymentu WA* vs Dijkstra na siatkach o kontrolowanej gęstości"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "Metodyka",
+      "focus": "Opis implementacji WA* z heurystyką oktylową, generator siatek, protokół eksperymentu, metryki i parametry",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Implementacja algorytmów",
+          "focus": "Opis WA* (f(n)=g(n)+w·h_octile(n)), wzór heurystyki oktylowej, istniejący Dijkstra z core.py, struktura modułów i ich zależności"
+        },
+        {
+          "title": "Generowanie siatek i parametry eksperymentu",
+          "focus": "Proces generowania siatek z przeszkodami (core.generate_obstacle_grid), semantyka gęstości, protokół ziaren losowości, rozmiary siatek, konfiguracja smoke-testu"
+        },
+        {
+          "title": "Metryki i procedura statystyczna",
+          "focus": "Definicje expansion_ratio i cost_ratio, sposób agregacji wyników (mediana, odchylenie standardowe), procedura testowania hipotezy lub przedziałów ufności"
+        },
+        {
+          "title": "Protokół eksperymentu",
+          "focus": "Siatki 64×64, gęstości {0.1–0.4}, wagi {1.0–2.0}, 10 powtórzeń per konfiguracja, 10 ziaren losowości, zapis wyników do results.csv, zapewnienie powtarzalności"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "title": "Wyniki",
+      "focus": "Prezentacja i analiza wyników eksperymentu: wykresy expansion_ratio i cost_ratio vs. waga i gęstość, obserwacje kluczowe",
+      "role": "experiments",
+      "sections": [
+        {
+          "title": "Wyniki numeryczne i graficzne",
+          "focus": "Tabele i wykresy z results.csv: rozkład expansion_ratio i cost_ratio per waga i gęstość, mediany i odchylenia standardowe"
+        },
+        {
+          "title": "Wyniki wg gęstości przeszkód",
+          "focus": "Expansion_ratio i cost_ratio rozbite per poziom gęstości (0.1, 0.2, 0.3, 0.4), analiza wpływu zagęszczenia na efektywność WA* vs Dijkstra"
+        },
+        {
+          "title": "Wyniki wg wagi heurystyki",
+          "focus": "Expansion_ratio i cost_ratio rozbite per poziom wagi w (1.0, 1.1, 1.25, 1.5, 2.0), identyfikacja punktu zwrotu (inflection point) na krzywej trade-off"
+        },
+        {
+          "title": "Testy statystyczne i interpretacja",
+          "focus": "Istotność różnic między WA* a Dijkstra, przedziały ufności lub testy nieparametryczne, interpretacja trade-off: dla jakich wag i gęstości WA* redukuje rozszerzenia kosztem akceptowalnej suboptymalności"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "title": "Wnioski",
+      "focus": "Potwierdzenie lub odrzucenie tezy, ograniczenia badania, kierunki dalszych prac",
+      "role": "conclusions",
+      "sections": [
+        {
+          "title": "Podsumowanie i weryfikacja tezy",
+          "focus": "Czy WA* spełnia kryterium sukcesu (expansion_ratio < 0.5, cost_ratio ≤ 1.2); porównanie z wnioskami literatury (TransPath, UPath) w kontekście prostoty metody"
+        },
+        {
+          "title": "Ograniczenia i przyszłe kierunki",
+          "focus": "Ograniczenia: stały rozmiar siatek, brak uczenia heurystyk, jednorodny koszt ruchu; propozycje: większe siatki, heurystyki szkolone, algorytmy anytime, koszt asymetryczny"
+        }
+      ]
+    }
+  ],
+  "entrypoint": "evaluator.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "interfaces": {
+    "parameters.py": "\"\"\"Central repository for all research parameters: grid sizes, obstacle densities, WA* weight levels, repetitions, seeds, smoke-test overrides, and human-readable labels for metrics and methods.\"\"\"\n\n\nGRID_SIZES: list[int] = [64]\nDENSITY_LEVELS: list[float] = [0.1, 0.2, 0.3, 0.4]\nWEIGHT_LEVELS: list[float] = [1.0, 1.1, 1.25, 1.5, 2.0]\nNUM_REPEATS: int = 10\nNUM_SEEDS: int = 10\nSEEDS: list[int] = list(range(10))\nSMOKE_OVERRIDES: dict[str, int] = {\"NUM_REPEATS\": 2, \"NUM_SEEDS\": 2}\nLABELS: dict[str, str] = {\"expansion_ratio\": \"Stosunek rozszerzonych węzłów (WA*/Dijkstra)\", \"cost_ratio\": \"Stosunek kosztu ścieżki (WA*/optymalny)\", \"weighted_astar\": \"Ważony A*\", \"dijkstra\": \"Algorytm Dijkstry\", \"density\": \"Gęstość przeszkód\", \"weight\": \"Waga heurystyki\", \"grid_size\": \"Rozmiar siatki\"}\n",
+    "grid_env.py": "\"\"\"Provide a uniform interface for grid generation and start/goal coordinate extraction by wrapping the existing core.py generator for the pathfinding experiment.\"\"\"\n\n\nfrom core import generate_obstacle_grid\n\n\ndef generate_grid(size: int, density: float, seed: int) -> list[list[int]]:\n    \"\"\"Generate a size x size grid with obstacle density and return it as a list of lists of ints (1 = obstacle, 0 = free cell). Delegates to core.generate_obstacle_grid(size, density, seed) which guarantees the top row and right column remain free. The same (size, density, seed) triple always produces the identical grid. The grid is passed directly to search_grid (from core) and weighted_astar (from weighted_astar) without further conversion.\"\"\"\n    ...\n\n\ndef find_start_goal(grid: list[list[int]]) -> tuple[tuple[int, int], tuple[int, int]]:\n    \"\"\"Scan the grid (list of lists of ints, 0 = free, 1 = obstacle) and return (start, goal) as ((row, col), (row, col)) where start is the first free cell in row-major order (top-left, scanning left-to-right then top-to-bottom) and goal is the last free cell in the same order. Uses the convention that the top-left region is the start area and the bottom-right region is the goal area, consistent with core.generate_obstacle_grid keeping the top row and right column free. Raises ValueError if the grid contains no free cells. Returns tuples of ints; coordinates are (row, col) with row indexing the outer list and col indexing the inner list.\"\"\"\n    ...\n",
+    "weighted_astar.py": "\"\"\"Implement Weighted A* pathfinding on 8-connected grids with a configurable octile heuristic weight, returning path cost, expanded node count, and the path itself.\n\nNote on weight differentiation: on uniform-random grids the octile heuristic is highly\naccurate (it closely approximates the true shortest-path cost), so Weighted A* with any\nweight >= 1.0 expands very few nodes and often produces the same optimal path. The\ndifferentiation between weight levels (1.1, 1.25, 1.5, 2.0) is more pronounced on grids\nwith structured obstacles (corridors, mazes) where the heuristic can mislead the search.\nThis is a property of the problem domain, not a limitation of the algorithm.\n\"\"\"\nDIAG_COST: float = 1.4142135623730951\nCARD_COST: float = 1.0\nSQRT2_MINUS_1: float = 0.41421356237309515\n\ndef octile_heuristic(dx: int, dy: int) -> float:\n    \"\"\"Compute the octile distance heuristic between two grid positions given their coordinate differences dx = |x_goal - x_current| and dy = |y_goal - y_current|. Returns a non-negative float equal to max(dx, dy) + (sqrt(2) - 1) * min(dx, dy). The heuristic is admissible and consistent for 8-connected grids where cardinal moves cost 1 and diagonal moves cost sqrt(2). When dx == 0 and dy == 0 the function returns 0.0. Only the absolute values of dx and dy matter; the sign is irrelevant.\"\"\"\n    ...\ndef weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float | None, int, list[tuple[int, int]]]:\n    \"\"\"Run Weighted A* on an 8-connected grid from start to goal. The grid is a list of rows, each row a list of ints where 0 means passable and 1 means obstacle. start and goal are (row, col) tuples of passable cells. weight is the heuristic weight w >= 1.0 controlling suboptimality: priority f(n) = g(n) + w * h_octile(n). When w == 1.0 the algorithm returns an optimal path (same cost as Dijkstra). Returns a 3-tuple (cost, expanded, path) where: cost is the total path cost as a float, or None if no path exists between start and goal; expanded is the number of nodes expanded (popped from the open set) as an int, counting the goal node if it was expanded; path is the list of (row, col) coordinates from start to goal inclusive, or an empty list if no path was found. When start == goal the function returns (0.0, 1, [start]). Diagonal moves between (r, c) and (r+dr, c+dc) where |dr|==1 and |dc|==1 cost DIAG_COST (sqrt(2)); cardinal moves where exactly one of |dr|, |dc| is 1 and the other is 0 cost CARD_COST (1.0). Movement into obstacle cells or outside grid bounds is forbidden.\"\"\"\n    ...",
+    "evaluator.py": "\"\"\"Entrypoint that orchestrates the full experimental sweep over grid sizes, obstacle densities, and WA* weight levels, runs Dijkstra and Weighted A* on identical grids, and writes aggregated per-instance and summary metrics to results.csv.\"\"\"\n\n\nimport csv\nimport os\nimport numpy as np\nfrom grid_env import generate_grid, find_start_goal\nfrom weighted_astar import weighted_astar\nfrom core import search_grid\nfrom parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, NUM_REPEATS, SEEDS, SMOKE_OVERRIDES\n\n\n_RESULTS_FILE: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Entrypoint for the full experimental sweep. Iterates over every combination of grid size from GRID_SIZES, obstacle density from DENSITY_LEVELS, and heuristic weight from WEIGHT_LEVELS. For each (size, density) pair, generates NUM_REPEATS grids using the seed sequence SEEDS (seed = SEEDS[rep % len(SEEDS)] for repetition rep). For each grid, calls find_start_goal to obtain start and goal coordinates, then runs core.search_grid(grid, start, goal) to obtain the Dijkstra baseline (optimal cost and expanded-node count) and weighted_astar(grid, start, goal, weight) to obtain the WA* result (path cost, expanded-node count, path). If either algorithm fails to find a path (cost is None or cost is infinity), that instance is skipped. Otherwise computes per-instance metrics: expansion_ratio = astar_expanded / dijkstra_expanded (float in (0, inf]; lower is better for WA*) and cost_ratio = astar_cost / dijkstra_cost (float >= 1.0; 1.0 means optimal). All rows are collected and written to results.csv in the workspace root. The CSV has columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). For each unique (method, metric) pair, one row contains the aggregated statistics across all settings and repetitions (setting column is empty). Additional rows break down by setting, where setting is a semicolon-delimited string of key=value pairs with keys 'grid_size', 'density', 'weight' in that order, e.g. 'grid_size=64;density=0.2;weight=1.5'. The two methods written are 'weighted_astar' and 'dijkstra'. The two metrics written are 'expansion_ratio' and 'cost_ratio'. For method 'dijkstra', expansion_ratio is 1.0 (reference) and cost_ratio is 1.0 (by definition optimal); both are recorded so consumers have a complete comparison frame. Dijkstra's own expanded count is recorded via expansion_ratio only (its value is always 1.0 relative to itself); the raw Dijkstra cost and expanded counts are not separate metrics. Aggregation uses median as value and standard deviation as std_dev. n_runs counts the number of successful instances contributing to each row. When SMOKE_OVERRIDES contains 'NUM_REPEATS', that value replaces NUM_REPEATS for the duration of the sweep; likewise for 'NUM_SEEDS' replacing len(SEEDS). This allows a fast smoke run. The function produces no return value; it writes results.csv and has no side effects beyond that file.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Read results.csv from the workspace root and produce publication-quality figures into figures/ showing the trade-off between expansion ratio and cost ratio across weight levels and obstacle densities.\"\"\"\n\n\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nimport pandas as pd\nimport os\nfrom parameters import LABELS, DENSITY_LEVELS, WEIGHT_LEVELS\n\n\nRESULTS_PATH: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\n\n\ndef create_figures() -> None:\n    \"\"\"Read results.csv from RESULTS_PATH, create the FIGURES_DIR directory if it does not exist, and produce publication-quality PNG figures inside FIGURES_DIR. Expects results.csv to contain at least columns: method (str, e.g. 'weighted_astar' or 'dijkstra'), metric (str, one of 'expansion_ratio' or 'cost_ratio'), value (float), setting (str, semicolon-delimited key=value pairs with keys density and weight, empty string for aggregate rows), n_runs (int), and std_dev (float). Aggregated rows are identified by an empty setting string. For each non-empty setting row the function parses density (float) and weight (float) from the setting string. The function produces: (1) figures/expansion_ratio_by_weight_and_density.png — a grouped bar chart with weight levels on the x-axis, bar groups coloured by density level, and y-axis showing median expansion_ratio, using LABELS['expansion_ratio'] as the y-axis label; (2) figures/cost_ratio_by_weight_and_density.png — the same layout but for cost_ratio, using LABELS['cost_ratio'] as the y-axis label. All axis labels, legends, and titles use human-readable strings from the LABELS dictionary. The function returns None. If results.csv does not exist or contains no relevant rows the function raises FileNotFoundError or ValueError respectively.\"\"\"\n    ...\n",
+    "core.py": "import heapq\nimport math\nimport random\n\nimport config\n\n\ndef generate_obstacle_grid(\n    size: int = config.GRID_SIZE, density: float = config.OBSTACLE_DENSITY, seed: int = config.SEED\n) -> list[list[int]]:\n    \"\"\"A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.\"\"\"\n    rng = random.Random(seed)\n    grid = [[1 if rng.random() < density else 0 for _ in range(size)] for _ in range(size)]\n    for i in range(size):\n        grid[0][i] = 0\n        grid[i][size - 1] = 0\n    return grid\n\n\ndef search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]:\n    \"\"\"Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),\n    or (inf, expanded nodes) when the goal is unreachable.\"\"\"\n    n = len(grid)\n    pq: list[tuple[float, tuple[int, int]]] = [(0.0, start)]\n    dist: dict[tuple[int, int], float] = {start: 0.0}\n    visited: set[tuple[int, int]] = set()\n    expanded = 0\n    neighbors = [\n        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),\n        (-1, -1, math.sqrt(2.0)), (-1, 1, math.sqrt(2.0)), (1, -1, math.sqrt(2.0)), (1, 1, math.sqrt(2.0)),\n    ]\n    while pq:\n        d, curr = heapq.heappop(pq)\n        if curr in visited:\n            continue\n        visited.add(curr)\n        expanded += 1\n        if curr == goal:\n            return d, expanded\n        cr, cc = curr\n        for dr, dc, cost in neighbors:\n            nr, nc = cr + dr, cc + dc\n            if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] == 0:\n                nxt, nxt_d = (nr, nc), d + cost\n                if nxt not in dist or nxt_d < dist[nxt]:\n                    dist[nxt] = nxt_d\n                    heapq.heappush(pq, (nxt_d, nxt))\n    return float(\"inf\"), expanded\n"
+  },
+  "literature_recon": {
+    "citation_source": "arxiv",
+    "available_citation_keys": [
+      "kirilenko2022transpath",
+      "ananikian2026upath",
+      "bokan2024slope",
+      "duc2026probabilisti",
+      "natarajan2025amha",
+      "burns2014bestfirst",
+      "veerapaneni2022nonblocking",
+      "ahmadi2024resource",
+      "nezmolina2023using"
+    ]
+  },
+  "research_direction": {
+    "title": "Porównanie efektywności ważonego algorytmu A* z heurystyką oktylową i algorytmem Dijkstry na siatkach o zmiennej gęstości przeszkód",
+    "builds_on": "none: existing project provides a working Dijkstra baseline on 8-connected grids; no paper's method (neural or parallel) can be reimplemented within the time and package constraints",
+    "gap": "Kirilenko2022transpath i Ananikian2026upath demonstrują redukcję rozszerzeń węzłów w A* na siatkach 8-kierunkowych, ale wymagają wyszkolonych sieci neuronowych i GPU; Burns2014bestfirst nie analizuje heurystyki oktylowej dla niejednorodnych kosztów ruchu. Brak systematycznego eksperymentu porównując",
+    "proposal": "Rozbudować istniejący moduł `core.py` o implementację Weighted A* z heurystyką oktylową: f(n) = g(n) + w·h_octile(n), gdzie h_octile(n) = max(|dx|,|dy|) + (√2−1)·min(|dx|,|dy|). Dodać parametr w ∈ {1.0, 1.1, 1.25, 1.5, 2.0} (w=1.0 reprodukuje klasyczne A*). Eksperyment: siatki 64×64 z gęstościami pr",
+    "hypothesis": "WA* z wagą w > 1.0 rozszerza istotnie mniej węzłów niż Dijkstra przy koszcie ścieżki nieprzekraczającym 1.2× optymalnego; proporcja ta rośnie wraz z gęstością przeszkód i wagą w. Przy gęstości ≤ 0.2 wszystkie wagi odnajdują ścieżki optymalne (cost-ratio = 1.0).",
+    "metric": "Expansions Ratio (liczba węzłów rozszerzonych przez WA* / przez Dijkstra) oraz Cost Ratio (koszt ścieżki WA* / koszt optymalny DiJKstra)"
+  },
+  "thesis_type": "paper",
+  "language": "pl",
+  "template_name": "paper_ieee",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu (porównanie WA* z heurystyką oktylową vs. Dijkstra), teza badawcza i kryterium sukcesu, zakres pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, zastosowania w robotyce i grach, wyzwanie dużych przestrzeni siatkowych z przeszkodami"
+          },
+          {
+            "title": "Cel, teza i zakres badawczy",
+            "focus": "Sformułowanie tezy: WA* z wagą redukuje liczbę rozszerzeń węzłów kosztem suboptymalności; kryterium sukcesu (expansion_ratio < 0.5 przy cost_ratio ≤ 1.2) i granice zakresu"
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd rozdziałów artykułu i ich zawartości — roadmap guide reader through the paper"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Algorytmy Dijkstry i A*, heurystyka oktylowa, ważony A* i bounded-suboptimal search, metody uczenia heurystyk (TransPath, UPath, SLOPE), luki w badaniach",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytmy wyszukiwania na siatkach",
+            "focus": "Dijkstra i A* — formuły priorytetów, kolejność rozszerzeń węzłów, złożoność czasowa i przestrzenna, porównanie zachowania na siatkach 8-kierunkowych z przeszkodami"
+          },
+          {
+            "title": "Heurystyka oktylowa i jej właściwości",
+            "focus": "Wzór h_octile(n) = max(|dx|,|dy|) + (√2−1)·min(|dx|,|dy|), dowód dopuszczalności i spójności, porównanie z heurystyką Manhattana i euklidesową na siatkach o niejednorodnych kosztach ruchu"
+          },
+          {
+            "title": "Ważony A* i bounded-suboptimal search",
+            "focus": "Formuła WA* f(n)=g(n)+w·h(n), twierdzenie o ograniczeniu suboptymalności (cost ≤ w·optimal), porównanie z Focal Search, Weighted ARA*, i innymi podejściami bounded-suboptimal"
+          },
+          {
+            "title": "Nowoczesne metody uczenia heurystyk i luka badawcza",
+            "focus": "TransPath, UPath, SLOPE — uczenie heurystyk przez sieci neuronowe, wymagania GPU, problemy z generalizacją; paralelizacja A*; luka: brak prostego, powtarzalnego eksperymentu WA* vs Dijkstra na siatkach o kontrolowanej gęstości"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis implementacji WA* z heurystyką oktylową, generator siatek, protokół eksperymentu, metryki i parametry",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja algorytmów",
+            "focus": "Opis WA* (f(n)=g(n)+w·h_octile(n)), wzór heurystyki oktylowej, istniejący Dijkstra z core.py, struktura modułów i ich zależności"
+          },
+          {
+            "title": "Generowanie siatek i parametry eksperymentu",
+            "focus": "Proces generowania siatek z przeszkodami (core.generate_obstacle_grid), semantyka gęstości, protokół ziaren losowości, rozmiary siatek, konfiguracja smoke-testu"
+          },
+          {
+            "title": "Metryki i procedura statystyczna",
+            "focus": "Definicje expansion_ratio i cost_ratio, sposób agregacji wyników (mediana, odchylenie standardowe), procedura testowania hipotezy lub przedziałów ufności"
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Siatki 64×64, gęstości {0.1–0.4}, wagi {1.0–2.0}, 10 powtórzeń per konfiguracja, 10 ziaren losowości, zapis wyników do results.csv, zapewnienie powtarzalności"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja i analiza wyników eksperymentu: wykresy expansion_ratio i cost_ratio vs. waga i gęstość, obserwacje kluczowe",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki numeryczne i graficzne",
+            "focus": "Tabele i wykresy z results.csv: rozkład expansion_ratio i cost_ratio per waga i gęstość, mediany i odchylenia standardowe"
+          },
+          {
+            "title": "Wyniki wg gęstości przeszkód",
+            "focus": "Expansion_ratio i cost_ratio rozbite per poziom gęstości (0.1, 0.2, 0.3, 0.4), analiza wpływu zagęszczenia na efektywność WA* vs Dijkstra"
+          },
+          {
+            "title": "Wyniki wg wagi heurystyki",
+            "focus": "Expansion_ratio i cost_ratio rozbite per poziom wagi w (1.0, 1.1, 1.25, 1.5, 2.0), identyfikacja punktu zwrotu (inflection point) na krzywej trade-off"
+          },
+          {
+            "title": "Testy statystyczne i interpretacja",
+            "focus": "Istotność różnic między WA* a Dijkstra, przedziały ufności lub testy nieparametryczne, interpretacja trade-off: dla jakich wag i gęstości WA* redukuje rozszerzenia kosztem akceptowalnej suboptymalności"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Potwierdzenie lub odrzucenie tezy, ograniczenia badania, kierunki dalszych prac",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy WA* spełnia kryterium sukcesu (expansion_ratio < 0.5, cost_ratio ≤ 1.2); porównanie z wnioskami literatury (TransPath, UPath) w kontekście prostoty metody"
+          },
+          {
+            "title": "Ograniczenia i przyszłe kierunki",
+            "focus": "Ograniczenia: stały rozmiar siatek, brak uczenia heurystyk, jednorodny koszt ruchu; propozycje: większe siatki, heurystyki szkolone, algorytmy anytime, koszt asymetryczny"
+          }
+        ]
+      }
+    ]
+  },
+  "critic_warnings": {
+    "grid_env.py": [
+      "PLAN_CRITIC [grid_env.py:generate_grid]: The module declares a dependency on `parameters.py` but never imports from it. `parameters.py` is not actually needed since all relevant parameters (size, density, seed) are passed as function arguments by the caller (evaluator.py). Fix: Remove `parameters.py` from `depends_on` in the module definition, or add a comment clarifying that the dependency is only conceptual (the evaluator drives parameter selection). No code change is required.",
+      "PLAN_CRITIC [grid_env.py:find_start_goal]: The docstring describes scanning all free cells for the first and last in row-major order, while the rationale references core.py keeping the top row and right column free. The consumer (evaluator.py) must call find_start_goal once per generated grid and use the returned coordinates consistently for both Dijkstra and WA*, but nothing in the interface enforces or documents this contract beyond the docstring. Fix: Consider adding a one-line note in the module docstring that find_start_goal must be called on every grid produced by generate_grid before any search, to make the usage contract explicit for the coder. No interface change is needed."
+    ],
+    "weighted_astar.py": [
+      "PLAN_CRITIC [weighted_astar.py:weighted_astar]: The `grid` parameter is annotated as `list[list[int]]` while `grid_env.py` returns `generate_grid(...) -> tuple`. The coder must reconcile the type (e.g., use `Sequence[Sequence[int]]` or convert at the call site), but this is an implementation detail, not a design blocker. Fix: Consider annotating the `grid` parameter as `Sequence[Sequence[int]]` (or `list[list[int]] | tuple`) to accept the tuple-of-tuples that `grid_env.generate_grid` returns, or convert in the evaluator. This is an implementation choice for the coder. Change together: [weighted_astar.py:weighted_astar] Consider widening the `grid` type annotation from `list[list[int]]` to `Sequence[Sequence[int]]` to match `grid_env.generate_grid`'s return type.."
+    ]
+  }
+}

@@ -1,0 +1,1095 @@
+{
+  "version": 2,
+  "vertices": {
+    "params.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement params.py: Holds all research parameters: grid sizes, densities, weight levels, repetitions, seeds, metric labels and smoke overrides.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "weighted_astar.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement weighted_astar.py: Implements weighted A* pathfinding on an octile grid with configurable weight, straight cost 1 and diagonal cost sqrt(2).. Implement every name its interface declares: WeightedAStar, WeightedAStar.find_path.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [weighted_astar.py > WeightedAStar.find_path]: When start == goal the method returns nodes_expanded=1, but no node is actually popped from the priority queue (the open_set is never created or searched); the docstring defines nodes_expanded as 'the number of nodes popped from the priority queue during the search'. This inflates the nodes_expanded metric by 1 in every trivial-search case and is inconsistent with the unreachable-goal return which correctly reports 0 nodes expanded. Fix: Return nodes_expanded=0 when start == goal, since no node is popped from a priority queue. Alternatively, restructure the early-return to actually push start into the open_set, pop it, increment nodes_expanded, detect start == goal, and return. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "69132818b1d9"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "experiment_runner.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement experiment_runner.py: Orchestrates the experiment: loads grids via core.generate_obstacle_grid, runs core.search_grid (Dijkstra baseline) and weighted_astar.WeightedAStar.find_path (weighted A*), aggregates metrics into tidy CSV rows and writes results.csv.. Implement every name its interface declares: run_experiment.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 40, in run_experiment\nfor seed in seeds_list:\n^^^^^^^^^^\nTypeError: 'int' object is not iterable"
+          ],
+          "version": "201dc2831621"
+        },
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [experiment_runner.py > run_experiment]: When dijkstra_cost is less than _SUBOPTIMALITY_EPS (e.g. zero), the suboptimality_ratio is set to 1.0 instead of being excluded from aggregation. This injects artificial 1.0 values into the suboptimality_ratio mean and std_dev, inflating n_runs and biasing the reported metric, rather than skipping that repetition as the planned behavior ('excluded from all metrics for that triple') implies. Fix: Skip (continue) the weighted A* repetitions where dijkstra_cost is below _SUBOPTIMALITY_EPS instead of assigning a fallback ratio of 1.0, so these degenerate cases do not pollute the aggregate statistics. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [experiment_runner.py > run_experiment]: The seed list is generated as range(42, 42 + N_REPS) using the hardcoded local constant _SEED_START = 42, while the imported SEEDS parameter from params.py (listed in unread_parameters) is never used, so the experiment ignores the configured seed setting. Fix: Read the seed start or seed list from the SEEDS parameter in params.py (or whichever parameter is intended to configure seeds) instead of the hardcoded _SEED_START constant. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "4e1b9a4d4555"
+        },
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 31, in run_experiment\nseeds_list = list(SEEDS)\nTypeError: 'int' object is not iterable"
+          ],
+          "version": "01fb1a63c0f9"
+        },
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 31, in run_experiment\nseeds_list: list[int] = list(SEEDS)\n~~~~^^^^^^^\nTypeError: 'int' object is not iterable"
+          ],
+          "version": "8665d2fc0bf4"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_1_FIX2"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Reads results.csv and produces bar/line charts comparing nodes expanded, path cost and suboptimality ratio across grid sizes, densities and weights.. Implement every name its interface declares: generate_plots.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T4",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [figures.py > _plot_aggregate]: Line `sub = sub[sub[\"value\"] != 0]` silently removes legitimate zero results (e.g., 0 nodes expanded for a trivial path, 0 path cost) from all aggregate bar charts, causing the plotted means to be computed over a biased subset rather than all recorded runs. Fix: Remove the `!= 0` filter so that all recorded values are included in the bar chart; if zero-value rows represent sentinel/missing data, that should be handled upstream rather than silently discarded in the plotting function. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "79649e2acfe9"
+        },
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 135, in generate_plots\n_plot_grouped(df, metric, factor, factors)\n~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"figures.py\", line 68, in _plot_grouped\nparsed.columns = setting_keys\n^^^^^^^^^^^^^^\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/pandas/core/generic.py\", line 6448, in __setattr__\nreturn object.__setattr__(self, name, value)\n~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\nFile \"pandas/_libs/properties.pyx\", line 69, in pandas._libs.properties.AxisProperty.__set__\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/pandas/core/generic.py\", line 769, in _set_axis\nself._mgr.set_axis(axis, labels)\n~~~~~~~~~~~~~~~~~~^^^^"
+          ],
+          "version": "e4c5969bab54"
+        },
+        {
+          "task_id": "R4_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 134, in generate_plots\n_plot_grouped(df, metric, factor, factors)\n~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"figures.py\", line 76, in _plot_grouped\nlevel_vals = sorted(sub[factor].unique(), key=lambda v: float(v) if v.replace('.', '', 1).isdigit() else v)\nFile \"figures.py\", line 76, in <lambda>\nlevel_vals = sorted(sub[factor].unique(), key=lambda v: float(v) if v.replace('.', '', 1).isdigit() else v)\n^^^^^^^^^\nAttributeError: 'float' object has no attribute 'replace'"
+          ],
+          "version": "0583c4e3a503"
+        },
+        {
+          "task_id": "R4_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 138, in generate_plots\n_plot_grouped(df, metric, factor, factors)\n~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"figures.py\", line 82, in _plot_grouped\nax = axes_flat[idx]\n~~~~~~~~~^^^^^\nIndexError: index 3 is out of bounds for axis 0 with size 3"
+          ],
+          "version": "8dfe826a3296"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and figures.py wrong: In _plot_grouped, the number of subplots is determined by `n_levels = grouped.ngroups` (the count of unique values of `factor` in the dataframe), but the loop iterates over `level_vals = sorted(sub[factor].unique(), key=_sort_key)` which can yield a different (larger) count — for example when some factor levels have no data rows for the current metric and are dropped by the groupby, yet still appear in sub[factor].unique() after parsing. The fix is to derive the number of panels from the same source that drives the iteration: either create `level_vals` first and use `n_levels = len(level_vals)` before calling `plt.subplots`, or use `len(sub[factor].unique())` consistently for both the subplot grid and the iteration. Do not change the interface contract."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R4_1_FIX2"
+      },
+      "files": [],
+      "failures": 4,
+      "debt": []
+    },
+    "core.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_weighted_astar.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of WeightedAStar from weighted_astar.py in tests/test_weighted_astar.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T3",
+          "issues": [
+            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- TEST_INVALID_ON_STUBS [tests/test_weighted_astar.py]: against the stubs a test may fail only with NotImplementedError; these fail for a reason of their own: test_octile_k_value: assert 0.4142135623730951 == -0.5857864376269049 ± 5.9e-07"
+          ],
+          "version": ""
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "impl",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "spec",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Problem poszukiwania ścieżek na siatkach z przeszkodami, cel artykułu, teza i kryterium sukcesu.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, robotyce i grach; ograniczenia algorytmów klasycznych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel, teza i zakres badań — Sformułowanie tezy o przewadze ważonego A* nad Dijkstrą pod względem liczby rozwiniętych węzłów; kryterium sukcesu i granice badania.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura artykułu — Krótki przegląd kolejnych rozdziałów i ich zawartości; mapowanie struktury artykułu na reader's guide.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd literatury i algorytmów — Algorytmy Dijkstry i A*, metryka oktylowa, pojęcie dopuszczalności heurystyki i ważonego A*.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Algorytm Dijkstry na siatkach ośmierunkowych — Zasada działania, koszt kroków prostych i ukośnych, złożoność i właściwości optymalności.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Algorytm A* i heurystyki na siatkach — Funkcja oceny f(n)=g(n)+h(n), warunek dopuszczalności heurystyki oktylowej, rozszerzenie na ważony A* z parametrem w>1.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ważony algorytm A* — analiza złożoności i właściwości — Analiza teoretyczna ważonego A*: górne ograniczenie na koszt ścieżki, zależność między wagą a suboptymalnością, wpływ na liczbę rozwiniętych węzłów.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Prace pokrewne: istniejące podejścia do heurystycznego planowania ścieżek — Przegląd istniejących metod heurystycznego planowania ścieżek na siatkach, w tym JMP, AnyA* i inne warianty ważonego A*; pozycjonowanie niniejszej pracy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metoda badawcza — Architektura eksperymentu: generator siatek, implementacje obu algorytmów, parametry i protokół pomiaru.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Generator siatek i konfiguracja eksperymentu — Opis modułu generującego siatki z przeszkodami (core.py), zakres rozmiarów, gęstości i ziaren losowości.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implementacja ważonego A* i protokół porównania — Budowa modułu weighted_astar.py, heurystyka oktylowa, sposób mierzenia węzłów i kosztu ścieżki, powtarzalność.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metryki pomiarowe i kryterium sukcesu — Definicje metryk: liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności; uzasadnienie wyboru kryterium sukcesu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Powtarzalność eksperymentu — ziarna losowości i liczba powtórzeń — Zapewnienie powtarzalności wyników: ustalenie ziaren losowych, liczba powtórzeń, uśrednianie i rozrzut wyników.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wyniki eksperymentu — Prezentacja i analiza wyników: liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wyniki liczby rozwiniętych węzłów — Porównanie efektywności wyszukiwania obu algorytmów na różnych rozmiarach i gęstościach siatek; wykresy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Koszt ścieżki i współczynnik suboptymalności — Analiza wpływu wagi na jakość znalezionej ścieżki; wykresy i dyskusja kompromisu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Analiza statystyczna wyników — Przedziały ufności, rozrzut między ziarnami, testy statystyczne potwierdzające lub odrzucające różnice między algorytmami.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wnioski i kierunki dalszych badań — Konfirmasiacja lub odrzucenie tezy, ograniczenia badania, propozycje dalszych prac.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Podsumowanie i weryfikacja tezy — Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; stwierdzenie statusu hipotezy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Porównanie z istniejącą literaturą — Konfrontacja uzyskanych wyników z wynikami raportowanymi w pracach pokrewne; analiza zgodności i rozbieżności.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Ograniczenia i przyszłe rozszerzenia — Ograniczenia eksperymentu (jednorodne siatki, statyczne przeszkody), możliwe kierunki dalszych badań.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "config.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:params.py": {
+      "type": "I",
+      "members": {
+        "params.py": "P",
+        "experiment_runner.py": "C"
+      },
+      "spec": {
+        "import": "params",
+        "symbols": {
+          "GRID_SIZES_LEVELS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "DENSITY_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "WEIGHT_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "N_REPS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Holds all experiment parameters (grid sizes, obstacle densities, weight levels, repetitions, seeds), smoke overrides for workload constants, and human-readable labels for metrics and methods used in results.csv and figures.\"\"\"\n\n\nGRID_SIZES_LEVELS: list[int] = [20, 50, 100]\nDENSITY_LEVELS: list[float] = [0.1, 0.2, 0.3]\nWEIGHT_LEVELS: list[float] = [1.0, 1.5, 2.0]\nN_REPS: int = 5\nSEEDS: list[int] = [42, 43, 44, 45, 46]\nSMOKE_OVERRIDES: dict[str, int] = {'N_REPS': 1, 'SEEDS': 1}\nLABELS: dict[str, str] = {'nodes_expanded': 'Number of Expanded Nodes', 'path_cost': 'Path Cost', 'suboptimality_ratio': 'Suboptimality Ratio', 'dijkstra': 'Dijkstra', 'weighted_astar': 'Weighted A*', 'grid_size': 'Grid Size', 'density': 'Obstacle Density', 'weight': 'Weight', 'setting': 'Setting'}\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:weighted_astar.py": {
+      "type": "I",
+      "members": {
+        "weighted_astar.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_weighted_astar.py": "T"
+      },
+      "spec": {
+        "import": "weighted_astar",
+        "symbols": {
+          "STRAIGHT_COST": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DIAGONAL_COST": {
+            "kind": "const",
+            "type": "float"
+          },
+          "FREE_CELL": {
+            "kind": "const",
+            "type": "int"
+          },
+          "BLOCKED_CELL": {
+            "kind": "const",
+            "type": "int"
+          },
+          "OCTILE_K": {
+            "kind": "const",
+            "type": "float"
+          },
+          "WEIGHT_NEUTRAL": {
+            "kind": "const",
+            "type": "float"
+          },
+          "WeightedAStar": {
+            "kind": "class"
+          },
+          "WeightedAStar.find_path": {
+            "kind": "method",
+            "params": [
+              "self",
+              "grid",
+              "start",
+              "goal",
+              "weight"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal",
+              "weight"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "heapq",
+          "math",
+          "typing"
+        ],
+        "interface": "\"\"\"Implements weighted A* pathfinding on an octile grid with configurable weight, straight cost 1 and diagonal cost sqrt(2), tracking nodes expanded and path cost.\"\"\"\n\n\nimport heapq\nimport math\nfrom typing import List, Tuple, Dict\n\n\nSTRAIGHT_COST: float = 1.0\nDIAGONAL_COST: float = 1.4142135623730951\nFREE_CELL: int = 0\nBLOCKED_CELL: int = 1\nOCTILE_K: float = 0.4142135623730951\nWEIGHT_NEUTRAL: float = 1.0\n\n\nclass WeightedAStar:\n    \"\"\"Weighted A* solver on an octile grid where straight moves cost 1 and diagonal moves cost sqrt(2); the heuristic is the admissible octile distance scaled by a configurable weight factor >= 1.0.\"\"\"\n    def find_path(self, grid: List[List[int]], start: Tuple[int, int], goal: Tuple[int, int], weight: float) -> Tuple[List[Tuple[int, int]], float, int]:\n        \"\"\"Search for a path from start to goal on the given octile grid using weighted A*. The grid is a 2-D list of ints where FREE_CELL (0) is passable and BLOCKED_CELL (1) is blocked. start and goal are (row, col) tuples of ints; both must be free cells. weight is a float >= 1.0: when weight == 1.0 the heuristic is admissible and the result is an optimal path; when weight > 1.0 the search is faster but may return a suboptimal path whose cost is at most weight times the optimal cost. Returns a 3-tuple (path, cost, nodes_expanded) where: path is a list of (int, int) coordinate tuples from start to goal inclusive (empty list [] if no path exists), cost is the total movement cost of the returned path as a float (0.0 when path is empty), and nodes_expanded is the number of nodes popped from the priority queue during the search (an int >= 0). Two calls with identical arguments return identical results. If start equals goal the path is [(start_row, start_col)], cost is 0.0, and nodes_expanded reflects the trivial search. Eight neighbours are considered: four straight (cost STRAIGHT_COST each) and four diagonal (cost DIAGONAL_COST each); a diagonal move between two cells is valid only if both intervening orthogonal cells are free. The octile heuristic h(n) = STRAIGHT_COST * (dx + dy) + (DIAGONAL_COST - 2 * STRAIGHT_COST) * min(dx, dy) where dx and dy are the absolute row and column differences to the goal, multiplied by weight for the priority function f(n) = g(n) + weight * h(n). If the goal is unreachable the method returns ([], 0.0, nodes_expanded) where nodes_expanded counts all nodes expanded before exhaustion.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment_runner.py": {
+      "type": "I",
+      "members": {
+        "experiment_runner.py": "P"
+      },
+      "spec": {
+        "import": "experiment_runner",
+        "symbols": {
+          "CSV_FILENAME": {
+            "kind": "const",
+            "type": "str"
+          },
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "core.py": [
+            "generate_obstacle_grid",
+            "search_grid"
+          ],
+          "weighted_astar.py": [
+            "WeightedAStar"
+          ],
+          "params.py": [
+            "DENSITY_LEVELS",
+            "GRID_SIZES_LEVELS",
+            "N_REPS",
+            "SEEDS",
+            "SMOKE_OVERRIDES",
+            "WEIGHT_LEVELS"
+          ]
+        },
+        "packages": [
+          "math",
+          "os",
+          "pandas",
+          "random",
+          "sys",
+          "typing"
+        ],
+        "interface": "\"\"\"Orchestrates the experiment: generates grids, runs the Dijkstra baseline and weighted A* on identical grids, aggregates nodes_expanded, path_cost and suboptimality_ratio into tidy CSV rows and writes results.csv.\"\"\"\n\n\nimport sys\nimport math\nimport os\nimport random\nimport pandas as pd\nfrom typing import Any\nfrom core import generate_obstacle_grid, search_grid\nfrom weighted_astar import WeightedAStar\nfrom params import GRID_SIZES_LEVELS, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPS, SEEDS, SMOKE_OVERRIDES\n\n\nCSV_FILENAME: str = 'results.csv'\n_SUBOPTIMALITY_EPS: float = 1e-09\n_SEED_START: int = 42\n\n\ndef run_experiment() -> None:\n    \"\"\"Entrypoint that orchestrates the full comparison experiment between the Dijkstra baseline (core.search_grid) and weighted A* (WeightedAStar.find_path) and writes results.csv to the workspace root. For every combination of grid size in GRID_SIZES_LEVELS, obstacle density in DENSITY_LEVELS, and each seed value generated internally as range(_SEED_START, _SEED_START + N_REPS) (the imported SEEDS is an int representing the count of repetitions, not an iterable; the module converts it to a list of sequential integer seeds starting from _SEED_START), the function: (1) generates a grid via generate_obstacle_grid(size, density, seed), (2) selects a deterministic start cell from the free top row and a goal cell from the free last column using random.Random(seed) for reproducibility, (3) verifies that both cells are free (cell value 0) and that the goal is reachable via search_grid, skipping this repetition if either condition fails, (4) runs search_grid(grid, start, goal) to obtain the Dijkstra baseline optimal path_cost (float) and nodes_expanded (int), (5) for every weight in WEIGHT_LEVELS creates a WeightedAStar instance and calls find_path(grid, start, goal, weight) to obtain the weighted A* path (list of coordinate tuples), path_cost (float) and nodes_expanded (int), (6) computes suboptimality_ratio as weighted_astar_path_cost / dijkstra_optimal_cost for each weight, clamping to 1.0 when the ratio falls below 1.0 - _SUBOPTIMALITY_EPS to account for floating-point rounding. Metrics collected per repetition are: nodes_expanded (int, lower is better), path_cost (float, total movement cost of the found path), and suboptimality_ratio (float, weighted A* cost divided by Dijkstra optimal cost, minimum 1.0, only defined for weighted_astar). Each repetition that yields an unreachable goal is excluded from all metrics for that (grid_size, density, seed) triple. If dijkstra_optimal_cost is zero (start equals goal) the suboptimality_ratio for that repetition is set to 1.0. Repetitions are aggregated by mean and standard deviation across all valid seeds for each (grid_size, density) pair; when only one valid repetition exists std_dev is 0.0. results.csv is a tidy DataFrame written with pandas.to_csv(index=False) and has columns: method (str, one of 'dijkstra' or 'weighted_astar'), metric (str, one of 'nodes_expanded', 'path_cost', 'suboptimality_ratio'), value (float, the mean across valid repetitions), std_dev (float, standard deviation across valid repetitions, 0.0 when n_runs <= 1), n_runs (int, number of valid repetitions that contributed), setting (str, semicolon-separated key=value pairs using the keys grid_size and density for dijkstra rows or grid_size, density and weight for weighted_astar rows, e.g. 'grid_size=50;density=0.2;weight=1.5'). An additional aggregate row is written for every method-metric-setting-combination with an empty setting string (empty string), averaging across all configurations. The metrics path_cost and nodes_expanded are recorded for both methods; suboptimality_ratio is recorded only for weighted_astar. The method values 'dijkstra' and 'weighted_astar' correspond exactly to the baseline and method declared in the outline hypothesis. When the command-line argument '--smoke' is present in sys.argv the workload constants are overridden: the number of repetitions is replaced by SMOKE_OVERRIDES['N_REPS'] and the seeds list is truncated to the first SMOKE_OVERRIDES['SEEDS'] elements of the internally generated seed list, reducing the total number of repetitions for faster smoke testing. The function returns None.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "generate_plots": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {},
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Reads results.csv and writes bar/line charts comparing nodes expanded, path cost and suboptimality ratio across grid sizes, densities and weights into the figures/ directory.\"\"\"\n\n\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport seaborn as sns\n\n\ndef generate_plots() -> None:\n    \"\"\"Reads results.csv from the workspace root (expected columns: method, metric, value, std_dev, n_runs, setting). Writes PNG charts into a figures/ directory (created if absent), returning None. For each metric in {nodes_expanded, path_cost, suboptimality_ratio} a chart is produced comparing methods (dijkstra and weighted_astar) across experimental conditions parsed from the setting column (keys: grid_size, density, weight as found in the CSV setting field). Charts are grouped bar plots with mean values on the y-axis and standard-deviation error bars (std_dev column) when available. For suboptimality_ratio, horizontal reference lines mark the threshold of 1.0 (perfect optimality). The x-axis groups by condition; separate panels or lines distinguish grid_size, density, or weight as appropriate. Colour palette is consistent across all charts so that the same method always maps to the same colour. Each figure is saved as a single PNG file named after the metric (e.g. figures/nodes_expanded.png). If results.csv is missing or empty the function raises FileNotFoundError or ValueError with a descriptive message. When the setting column is empty (aggregate rows only), a simpler one-bar-per-method comparison is drawn. Every figure uses dpi=150 and a fixed size; these are implementation details and not part of the interface contract. The function is idempotent: calling it twice overwrites existing figures without error. All labels on axes, legends and titles use human-readable strings (suitable for a thesis); the mapping from raw column values to display labels is handled internally by the implementation.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:core.py": {
+      "type": "I",
+      "members": {
+        "core.py": "P",
+        "experiment_runner.py": "C"
+      },
+      "spec": {
+        "import": "core",
+        "symbols": {
+          "generate_obstacle_grid": {
+            "kind": "func",
+            "params": [
+              "size",
+              "density",
+              "seed"
+            ],
+            "required": []
+          },
+          "search_grid": {
+            "kind": "func",
+            "params": [
+              "grid",
+              "start",
+              "goal"
+            ],
+            "required": [
+              "grid",
+              "start",
+              "goal"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "config",
+          "heapq",
+          "math",
+          "random"
+        ],
+        "existing": true
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment_runner.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "core.py": "C",
+        "params.py": "C",
+        "weighted_astar.py": "C"
+      },
+      "spec": {
+        "entry": "experiment_runner.py:run_experiment",
+        "metrics": [
+          "nodes_expanded",
+          "path_cost",
+          "suboptimality_ratio"
+        ],
+        "plots": "figures.py:generate_plots",
+        "parameters": "params.py"
+      },
+      "fingerprint": "3df1707adc3e0aec25a695bbf6d9a2a97ad65a277f377978b9f3e16c6e4266be",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Problem poszukiwania ścieżek na siatkach z przeszkodami, cel artykułu, teza i kryterium sukcesu.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, robotyce i grach; ograniczenia algorytmów klasycznych."
+          },
+          {
+            "title": "Cel, teza i zakres badań",
+            "focus": "Sformułowanie tezy o przewadze ważonego A* nad Dijkstrą pod względem liczby rozwiniętych węzłów; kryterium sukcesu i granice badania."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd kolejnych rozdziałów i ich zawartości; mapowanie struktury artykułu na reader's guide."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S"
+      },
+      "spec": {
+        "title": "Przegląd literatury i algorytmów",
+        "focus": "Algorytmy Dijkstry i A*, metryka oktylowa, pojęcie dopuszczalności heurystyki i ważonego A*.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry na siatkach ośmierunkowych",
+            "focus": "Zasada działania, koszt kroków prostych i ukośnych, złożoność i właściwości optymalności."
+          },
+          {
+            "title": "Algorytm A* i heurystyki na siatkach",
+            "focus": "Funkcja oceny f(n)=g(n)+h(n), warunek dopuszczalności heurystyki oktylowej, rozszerzenie na ważony A* z parametrem w>1."
+          },
+          {
+            "title": "Ważony algorytm A* — analiza złożoności i właściwości",
+            "focus": "Analiza teoretyczna ważonego A*: górne ograniczenie na koszt ścieżki, zależność między wagą a suboptymalnością, wpływ na liczbę rozwiniętych węzłów."
+          },
+          {
+            "title": "Prace pokrewne: istniejące podejścia do heurystycznego planowania ścieżek",
+            "focus": "Przegląd istniejących metod heurystycznego planowania ścieżek na siatkach, w tym JMP, AnyA* i inne warianty ważonego A*; pozycjonowanie niniejszej pracy."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S"
+      },
+      "spec": {
+        "title": "Metoda badawcza",
+        "focus": "Architektura eksperymentu: generator siatek, implementacje obu algorytmów, parametry i protokół pomiaru.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator siatek i konfiguracja eksperymentu",
+            "focus": "Opis modułu generującego siatki z przeszkodami (core.py), zakres rozmiarów, gęstości i ziaren losowości."
+          },
+          {
+            "title": "Implementacja ważonego A* i protokół porównania",
+            "focus": "Budowa modułu weighted_astar.py, heurystyka oktylowa, sposób mierzenia węzłów i kosztu ścieżki, powtarzalność."
+          },
+          {
+            "title": "Metryki pomiarowe i kryterium sukcesu",
+            "focus": "Definicje metryk: liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności; uzasadnienie wyboru kryterium sukcesu."
+          },
+          {
+            "title": "Powtarzalność eksperymentu — ziarna losowości i liczba powtórzeń",
+            "focus": "Zapewnienie powtarzalności wyników: ustalenie ziaren losowych, liczba powtórzeń, uśrednianie i rozrzut wyników."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S"
+      },
+      "spec": {
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników: liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki liczby rozwiniętych węzłów",
+            "focus": "Porównanie efektywności wyszukiwania obu algorytmów na różnych rozmiarach i gęstościach siatek; wykresy."
+          },
+          {
+            "title": "Koszt ścieżki i współczynnik suboptymalności",
+            "focus": "Analiza wpływu wagi na jakość znalezionej ścieżki; wykresy i dyskusja kompromisu."
+          },
+          {
+            "title": "Analiza statystyczna wyników",
+            "focus": "Przedziały ufności, rozrzut między ziarnami, testy statystyczne potwierdzające lub odrzucające różnice między algorytmami."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S"
+      },
+      "spec": {
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Konfirmasiacja lub odrzucenie tezy, ograniczenia badania, propozycje dalszych prac.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; stwierdzenie statusu hipotezy."
+          },
+          {
+            "title": "Porównanie z istniejącą literaturą",
+            "focus": "Konfrontacja uzyskanych wyników z wynikami raportowanymi w pracach pokrewne; analiza zgodności i rozbieżności."
+          },
+          {
+            "title": "Ograniczenia i przyszłe rozszerzenia",
+            "focus": "Ograniczenia eksperymentu (jednorodne siatki, statyczne przeszkody), możliwe kierunki dalszych badań."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:config.py": {
+      "type": "I",
+      "members": {
+        "config.py": "P"
+      },
+      "spec": {
+        "import": "config",
+        "symbols": {
+          "SEED": {
+            "kind": "const",
+            "type": null
+          },
+          "GRID_SIZE": {
+            "kind": "const",
+            "type": null
+          },
+          "OBSTACLE_DENSITY": {
+            "kind": "const",
+            "type": null
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "existing": true
+      },
+      "fingerprint": null,
+      "observed": []
+    }
+  },
+  "order": [
+    [
+      "I:core.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:core.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:core.py",
+      "R:run"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment_runner.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:params.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:params.py",
+      "R:run"
+    ],
+    [
+      "I:weighted_astar.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:weighted_astar.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:weighted_astar.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

@@ -1,0 +1,470 @@
+{
+  "failed": [
+    "experiment.py",
+    "thesis.md#ch3",
+    "thesis.md#ch3.1",
+    "thesis.md#ch3.2",
+    "thesis.md#ch3.3",
+    "thesis.md#ch3.4"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "plots.py",
+        "server.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 23,
+      "fingerprint": "3d85cbe96a77facf980600c83876dce1a31f1b3f707a2bc24a9eb0d40561b7be",
+      "imports": [],
+      "constants": [
+        "N_FEATURES",
+        "N_CLASSES",
+        "N_CLIENTS",
+        "N_ROUNDS",
+        "N_SEEDS",
+        "LOCAL_EPOCHS",
+        "LEARNING_RATE",
+        "BATCH_SIZE",
+        "TOTAL_SAMPLES",
+        "TRAIN_FRACTION",
+        "MU_VALUE",
+        "MU_LEVELS",
+        "ALPHA_LEVELS",
+        "STRAGGLER_FRACTION",
+        "STRAGGLER_LEVELS",
+        "SMOKE_ALPHA_LEVELS",
+        "SMOKE_MU_LEVELS",
+        "SMOKE_STRAGGLER_LEVELS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 68,
+      "fingerprint": "1a9837324a996294dc4fa9f4519561dd5061349135f504769bcb1df3f01b455c",
+      "imports": [
+        "import numpy as np",
+        "import numpy.typing as npt"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.int32]]",
+          "docstring": "Generates a synthetic dataset for multinomial logistic regression.",
+          "calls": [
+            "labels_list.extend",
+            "np.array",
+            "np.empty",
+            "np.random.default_rng",
+            "range",
+            "rng.standard_normal"
+          ],
+          "raises": []
+        },
+        {
+          "name": "partition_noniid",
+          "signature": "partition_noniid(data: npt.NDArray[np.float64], labels: npt.NDArray[np.int32], n_clients: int, alpha: float, seed: int) -> list[tuple[npt.NDArray[np.float64], npt.NDArray[np.int32]]]",
+          "docstring": "Partitions the dataset across n_clients using a Dirichlet(alpha) distribution to control non-IID heterogeneity. First, indices are shuffled ",
+          "calls": [
+            "counts.sum",
+            "data[indices].astype",
+            "int",
+            "labels[indices].astype",
+            "len",
+            "np.argsort",
+            "np.concatenate",
+            "np.empty",
+            "np.floor",
+            "np.floor(proportions * n_class).astype",
+            "np.ones",
+            "np.random.default_rng"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Takes n_samples, n_features, n_classes, and seed; returns a tuple of a float64 data array of shape (n_samples, n_features) and an int32 labels array of shape (n_samples,). It creates a fresh RNG from seed, draws class-centre vectors of shape (n_classes, n_features) from a standard normal, assigns labels cyclically (the first n_samples % n_classes classes get one extra sample), then fills each row ",
+          "partition_noniid": "Takes data, labels, n_clients, alpha, and seed; returns a list of exactly n_clients (X, y) tuples. It short-circuits to empty arrays when n_samples is 0. Otherwise it creates a seeded RNG, shuffles all indices via permutation, then for each unique class draws Dirichlet(n_clients * alpha) proportions, floors them to get per-client counts, and distributes the remaining fractional remainder by larges"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_dataset: the per-sample Python loop (range(n_samples)) will become a performance bottleneck for large datasets; vectorized construction would be O(1) in Python overhead.",
+          "partition_noniid: when alpha is very large, the Dirichlet draw can produce proportions so uniform that floor(proportions * n_class) sums to exactly n_class and the remainder is zero, which is fine; however when alpha is extremely small, the Dirichlet draw can produce a proportion so tiny that floor ",
+          "partition_noniid: the docstring says data/labels may be empty and returns n_clients empty arrays, but there is no guard for the case where labels contains a class not present in the shuffled subset (i.e., unique_classes is derived from shuffled_indices which covers all indices, so this is unlikely b"
+        ]
+      }
+    },
+    "client.py": {
+      "file": "client.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {},
+      "used_by": [
+        "server.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_client.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 47,
+      "fingerprint": "9423909e7547ff4f17847a95eff372678dee9eb7f0dd60f60284a3de47028fde",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "train_local",
+          "signature": "train_local(data: np.ndarray, labels: np.ndarray, w_global: np.ndarray, local_epochs: int, lr: float, mu: float, batch_size: int, seed: int) -> dict",
+          "docstring": "Performs local_epochs passes of mini-batch SGD over (data, labels) to train multinomial logistic regression weights.",
+          "calls": [
+            "exp_logits.sum",
+            "float",
+            "int",
+            "len",
+            "logits.max",
+            "logits_full.max",
+            "np.arange",
+            "np.column_stack",
+            "np.exp",
+            "np.log",
+            "np.mean",
+            "np.ones"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "train_local": "Takes local client data (n_samples × n_features), integer class labels, a global weight matrix w_global (n_features × n_classes), and hyperparameters (local_epochs, lr, mu, batch_size, seed); returns a dict with keys 'weights' (updated n_features × n_classes weight matrix), 'n_samples' (int count), and 'loss' (float, mean per-sample cross-entropy on client data using final weights). It appends a b"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "train_local: the bias row of the extended weight matrix is trained via SGD but is discarded in the returned 'weights'; the returned matrix contains only the feature weights, so the caller cannot reproduce the exact loss or predictions without the separately trained bias term.",
+          "train_local: the proximal gradient mu*(w − w_global) is added to each mini-batch gradient before dividing by batch size via the cross-entropy term, giving the proximal term an effective weight proportional to n_samples/batch_size per full epoch rather than a clean per-sample coefficient; this makes ",
+          "train_local: when mu > 0.0 the proximal term uses w (the running weight) rather than the weight at the start of the epoch, so the regularization is applied relative to a moving reference point rather than the epoch-start weights, which may cause slight deviation from the standard proximal-gradient t"
+        ]
+      }
+    },
+    "server.py": {
+      "file": "server.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "BATCH_SIZE",
+          "LEARNING_RATE",
+          "LOCAL_EPOCHS",
+          "MU_VALUE",
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES",
+          "N_ROUNDS",
+          "STRAGGLER_FRACTION"
+        ],
+        "client.py": [
+          "train_local"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_server.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 69,
+      "fingerprint": "f59625e9fc679d600e5addb273a79eef178aa441b662f69d0520f2e7436afd62",
+      "imports": [
+        "import numpy as np",
+        "from parameters import N_CLIENTS, N_FEATURES, N_CLASSES, N_ROUNDS, LOCAL_EPOCHS, LEARNING_RATE, BATCH_SIZE, MU_VALUE, STRAGGLER_FRACTION",
+        "from client import train_local"
+      ],
+      "constants": [
+        "DEFAULT_N_ROUNDS",
+        "DEFAULT_LR",
+        "DEFAULT_LOCAL_EPOCHS",
+        "DEFAULT_BATCH_SIZE",
+        "DEFAULT_MU",
+        "DEFAULT_STRAGGLER_FRACTION"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_federation",
+          "signature": "run_federation(client_data: list, n_rounds: int=DEFAULT_N_ROUNDS, n_clients: int=N_CLIENTS, mu: float=DEFAULT_MU, straggler_fraction: float=DEFAULT_STRAGGLER_FRACTION, lr: float=DEFAULT_LR, local_epochs: int=DEFAULT_LOCAL_EPOCHS, batch_size: int=DEFAULT_BATCH_SIZE, seed: int=0) -> dict",
+          "docstring": "Orchestrates n_rounds of federated learning over n_clients clients and returns per-round metrics plus the final global model.",
+          "calls": [
+            "abs",
+            "active_samples.append",
+            "active_weights.append",
+            "all_preds.append",
+            "all_true.append",
+            "c['labels'].max",
+            "float",
+            "indices[:n_stragglers].tolist",
+            "int",
+            "len",
+            "max",
+            "np.argmax"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_federation": "Takes a list of per-client dicts (each with 'data', 'labels', 'test_data', 'test_labels') and returns a dict with keys 'final_weights' (np.ndarray of shape (n_features, n_classes)), 'round_accuracies' (list of n_rounds floats), and 'round_accuracy_deltas' (list of n_rounds-1 floats). Each round: a local RNG seeded with seed+t shuffles client indices, selects the first int(straggler_fraction*n_clie"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_federation: The _TOL constant (1e-12) is defined but never used anywhere in the function body — dead code.",
+          "run_federation: The n_classes resolution block contains redundant no-ops (n_classes==0 then setting n_classes=0, and a final max(n_classes, N_CLASSES) that forces at least N_CLASSES), making the dynamic inference from label values partially pointless when N_CLASSES > 0.",
+          "run_federation: The per-client seed (seed*1000+i) is deterministic but not derived from the round number, so the same client receives the same seed every round regardless of t.",
+          "run_federation: When straggler_fraction=1.0, all clients are stragglers every round, global_weights stay at zeros, and accuracy is still computed and reported — callers receive a misleadingly high accuracy if the model happens to predict a constant class correctly on some clients."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {
+        "parameters.py": [
+          "ALPHA_LEVELS",
+          "BATCH_SIZE",
+          "LEARNING_RATE",
+          "LOCAL_EPOCHS",
+          "MU_LEVELS",
+          "MU_VALUE",
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES",
+          "N_ROUNDS",
+          "N_SEEDS",
+          "SMOKE_OVERRIDES",
+          "STRAGGLER_LEVELS",
+          "TOTAL_SAMPLES",
+          "TRAIN_FRACTION"
+        ],
+        "data_generator.py": [
+          "generate_dataset",
+          "partition_noniid"
+        ],
+        "server.py": [
+          "run_federation"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_alpha` = 0.1, 0.5, 10.0; `smoke_mu` = 0.0, 0.1, 1.0; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting"
+      ],
+      "parses": true,
+      "lines": 163,
+      "fingerprint": "8e007b47bf18b6b9a2c6b0c3fbee8ee696cf17b4562a8e8e67bc0dc92bdb081c",
+      "imports": [
+        "import itertools",
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "from parameters import ALPHA_LEVELS, BATCH_SIZE, LEARNING_RATE, LOCAL_EPOCHS, MU_LEVELS, N_CLASSES, N_CLIENTS, N_FEATURES, N_ROUNDS, N_SEEDS, SMOKE_OVERRIDES, STRAGGLER_LEVELS, TOTAL_SAMPLES, TRAIN_FRACTION",
+        "from data_generator import generate_dataset, partition_noniid",
+        "from server import run_federation"
+      ],
+      "constants": [
+        "RESULTS_CSV_PATH"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Executes the full federated-learning experiment and writes results.csv.",
+          "calls": [
+            "SMOKE_OVERRIDES.get",
+            "acc_vals.append",
+            "acc_vals_fedavg.append",
+            "agg_reps.items",
+            "agg_reps[agg_key].extend",
+            "all_reps.items",
+            "client_data.append",
+            "client_data_fedavg.append",
+            "cv_vals.append",
+            "cv_vals_fedavg.append",
+            "df.to_csv",
+            "float"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments. Reads factor levels from parameters (optionally overridden by SMOKE_OVERRIDES keys), then iterates over the Cartesian product of alpha × straggler_fraction × mu for FedProx and alpha × straggler_fraction for FedAvg (mu=0.0). For each condition it repeats N_SEEDS times: generates a dataset, splits it by TRAIN_FRACTION, partitions the training set via partition_noniid (the test s"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: The plan specifies calling partition_noniid on the test set with a distinct seed offset to obtain per-client (X_test, y_test) arrays, but the code gives every client the entire unpartitioned test set, so per-client test evaluation is not heterogeneity-aware as planned.",
+          "run_experiment: The plan calls for FedAvg to also be run with mu=0.0 as a separate sweep but does not describe re-generating the dataset; the code re-generates the dataset for FedAvg independently, which is correct per the plan's determinism note but doubles the dataset-generation cost.",
+          "run_experiment: The error card indicates not every planned factor level was measured; this is likely because SMOKE_OVERRIDES is non-empty in the failing run, replacing full level lists with a subset, which is by design but means the full sweep never ran.",
+          "run_experiment: Aggregate rows (setting='') mix accuracy values and convergence_variance values across all conditions including extreme settings (e.g., straggler_fraction=1.0), which may produce misleading aggregate statistics.",
+          "run_experiment: When straggler_fraction=1.0, no client participates in any round; round_accuracies may be empty or degenerate, and accessing round_accs[-1] could raise an IndexError depending on server.py's implementation."
+        ]
+      }
+    },
+    "plots.py": {
+      "file": "plots.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "ALPHA_LEVELS",
+          "LABELS",
+          "MU_LEVELS",
+          "STRAGGLER_FRACTION"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 145,
+      "fingerprint": "c528e0db8c264ae9072f5fdbeb02d4040ce3ef32e010150a5d15fb0af5b0b3ff",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "from parameters import LABELS, MU_LEVELS, ALPHA_LEVELS, STRAGGLER_FRACTION"
+      ],
+      "constants": [
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_DPI",
+        "_RESULTS_PATH",
+        "_FIGURES_DIR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(s: str) -> dict[str, str]",
+          "docstring": "Parse semicolon-delimited key=value string into a dict.",
+          "calls": [
+            "isinstance",
+            "k.strip",
+            "s.split",
+            "s.strip",
+            "token.split",
+            "token.strip",
+            "v.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "create_plots",
+          "signature": "create_plots() -> None",
+          "docstring": "Reads results.csv, generates publication-quality figures into figures/.",
+          "calls": [
+            "FileNotFoundError",
+            "LABELS.get",
+            "acc_agg['method'].tolist",
+            "acc_agg['std_dev'].fillna",
+            "acc_agg['std_dev'].fillna(0.0).tolist",
+            "acc_agg['value'].tolist",
+            "alpha_rows['alpha'].unique",
+            "alpha_rows['method'].unique",
+            "ax.bar",
+            "ax.errorbar",
+            "ax.legend",
+            "ax.set_xlabel"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_parse_setting": "Takes a semicolon-delimited key=value string (e.g. 'alpha=0.5;mu=0.1') and returns a dict of stripped key-value string pairs. Returns an empty dict if the input is not a non-empty string. Splits on ';', then on the first '=' per token.",
+          "create_plots": "Reads 'results.csv' from the working directory (raises FileNotFoundError if missing, prints warning and returns if empty). Creates the 'figures/' directory and generates up to five PNG figures: a bar/errorbar plot of aggregate test_accuracy per method, grouped bar charts of accuracy vs alpha / straggler_fraction / mu (parsing the 'setting' column via _parse_setting to extract each parameter), and "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "create_plots: The convergence_test_accuracy figure uses errorbar (line+markers) rather than a simple bar chart, despite the plan describing it as a 'line plot'; the visual interpretation may differ from expectations.",
+          "create_plots: The 'mu' extraction logic has a convoluted default-fallback chain ('-1' when neither 'mu' nor 'alpha' is in the setting dict, 0.0 when 'alpha' exists but 'mu' does not), which could misclassify rows that have a 'mu' key with a non-numeric value or a setting string missing both keys.",
+          "create_plots: Rows with setting='mu=0' are silently dropped because the filter uses 'mu_rows = detail3[detail3['mu'] >= 0]' which includes 0, but the plan's MU_LEVELS may not include 0 — potential silent inclusion of unintended zero-mu rows.",
+          "create_plots: The straggler_fraction plot uses 'sf >= 0' as filter, silently excluding any setting with a negative straggler_fraction sentinel, which is correct, but the detail2 copy is redundant with detail (same filter, same parse) — duplicated work that could diverge if the dataframe is mutated b",
+          "create_plots: If 'std_dev' column contains NaN values in detail rows used for grouped bar charts, 'mean()' will propagate NaN into the error bars without fillna, unlike the aggregate plots which call fillna(0.0)."
+        ]
+      }
+    }
+  }
+}

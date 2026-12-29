@@ -1,0 +1,70 @@
+{
+  "status": "FAIL",
+  "failed_task_id": "R5_1",
+  "failed_node": "academic_blueprint/experiment.py",
+  "failed_file": "academic_blueprint/experiment.py",
+  "failed_agent": "seed_coder",
+  "supervisors": {
+    "code_auditor": {
+      "status": "FAIL",
+      "issues": [
+        "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+      ]
+    },
+    "pointer_compiler": {
+      "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "verdict": "PASS",
+      "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "issues": []
+    },
+    "metric_registration": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "summary": "Zakończono z brakami: 8 nierozwiązanych ustaleń.",
+  "warnings": [
+    "Parameter academic_blueprint/federation.py:DEFAULT_CLIENT_FRACTION is declared but no code uses it.",
+    "Parameter academic_blueprint/federation.py:MAX_STRAGGLER_FRACTION is declared but no code uses it.",
+    "Parameter academic_blueprint/models.py:EPSILON is declared but no code uses it.",
+    "Parameter academic_blueprint/parameters.py:CLIENT_FRACTION is declared but no code uses it.",
+    "Parameter academic_blueprint/parameters.py:DIRICHLET_ALPHA_IID is declared but no code uses it.",
+    "Parameter academic_blueprint/parameters.py:SMOKE_OVERRIDES is declared but no code uses it.",
+    "Parameter academic_blueprint/parameters.py:SETTINGS_LEVELS is declared but no code uses it.",
+    "tests/test_models.py:222:9: F841 Local variable `X` is assigned to but never used\ntests/test_models.py:249:9: F841 Local variable `n_features` is assigned to but never used\ntests/test_models.py:249:21: F841 Local variable `n_classes` is assigned to but never used\nFound 3 errors.\n3 unsafe fixes available with `--fix --unsafe-fixes`."
+  ],
+  "gaps": [
+    {
+      "kind": "ustalenie weryfikacji",
+      "detail": "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T11 (FAILED): Implement academic_blueprint/experiment.py: Experiment entrypoint: sweeps over all configured conditions (methods, Dirichlet levels, straggler fractions, seeds), calls evaluate for each, aggregates results across repetitions, and writes results.csv with tidy rows (method, metric, value, std_dev, n_runs, setting).. Implement every name its interface declares: run."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R3_1 (FAILED): Split run() into smaller helpers. Earlier attempts produced code that either crashed at runtime or never emitted individual factor-level rows. Write three module-level helpers: (1) _execute_condition(method, alpha, sf) -> list[dict]: inner loop over SEEDS×N_REPETITIONS calling run_with_tuning, returning all result dicts. (2) _condition_rows(runs, method, alpha, sf) -> list[dict]: compute composite-setting rows for test_accuracy_mean, test_accuracy_std_across_seeds, client_loss_variance_mean. (3) _compute_per_round_rows(runs, method, alpha, sf) -> list[dict]: per-round convergence rows with setting containing round key. Then rewrite run() to call these helpers in a double loop over DIRICHLET_LEVELS × STRAGGLER_FRACTIONS, collect per-alpha and per-straggler accumulators, and emit individual factor-level rows (setting='alpha=X' for each alpha; setting='straggler_fraction=X' for each sf), method-wide aggregate rows (setting=''), and per-round rows. Every Dirichlet level (0.1,0.5,1.0,10.0,100.0) MUST appear. Do NOT catch exceptions.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and academic_blueprint/experiment.py wrong: The interface and implementation are coherent and correct. The implementation already iterates over all DIRICHLET_LEVELS (0.1, 0.5, 1.0, 10.0, 100.0) in the inner loop and writes individual per-factor-level rows with setting='alpha=<val>' for each level. The finding that Dirichlet levels are not measured indicates the implementation is not running successfully (likely an exception in run_with_tuning prevents completion or results.csv is never written). The coder must ensure the implementation actually executes end-to-end without errors so that all planned factor levels appear in results.csv. The interface requires no amendment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D1_6 (FAILED): Implement academic_blueprint/experiment.py: Experiment entrypoint: sweeps over all configured conditions (methods, every level of DIRICHLET_LEVELS, every level of STRAGGLER_FRACTIONS, all seeds), calls evaluate.run_with_tuning for each, delegates aggregation through evaluate.aggregate_runs, and writes results.csv with tidy rows (method, metric, value, std_dev, n_runs, setting) covering both composite-condition summaries and per-round convergence data.. Implement every name its interface declares: run."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_1 (FAILED): Implement academic_blueprint/parameters.py: Holds all research parameters: simulation settings (clients, rounds, repetitions, seeds, Dirichlet levels, straggler fractions, FedProx mu grid, learning rates, local epochs), factor lists for experimental sweeps, smoke overrides for reduced workloads, and metric/method labels used in tables and figures.. Implement every name its interface declares: its constants."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_6 (FAILED): Implement academic_blueprint/experiment.py: Experiment entrypoint: sweeps over all configured conditions (methods, every level of DIRICHLET_LEVELS, every level of STRAGGLER_FRACTIONS, all seeds), calls evaluate.run_with_tuning for each, delegates aggregation through evaluate.aggregate_runs, and writes results.csv with tidy rows (method, metric, value, std_dev, n_runs, setting) covering both composite-condition summaries and per-round convergence data.. Implement every name its interface declares: run.\n\nThe redesign changed this module's interface. `existing_content` is the code of the previous design: keep what still fits the new interface, change what breaks it: IMPORT_OUTSIDE_SPEC [academic_blueprint/experiment.py]: imports METHOD_NAMES from academic_blueprint/parameters.py; its interface has ACTIVE_CLIENTS_PER_ROUND, BATCH_SIZE, CLIENT_FRACTION, DIRICHLET_ALPHA_IID, DIRICHLET_LEVELS, FEDPROX_MU_GRID, LABELS, LEARNING_RATE, LOCAL_EPOCHS, METRIC_NAMES, N_CLASSES, N_CLIENTS, N_FEATURES, N_REPETITIONS, N_ROUNDS, N_SAMPLES, SEEDS, SETTINGS_LEVELS, SMOKE_OVERRIDES, STRAGGLER_FRACTIONS, VAL_FRACTION"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R4_1 (FAILED): Rewrite experiment.py's run() function. Previous attempts failed two checks. FIX 1 — The verifier expects results.csv to contain a row with setting='alpha=0.1', setting='alpha=0.5', etc. for every level in DIRICHLET_LEVELS, and similarly setting='straggler_fraction=0.0', '0.1', '0.2', '0.4'. The current code has per-alpha and per-straggler rows but may not produce all of them reliably. You MUST guarantee that for every alpha in DIRICHLET_LEVELS there is at least one row with setting='alpha=<value>' (use test_accuracy_mean metric), and for every sf in STRAGGLER_FRACTIONS at least one row with setting='straggler_fraction=<value>'. FIX 2 — Remove the per-round convergence rows that use metric name 'test_accuracy_per_round'. Instead, write each per-round row with metric='test_accuracy_mean' and setting='alpha=<a>;straggler_fraction=<sf>;round=<r>', where value is the per-round mean accuracy and std_dev is the per-round std. The per-round rows must also include the method column. Do NOT emit any row with metric='test_accuracy_per_round'. Keep the composite-condition rows (setting='alpha=<a>;straggler_fraction=<sf>'), per-mu rows for fedprox (setting includes 'mu=<val>'), per-alpha rows (setting='alpha=<a>'), per-straggler rows (setting='straggler_fraction=<sf>'), and method-wide aggregate rows (setting=''). Import only names from parameters.py that it actually defines (no METHOD_NAMES). Use literal strings 'fedavg' and 'fedprox'.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them.\n- Metric 'test_accuracy_per_round' was measured but not declared in the plan."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R5_1 (FAILED): Fix: results.csv is missing required rows. The verifier checks that every Dirichlet level (0.1, 0.5, 1.0, 10.0, 100.0) appears as its own row with setting exactly 'alpha=<level>' (one key only, no semicolons). The current code emits setting 'alpha=<level>' for test_accuracy_mean and client_loss_variance_mean but never for test_accuracy_std_across_seeds. Add a third per-alpha aggregate row for test_accuracy_std_across_seeds (same setting format). Similarly add per-straggler rows for all three metrics. After writing the CSV, print all unique setting values so they can be verified. Keep the Cartesian sweep over method×alpha×straggler_fraction×seeds unchanged; do NOT replace it with single-factor sweeps. The issue is purely that the per-alpha and per-straggler summary block must emit one row per metric per level.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    }
+  ]
+}

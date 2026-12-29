@@ -1,0 +1,250 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository for every research parameter: training episodes, test episodes, seeds, epsilon levels, initialization levels, learning rate, discount factor, smoke overrides, and chart/table labels.",
+      "depends_on": [],
+      "provides": [
+        "TRAINING_EPISODES",
+        "TEST_EPISODES",
+        "SEEDS",
+        "LEARNING_RATE",
+        "DISCOUNT_FACTOR",
+        "INIT_LEVELS",
+        "EPSILON_SCHEDULE_LEVELS",
+        "SMOKE_TRAINING_EPISODES",
+        "SMOKE_TEST_EPISODES",
+        "SMOKE_SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "game.py",
+      "purpose": "Encapsulates the tic-tac-toe game as a finite episodic MDP: board representation, legal action enumeration, step logic, terminal detection, and payoff (win/loss/draw).",
+      "depends_on": [],
+      "provides": [
+        "TicTacToeGame",
+        "TicTacToeGame.reset() -> tuple",
+        "TicTacToeGame.step(int) -> tuple",
+        "TicTacToeGame.legal_actions() -> list",
+        "TicTacToeGame.is_terminal() -> bool",
+        "TicTacToeGame.get_board() -> list",
+        "TicTacToeGame.encode_state() -> str"
+      ]
+    },
+    {
+      "file": "random_agent.py",
+      "purpose": "Provides a baseline agent that selects uniformly among legal moves, serving as the random-opponent benchmark for both training episodes and evaluation.",
+      "depends_on": [
+        "game.py"
+      ],
+      "provides": [
+        "RandomAgent",
+        "RandomAgent.select_action(list) -> int"
+      ]
+    },
+    {
+      "file": "ql_agent.py",
+      "purpose": "Implements tabular Q-learning agent with configurable Q-value initialization, epsilon-greedy exploration schedules, and standard update rule.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.__init__(str, float, float, float, int) -> None",
+        "QLearningAgent.select_action(list, int) -> int",
+        "QLearningAgent.update(tuple, float, tuple, bool) -> None",
+        "QLearningAgent.get_state_value(str) -> float",
+        "QLearningAgent.q_table -> dict"
+      ]
+    },
+    {
+      "file": "trainer.py",
+      "purpose": "Orchestrates the training loop: plays episodes between the Q-learning agent (as player X) and a random opponent (player O), performs Q-value updates, and records cumulative reward per episode.",
+      "depends_on": [
+        "game.py",
+        "ql_agent.py",
+        "random_agent.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "Trainer",
+        "Trainer.train() -> list"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Evaluates a trained (or random) agent against random opponents over a fixed number of test episodes, computing win rate, loss rate, and draw rate.",
+      "depends_on": [
+        "game.py",
+        "random_agent.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "evaluate_agent(object, int, int) -> dict",
+        "evaluate_random_baseline(int, int) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint that sweeps over initialization and exploration configurations, trains and evaluates each, aggregates metrics across seeds, and writes results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "trainer.py",
+        "evaluator.py",
+        "random_agent.py",
+        "ql_agent.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces all thesis figures: learning curves per configuration, win-rate comparison bar charts, and initialization vs exploration heatmaps.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Uczenie ze wzmocnieniem (Q-Learning) w grach skończonych na przykładzie gry w kółko i krzyżyk",
+    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu z optymistyczną lub opartą na głębokości inicjalizacją wartości i wygaszającą strategią eksploracji osiąga co najmniej 90% skuteczności (win rate) przeciwko losowemu przeciwnikowi po ustalonym budżecie treningowym, co stanowi istotną przewagę nad losowym graczem (~33%) i nad standardową konfiguracją Q-Learningu z zerową inicjalizacją.",
+    "baseline_comparison": "Agent losowy (Random Agent) oraz standardowy Q-Learning z zerową inicjalizacją wartości i stałą wartością epsilon, porównywane z najlepsą skonfigurowaną wersją Q-Learningu pod względem skuteczności (win rate) przeciwko losowemu przeciwnikowi.",
+    "baseline_source": "miskaladinc2026reversedq",
+    "parameters": "parameters.py",
+    "metrics": [
+      "win_rate",
+      "loss_rate",
+      "draw_rate"
+    ],
+    "hypothesis": {
+      "method": "ql_best",
+      "baseline": "random",
+      "metric": "win_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Motywacja wyboru uczenia ze wzmocnieniem i gry w kółko i krzyżyk jako środowiska testowego, sformułowanie celu pracy, tezy i kryterium sukcesu, zakres i metodologia.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Dlaczego uczenie ze wzmocnieniem jest popularne, dlaczego gry skończone są dobrym poligonem testowym, wybór kółka i krzyżyka jako przykładu."
+          },
+          {
+            "title": "Cel pracy i teza",
+            "focus": "Sformułowanie celu badania, tezy o przewadze zoptymalizowanej konfiguracji Q-Learningu nad konfiguracją standardową i graczem losowym, kryterium sukcesu (≥90% win rate)."
+          },
+          {
+            "title": "Zakres i struktura pracy",
+            "focus": "Przegląd rozdziałów, metody badawcze (eksperyment symulacyjny), narzędzia implementacyjne, ograniczenia pracy."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy uczenia ze wzmocnieniem i gry skończone",
+        "focus": "Fundamenty teoretyczne: procesy decyzyjne Markowa, Q-Learning tabelaryczny, strategie eksploracji i inicjalizacji wartości, przegląd literatury przedmiotu.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Proces decyzyjny Markowa i马尔可夫过程 decyzyjne w uczeniu ze wzmocnieniem",
+            "focus": "Definicja MDP, komponenty (stany, akcje, nagrody, funkcja przejścia), skonstruowanie kółka i krzyżyka jako MDP, horyzont skończony."
+          },
+          {
+            "title": "Q-Learning tabelaryczny",
+            "focus": "Algorytm Q-Learning, reguła aktualizacji Bellmana, eksploracja epsilongreedy, zbieżność w skończonych przestrzeniach stanów i akcji."
+          },
+          {
+            "title": "Przegląd istniejących badań",
+            "focus": "Analiza literatury: ReversedQ (wpływ inicjalizacji), Periodic Q-Learning (złożoność próbek), Finite Horizon Q-Learning (stabilność), wnioski dla naszego eksperymentu."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka eksperymentu",
+        "focus": "Szczegółowy opis implementacji środowiska gry, agenta Q-Learning, procedury treningowej i ewaluacyjnej, konfiguracji badawczych oraz metryk oceny.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja środowiska gry",
+            "focus": "Architektura modułu gry: reprezentacja planszy, generowanie legalnych ruchów, wykrywanie stanów końcowych, przyznawanie nagród (+1 wygrana, -1 przegrana, 0 remis)."
+          },
+          {
+            "title": "Agent Q-Learning i parametry eksperymentu",
+            "focus": "Struktura tabeli Q, trzy poziomy inicjalizacji (zerowa, optymistyczna, głębokościowa), schedule eksploracji (stałe epsilon, wygasanie liniowe), współczynnik alpha i gamma."
+          },
+          {
+            "title": "Agent losowy jako baseline",
+            "focus": "Implementacja przeciwnika losowego, uzasadnienie wyboru jako punktu odniesienia, oczekiwana skuteczność ~33%."
+          },
+          {
+            "title": "Protokół treningu i ewaluacji",
+            "focus": "Procedura treningowa (agent X vs losowy O), procedura ewaluacyjna (1000 episode testowych), powtarzalność (wiele ziaren), zapis wyników do results.csv."
+          },
+          {
+            "title": "Metryki oceny",
+            "focus": "Definicje metryk: win_rate, loss_rate, draw_rate, sposób agregacji między ziarnami, kryterium porównawcze."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Przebieg i wyniki eksperymentu",
+        "focus": "Prezentacja wyników eksperymentu: krzyłe uczenia, porównanie konfiguracji inicjalizacji i eksploracji, porównanie z baseline, analiza statystyczna.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Krzywe uczenia",
+            "focus": "Wykresy zbieżności nagrody skumulowanej w czasie treningu dla różnych konfiguracji inicjalizacji i eksploracji, analiza tempa uczenia się."
+          },
+          {
+            "title": "Wpływ inicjalizacji wartości początkowej",
+            "focus": "Porównanie skuteczności (win rate) między zerową, optymistyczną i głębokościową inicjalizacją przy stałych parametrach eksploracji."
+          },
+          {
+            "title": "Wpływ strategii eksploracji",
+            "focus": "Porównanie skuteczności między stałymi wartościami epsilon (0.05, 0.1, 0.2) i wygasaniem liniowym przy najlepszej inicjalizacji."
+          },
+          {
+            "title": "Porównanie z agentem losowym",
+            "focus": "Zestawienie win rate najlepszej konfiguracji Q-Learning vs agent losowy vs standardowy Q-Learning, weryfikacja kryterium sukcesu (≥90%)."
+          },
+          {
+            "title": "Analiza rozkładu wyników",
+            "focus": "Statystyki opisowe (średnia, odchylenie std, przedziały ufności) między ziarnami, analiza remisów, dyskusja zmienności."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę, podsumowanie osiągnięć, ograniczenia badania, propozycje rozszerzeń (SARSA, DQN, przeciwnik adaptacyjny).",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy",
+            "focus": "Czy kryterium ≥90% win rate zostało osiągnięte, która konfiguracja jest najlepsza, czy wyniki potwierdzają lub odrzucają hipotezę."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Jeden przeciwnik (losowy), jedna gra, tabelaryczny Q-Learning bez aproksymacji funkcjonalnej, skończony budżet treningowy."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "SARSA i double Q-Learning, sieci neuronowe do aproksymacji Q, przeciwnik minimax, większe gry (Connect Four), wieloagentowe uczenie."
+          }
+        ]
+      }
+    ]
+  }
+}

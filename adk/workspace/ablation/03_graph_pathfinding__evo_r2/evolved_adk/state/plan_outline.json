@@ -1,0 +1,176 @@
+{
+  "modules": [
+    {
+      "file": "academic_blueprint.py",
+      "purpose": "Hold all research parameters: grid sizes, obstacle densities, weight W levels, repetition and seed counts, pathfinding method and metric labels, and smoke overrides for reduced test runs.",
+      "depends_on": [],
+      "provides": [
+        "GRID_SIZE_LEVELS",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPEATS",
+        "N_SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implement weighted A* pathfinding on an 8-connected grid with configurable weight W and the octile distance heuristic, returning the expanded node count and the path cost.",
+      "depends_on": [],
+      "provides": [
+        "weighted_astar(grid, start, goal, weight) -> tuple",
+        "octile_distance(a, b) -> float"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Run the full experimental sweep over all combinations of grid size, obstacle density, weight W and seeds, using the existing grid generator and baseline Dijkstra from core.py and the weighted A* from weighted_astar.py; compute expansion_ratio and path_cost_ratio from raw expanded_nodes and path_cost values returned by the algorithms and write results.csv. Uses math.isinf(path_cost) on search_grid's return value to determine whether the goal is reachable: inf means unreachable, finite means found; this is the explicit reachability check required by search_grid's contract (path_cost, expanded_nodes) = search_grid(grid, start, goal).",
+      "depends_on": [
+        "core.py",
+        "weighted_astar.py",
+        "academic_blueprint.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv after the experiment and produce all thesis figures (expansion ratio vs W, cost ratio vs W, grouped by grid size and obstacle density).",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Ważony algorytm A* z heurystyką oktylową i współczynnikiem ważenia W∈[1.2; 2.0] rozwija istotnie mniej węzłów niż algorytm Dijkstry (redukcja ≥50%) przy stosunku kosztu ścieżki C/C* ≤ 1.05 na siatkach 8-spójnych z przeszkodami.",
+    "baseline_comparison": "Istniejąca implementacja algorytmu Dijkstry z modułu core.py (search_grid) na tych samych siatkach, z tymi samymi punktami startu i celu",
+    "baseline_source": "ananikian2026upath",
+    "parameters": "academic_blueprint.py",
+    "metrics": [
+      "expansion_ratio",
+      "path_cost_ratio"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expansion_ratio",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu, teza badawcza i zakres pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego planowania tras na siatkach przestrzennych w robotyce i grach, ograniczenia algorytmu Dijkstry, idea ważonego A*"
+          },
+          {
+            "title": "Cel, teza i zakres badawczy",
+            "focus": "Sformułowanie tezy o redukcji ekspansji przy akceptowalnej suboptymalności, zakres eksperymentu (rozmiary siatek, gęstości, zakres W)"
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd kolejnych rozdziałów i ich zawartości, mapowanie struktury artykułu na protokół eksperymentu"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Algorytmy Dijkstry i A*, heurystyka oktylowa, ważony A* i jego suboptymalność, wyniki empiryczne z literatury",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i jego ograniczenia",
+            "focus": "Zasada działania algorytmu Dijkstry na siatkach 8-spójnych, złożoność, brak wykorzystania informacji heurystycznej"
+          },
+          {
+            "title": "Algorytm A* i heurystyka oktylowa",
+            "focus": "Funkcja priorytetu f=g+h, dopuszczalność heurystyki oktylowej, dowód dopuszczalności i spójności"
+          },
+          {
+            "title": "Ważony A* a suboptymalność rozwiązań",
+            "focus": "Wpływ współczynnika W na jakość ścieżki (bound C/C*≤W), wyniki Holte2019, wyniki Ananikian2026 na siatkach"
+          },
+          {
+            "title": "Metody uczące heurystyk dla siatek",
+            "focus": "TransPath, UPath, SLOPE — podejścia uczące, ograniczenia, motywacja dla podejścia klasycznego"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badania",
+        "focus": "Opis implementacji, protokół eksperymentu, metryki i kryterium sukcesu",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator siatek i algorytm bazowy",
+            "focus": "Opis modułu core.py: generowanie siatek z przeszkodami, implementacja Dijkstry, koszty ruchów"
+          },
+          {
+            "title": "Implementacja ważonego algorytmu A*",
+            "focus": "Moduł weighted_astar.py: funkcja priorytetu, heurystyka oktylowa, obsługa wagi W, struktura danych"
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Warianty (rozmiary siatek, gęstości, wartości W), liczba powtórzeń, ziarna losowości, wybór par start-cel, zapis wyników do results.csv"
+          },
+          {
+            "title": "Metryki oceny",
+            "focus": "Expansion ratio (stunek do Dijkstry), path cost ratio C/C*, definicje, uzasadnienie doboru"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych dla wszystkich konfiguracji",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wpływ wagi W na liczbę rozwijanych węzłów",
+            "focus": "Wykresy i statystyki expansion_ratio w funkcji W dla różnych rozmiarów siatek i gęstości"
+          },
+          {
+            "title": "Wpływ wagi W na stosunek kosztu ścieżki",
+            "focus": "Rozkład path_cost_ratio C/C* w zależności od W, analiza odchyleń i maksymalnej suboptymalności"
+          },
+          {
+            "title": "Analiza trade-off efektywność–optymalność",
+            "focus": "Wyznaczenie zakresu W dającego redukcję ekspansji ≥50% przy C/C*≤1.05, porównanie z wynikami literatury"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę badawczą, ograniczenia badania, kierunki dalszych prac",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy i wnioski główne",
+            "focus": "Czy ważony A* z W∈[1.2;2.0] spełnia kryterium redukcji ekspansji przy akceptowalnej suboptymalności, podsumowanie kluczowych obserwacji"
+          },
+          {
+            "title": "Znaczenie praktyczne wyników",
+            "focus": "Realne zastosowania ważonego A* w robotyce mobilnej, nawigacji w grach i planowaniu tras; rekomendowane wartości W dla praktycznych scenariuszy"
+          },
+          {
+            "title": "Ograniczenia i kierunki przyszłych badań",
+            "focus": "Ograniczenia eksperymentu (proceduralne siatki, stała gęstość), możliwe rozszerzenia: heurystyki uczące, siatki nierówne, ruch wieloagentowy"
+          }
+        ]
+      }
+    ]
+  }
+}

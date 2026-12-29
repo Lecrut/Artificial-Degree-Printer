@@ -1,0 +1,898 @@
+{
+  "failed": [
+    "academic_blueprint/evaluate.py",
+    "academic_blueprint/experiment.py",
+    "thesis.md#ch2",
+    "thesis.md#ch2.1",
+    "thesis.md#ch2.2",
+    "thesis.md#ch2.3"
+  ],
+  "files": {
+    "academic_blueprint/parameters.py": {
+      "file": "academic_blueprint/parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "academic_blueprint/data.py",
+        "academic_blueprint/evaluate.py",
+        "academic_blueprint/experiment.py",
+        "academic_blueprint/figures.py",
+        "academic_blueprint/models.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 64,
+      "fingerprint": "bcd9bdfe58b0226c9b96caacb75acf9a7502ab8942249795bef5b37616d9a657",
+      "imports": [],
+      "constants": [
+        "N_CLIENTS",
+        "N_SAMPLES",
+        "N_FEATURES",
+        "N_CLASSES",
+        "N_ROUNDS",
+        "N_REPETITIONS",
+        "SEEDS",
+        "DIRICHLET_LEVELS",
+        "STRAGGLER_FRACTIONS",
+        "FEDPROX_MU_GRID",
+        "LEARNING_RATE",
+        "LOCAL_EPOCHS",
+        "BATCH_SIZE",
+        "CLIENT_FRACTION",
+        "VAL_FRACTION",
+        "DIRICHLET_ALPHA_IID",
+        "ACTIVE_CLIENTS_PER_ROUND",
+        "SMOKE_OVERRIDES",
+        "METRIC_NAMES",
+        "METHOD_NAMES",
+        "SETTINGS_LEVELS",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "academic_blueprint/data.py": {
+      "file": "academic_blueprint/data.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "academic_blueprint/parameters.py": [
+          "VAL_FRACTION"
+        ]
+      },
+      "used_by": [
+        "academic_blueprint/evaluate.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 92,
+      "fingerprint": "38cd06a9daa3df2e8ca2d3a2a3c069d5693843a066b5ce2b9409ceb9405c4911",
+      "imports": [
+        "import numpy as np",
+        "from sklearn.datasets import make_classification",
+        "from academic_blueprint.parameters import VAL_FRACTION"
+      ],
+      "constants": [
+        "_VAL_FRACTION"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> dict",
+          "docstring": "Generate a synthetic multiclass classification dataset using sklearn.datasets.make_classification with class_sep=1.0 and shuffle=True. Retur",
+          "calls": [
+            "ValueError",
+            "X.astype",
+            "make_classification",
+            "max",
+            "y.astype"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "partition_dirichlet",
+          "signature": "partition_dirichlet(dataset: dict, n_clients: int, alpha: float, seed: int) -> list[dict]",
+          "docstring": "Partition the dataset among n_clients clients using a Dirichlet distribution with concentration parameter alpha. Each sample is independentl",
+          "calls": [
+            "ValueError",
+            "X[test_idx].copy",
+            "X[train_idx].copy",
+            "X[val_idx].copy",
+            "_make_client_empty_dict",
+            "class_indices[start:start + counts[ci]].tolist",
+            "client_indices[ci].extend",
+            "int",
+            "len",
+            "max",
+            "np.array",
+            "np.asarray"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "get_client_data",
+          "signature": "get_client_data(partition: list[dict], client_id: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]",
+          "docstring": "Return the train/val/test arrays for the client at position client_id in the partition list. Returns a 6-tuple (X_train, y_train, X_val, y_v",
+          "calls": [
+            "IndexError",
+            "len"
+          ],
+          "raises": [
+            "IndexError"
+          ]
+        },
+        {
+          "name": "get_global_test_set",
+          "signature": "get_global_test_set(partition: list[dict]) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Concatenate the test arrays of all clients in the partition to form a global test set. Returns a 2-tuple (X_test_global, y_test_global) wher",
+          "calls": [
+            "all_X.append",
+            "all_y.append",
+            "len",
+            "np.concatenate",
+            "np.concatenate(all_X, axis=0).astype",
+            "np.concatenate(all_y, axis=0).astype",
+            "np.empty"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_make_client_empty_dict",
+          "signature": "_make_client_empty_dict(n_features: int) -> dict",
+          "docstring": "Create a dict with empty train/val/test arrays for a client with no samples.",
+          "calls": [
+            "empty_x.copy",
+            "empty_y.copy",
+            "np.empty"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Takes n_samples, n_features, n_classes, and seed; raises ValueError if n_samples < n_classes. Calls sklearn.datasets.make_classification with class_sep=1.0, shuffle=True, and random_state=seed, using n_informative=max(n_classes,2) and n_clusters computed as a heuristic based on class count. Returns a dict with 'X' (float64, shape (n_samples, n_features)) and 'y' (int, shape (n_samples,)).",
+          "partition_dirichlet": "Takes a dataset dict, n_clients, alpha, and seed; raises ValueError if n_clients <= 0. For each class, draws a Dirichlet probability vector over clients and uses multinomial to assign all class members to clients without replacement of indices. Each client's indices are shuffled via rng.permutation, then split into test (first VAL_FRACTION), val (next VAL_FRACTION), and train (remainder) portions,",
+          "get_client_data": "Takes a partition list and a client_id integer; raises IndexError if client_id is outside [-len(partition), len(partition)). Returns the 6-tuple (X_train, y_train, X_val, y_val, X_test, y_test) from the client's dict at that index.",
+          "get_global_test_set": "Iterates over all clients in the partition in order, concatenates their non-empty X_test and y_test arrays with np.concatenate, and returns a 2-tuple of the global test features and labels. If the partition is empty or all clients have empty test sets, returns empty arrays of appropriate shape.",
+          "_make_client_empty_dict": "Takes n_features and returns a dict with all six keys ('X_train', 'y_train', 'X_val', 'y_val', 'X_test', 'y_test') set to copies of empty numpy arrays of shape (0, n_features) for X and (0,) for y."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "partition_dirichlet: The Dirichlet+multinomial assignment distributes indices by position within the class, not by random sampling of individual samples. Samples retain their original relative order within a class when distributed to clients before the shuffle, which means the assignment is position",
+          "partition_dirichlet: When a client has exactly 1 sample (n_i==1), val and test are both 0, so the entire sample goes to train. The docstring says 'val and test fractions are each VAL_FRACTION of the client's samples' but for n_i==1 they are 0, creating a silent edge-case divergence.",
+          "partition_dirichlet: The RNG state (rng) is consumed sequentially across classes during Dirichlet/multinomial draws and then again during permutations for train/val/test splits. The partition outcome depends on class ordering and client count in a non-obvious way, making reproducibility sensitive to",
+          "get_global_test_set: When the partition is an empty list, it returns X_test_global with shape (0,0) rather than (0, n_features), which could break downstream code expecting a known feature dimension.",
+          "partition_dirichlet: n_classes is inferred as int(y.max()) + 1, so if class labels are not contiguous integers starting from 0, classes with no samples are skipped and the effective n_classes may differ from the original dataset."
+        ]
+      }
+    },
+    "academic_blueprint/models.py": {
+      "file": "academic_blueprint/models.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 5,
+      "uses": {
+        "academic_blueprint/parameters.py": [
+          "BATCH_SIZE",
+          "LEARNING_RATE",
+          "LOCAL_EPOCHS"
+        ]
+      },
+      "used_by": [
+        "academic_blueprint/evaluate.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_models.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 93,
+      "fingerprint": "ad5207987994b948b3a4beeabeb35c2fe32e3cba7f7c0552a71caf0348d60f35",
+      "imports": [
+        "import numpy as np",
+        "from academic_blueprint.parameters import LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE"
+      ],
+      "constants": [
+        "EPSILON",
+        "DEFAULT_SEED"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "train_local_fedavg",
+          "signature": "train_local_fedavg(X: np.ndarray, y: np.ndarray, global_weights: np.ndarray, n_epochs: int=LOCAL_EPOCHS, lr: float=LEARNING_RATE, batch_size: int=BATCH_SIZE, seed: int=DEFAULT_SEED) -> np.ndarray",
+          "docstring": "Performs local training on client data using the FedAvg objective (pure cross-entropy loss on local data, no proximal term). Starts from glo",
+          "calls": [
+            "W.ravel",
+            "_compute_cross_entropy_grad",
+            "_unpack_weights",
+            "global_weights.copy",
+            "int",
+            "np.concatenate",
+            "np.random.default_rng",
+            "range",
+            "rng.permutation",
+            "y.max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "train_local_fedprox",
+          "signature": "train_local_fedprox(X: np.ndarray, y: np.ndarray, global_weights: np.ndarray, mu: float, n_epochs: int=LOCAL_EPOCHS, lr: float=LEARNING_RATE, batch_size: int=BATCH_SIZE, seed: int=DEFAULT_SEED) -> np.ndarray",
+          "docstring": "Performs local training on client data using the FedProx objective: cross-entropy loss on local data plus a proximal regularization term (mu",
+          "calls": [
+            "W.ravel",
+            "_compute_cross_entropy_grad",
+            "_unpack_weights",
+            "global_weights.copy",
+            "int",
+            "np.concatenate",
+            "np.random.default_rng",
+            "range",
+            "rng.permutation",
+            "y.max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "predict_accuracy",
+          "signature": "predict_accuracy(weights: np.ndarray, X: np.ndarray, y: np.ndarray) -> float",
+          "docstring": "Evaluates the softmax classification accuracy of the model defined by weights on dataset X with true labels y. The weights array (shape (n_f",
+          "calls": [
+            "_unpack_weights",
+            "float",
+            "int",
+            "len",
+            "np.argmax",
+            "np.mean"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_loss",
+          "signature": "compute_loss(weights: np.ndarray, X: np.ndarray, y: np.ndarray) -> float",
+          "docstring": "Computes the mean cross-entropy (log-loss) of the softmax model defined by weights on dataset X with true labels y. The weights array is res",
+          "calls": [
+            "_unpack_weights",
+            "float",
+            "int",
+            "len",
+            "logits.max",
+            "np.arange",
+            "np.exp",
+            "np.exp(shifted).sum",
+            "np.log",
+            "np.mean"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_softmax",
+          "signature": "_softmax(logits: np.ndarray) -> np.ndarray",
+          "docstring": "Computes numerically stable softmax probabilities row-wise.",
+          "calls": [
+            "exp_shifted.sum",
+            "logits.max",
+            "np.exp"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_unpack_weights",
+          "signature": "_unpack_weights(weights: np.ndarray, n_features: int, n_classes: int) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Splits a flat weight vector into weight matrix W and bias vector b.",
+          "calls": [
+            "weights[:n_features * n_classes].reshape",
+            "weights[n_features * n_classes:n_features * n_classes + n_cl"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_cross_entropy_grad",
+          "signature": "_compute_cross_entropy_grad(X_batch: np.ndarray, y_batch: np.ndarray, W: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Computes gradients of mean cross-entropy loss w.r.t. W and b for a minibatch.",
+          "calls": [
+            "_softmax",
+            "diff.mean",
+            "np.arange",
+            "np.zeros_like"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "train_local_fedavg": "Takes a local feature matrix X, integer labels y, a flat global_weights vector, and hyperparameters (n_epochs, lr, batch_size, seed), and returns a flat numpy array of updated weights. It copies global_weights, unpacks into W and b, runs n_epochs full passes over the data with random mini-batch permutations via a seeded numpy Generator, computing cross-entropy gradients each step and applying SGD ",
+          "train_local_fedprox": "Same interface as train_local_fedavg but with an additional mu parameter for the proximal regularization coefficient. After unpacking both the working weights (copy of global_weights) and reference weights (original global_weights), each mini-batch computes the cross-entropy gradient and adds the proximal term mu*(W - W_ref) for weights and mu*(b - b_ref) for biases before applying the SGD step. W",
+          "predict_accuracy": "Takes a flat weight vector, feature matrix X, and true labels y, infers n_classes from the weight length and X.shape[1], unpacks W and b, computes logits = X @ W + b, takes argmax per sample, and returns the fraction of correct predictions as a float in [0,1]. Returns 0.0 if X is empty.",
+          "compute_loss": "Takes a flat weight vector, X, and y, infers n_classes identically to predict_accuracy, unpacks W and b, computes logits, then calculates numerically stable log-probabilities by subtracting the row-wise max before exponentiation and subtracting log-sum-exp. Returns the negative mean of the log-probabilities at the true labels as a float; returns 0.0 if X is empty.",
+          "_softmax": "Takes a 2-D logits array, subtracts the row-wise maximum for numerical stability, exponentiates, and divides by the row sums to produce row-wise probability distributions. Returns a numpy array of the same shape as input.",
+          "_unpack_weights": "Takes a flat weight vector, n_features, and n_classes, slices and reshapes the first n_features*n_classes elements into W (shape (n_features, n_classes)) and the next n_classes elements into b (shape (n_classes,)). Returns a tuple (W, b).",
+          "_compute_cross_entropy_grad": "Takes a mini-batch (X_batch, y_batch) plus current W and b, computes logits and softmax probabilities via _softmax, builds a one-hot encoded target matrix, and returns the mean cross-entropy gradients: grad_W = X_batch.T @ (probs - one_hot) / n and grad_b = mean of (probs - one_hot) over the batch."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_loss: the docstring claims EPSILON is added to clip probabilities before log, but the implementation uses the log-sum-exp trick directly and never references EPSILON, so the constant is unused in this function.",
+          "predict_accuracy and compute_loss: n_classes is inferred by the heuristic int((len(weights) + 1) / (n_features + 1)) rather than passed explicitly; this can silently produce a wrong reshape if weights are corrupted or have an unexpected length, with no error raised.",
+          "train_local_fedavg and train_local_fedprox: n_classes is inferred as int(y.max()) + 1, so if the local dataset does not contain every class present in the global model (e.g., class 3 is absent), n_classes is underestimated and _unpack_weights will slice global_weights incorrectly, producing wrong sh",
+          "train_local_fedavg and train_local_fedprox: no clipping or normalization of gradients; divergent loss on ill-conditioned data will silently produce NaN/Inf weights that propagate through the simulation.",
+          "compute_loss: EPSILON is declared as a module-level constant but is never actually used anywhere in the module, suggesting a missing numerical safety step or leftover code."
+        ]
+      }
+    },
+    "academic_blueprint/federation.py": {
+      "file": "academic_blueprint/federation.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "academic_blueprint/evaluate.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_federation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 67,
+      "fingerprint": "1e91411f6bfd1c8e18dab87e38e288ed0e174c3476a748f9745b0305a3e90f0a",
+      "imports": [
+        "import numpy as np",
+        "from numpy.typing import NDArray"
+      ],
+      "constants": [
+        "DEFAULT_CLIENT_FRACTION",
+        "MAX_STRAGGLER_FRACTION"
+      ],
+      "classes": [
+        {
+          "name": "ServerState",
+          "bases": [],
+          "attributes": [
+            "global_weights: NDArray[np.float64]",
+            "round_history: list[dict[str, float]]"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "sample_clients",
+          "signature": "sample_clients(n_clients: int, fraction: float, rng: np.random.Generator) -> list[int]",
+          "docstring": "Randomly selects a subset of client IDs without replacement. Returns a sorted list of unique integer client IDs in [0, n_clients). The numbe",
+          "calls": [
+            "int",
+            "list",
+            "max",
+            "min",
+            "range",
+            "rng.choice",
+            "sorted"
+          ],
+          "raises": []
+        },
+        {
+          "name": "aggregate",
+          "signature": "aggregate(updates: list[NDArray[np.float64]], weights_sizes: list[int], global_weights: NDArray[np.float64]) -> NDArray[np.float64]",
+          "docstring": "Computes the weighted average of client model weight arrays, where each client's contribution is weighted by its local sample count relative",
+          "calls": [
+            "global_weights.copy",
+            "np.array",
+            "np.array(valid_sizes, dtype=np.float64).reshape",
+            "np.mean",
+            "np.stack",
+            "np.stack(valid, axis=0).astype",
+            "np.sum",
+            "result.astype",
+            "sum",
+            "zip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "apply_stragglers",
+          "signature": "apply_stragglers(sampled_ids: list[int], straggler_fraction: float, rng: np.random.Generator) -> list[int]",
+          "docstring": "Simulates client dropout by randomly removing a configurable fraction of sampled clients. Returns a sorted list of client IDs that remain ac",
+          "calls": [
+            "enumerate",
+            "int",
+            "len",
+            "list",
+            "min",
+            "rng.choice",
+            "set",
+            "sorted"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ServerState.reset",
+          "signature": "reset(self, initial_weights: NDArray[np.float64]) -> None",
+          "docstring": "Resets the server state to the given initial global weights and clears all round history. After calling reset, round_history is an empty lis",
+          "calls": [
+            "initial_weights.copy"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ServerState.update",
+          "signature": "update(self, new_weights: NDArray[np.float64], round_metrics: dict[str, float]) -> None",
+          "docstring": "Records one completed round: sets global_weights to new_weights (stored as a copy) and appends round_metrics to round_history. The round_met",
+          "calls": [
+            "RuntimeError",
+            "dict",
+            "hasattr",
+            "new_weights.copy",
+            "self.round_history.append"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "sample_clients": "Takes a total number of clients, a sampling fraction, and a NumPy random generator, returning a sorted list of unique integer client IDs in [0, n_clients). It computes the selection size as max(1, int(n_clients * fraction)) capped at n_clients, uses rng.choice without replacement to pick indices, and sorts the result. Short-circuits to all IDs if fraction >= 1.0, or an empty list if n_clients is 0",
+          "aggregate": "Takes a list of client weight update arrays, a parallel list of local sample counts, and the current global weights, returning a weighted-average ndarray of shape matching global_weights. It filters updates to those whose shape matches global_weights, then computes a sample-size-weighted sum (dividing by total_size) or, if all sizes are zero, falls back to a uniform mean via np.mean. Returns globa",
+          "apply_stragglers": "Takes a list of sampled client IDs, a straggler fraction, and a random generator, returning a sorted list of IDs that remain active after simulated dropout. It computes the number to remove as min(int(len(sampled_ids) * straggler_fraction), n_total - 1), ensuring at least one client is retained, then uses rng.choice to select indices to remove and filters them out. Returns sampled_ids unchanged wh",
+          "ServerState.reset": "Takes an initial global weight array and assigns a copy of it to self.global_weights, then sets self.round_history to an empty list. This initializes or reinitializes the server state for a new simulation.",
+          "ServerState.update": "Takes a new weight array and a metrics dictionary, stores a copy of the weights in self.global_weights, and appends a copy of the metrics dictionary to self.round_history. Raises RuntimeError if called before reset (detected by checking whether global_weights or round_history attributes exist)."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "aggregate: returns global_weights.copy() when no update shapes match global_weights, silently dropping all client contributions without warning.",
+          "apply_stragglers: the docstring says 'the last element of the original sampled_ids order' is always retained as the minimum-active guarantee, but the code only caps n_remove at n_total-1; the specific client that remains is determined randomly by rng.choice, not deterministically the last element.",
+          "ServerState.update: uses hasattr to detect whether reset was called, which means manually assigning self.global_weights or self.round_history outside reset would bypass the guard."
+        ]
+      }
+    },
+    "academic_blueprint/evaluate.py": {
+      "file": "academic_blueprint/evaluate.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 6,
+      "uses": {
+        "academic_blueprint/parameters.py": [
+          "ACTIVE_CLIENTS_PER_ROUND",
+          "BATCH_SIZE",
+          "CLIENT_FRACTION",
+          "FEDPROX_MU_GRID",
+          "LEARNING_RATE",
+          "LOCAL_EPOCHS",
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES",
+          "N_ROUNDS",
+          "N_SAMPLES"
+        ],
+        "academic_blueprint/data.py": [
+          "generate_dataset",
+          "get_client_data",
+          "get_global_test_set",
+          "partition_dirichlet"
+        ],
+        "academic_blueprint/models.py": [
+          "compute_loss",
+          "predict_accuracy",
+          "train_local_fedavg",
+          "train_local_fedprox"
+        ],
+        "academic_blueprint/federation.py": [
+          "ServerState",
+          "aggregate",
+          "apply_stragglers",
+          "sample_clients"
+        ]
+      },
+      "used_by": [
+        "academic_blueprint/experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluate.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "The arbiter judged the plan and the test right and academic_blueprint/evaluate.py wrong: The interface is coherent and self-consistent: ACTIVE_CLIENTS_PER_ROUND (=10) is imported and should be used to determine client sampling (via ACTIVE_CLIENTS_PER_ROUND / N_CLIENTS as the fraction passed to sampl"
+      ],
+      "parses": true,
+      "lines": 132,
+      "fingerprint": "cd9dbf9fee3f77cbf331899c9b33fba3463bd4f6b2ecc9edfa9889f4f2586048",
+      "imports": [
+        "import numpy as np",
+        "from numpy.typing import NDArray",
+        "from academic_blueprint.parameters import N_CLIENTS, N_ROUNDS, N_SAMPLES, N_FEATURES, N_CLASSES, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, CLIENT_FRACTION, FEDPROX_MU_GRID, ACTIVE_CLIENTS_PER_ROUND",
+        "from academic_blueprint.data import generate_dataset, partition_dirichlet, get_client_data, get_global_test_set",
+        "from academic_blueprint.models import train_local_fedavg, train_local_fedprox, predict_accuracy, compute_loss",
+        "from academic_blueprint.federation import ServerState, sample_clients, aggregate, apply_stragglers"
+      ],
+      "constants": [
+        "TUNING_N_SEEDS",
+        "_TUNING_SEED_OFFSET",
+        "GLOBAL_WEIGHTS_SEED",
+        "INITIAL_WEIGHTS_SCALE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment(method: str, alpha: float, straggler_fraction: float, seed: int, mu: float=0.0) -> dict",
+          "docstring": "Orchestrates a single federated learning run for the given configuration and returns a results dictionary.",
+          "calls": [
+            "ServerState",
+            "aggregate",
+            "apply_stragglers",
+            "client_losses.append",
+            "compute_loss",
+            "float",
+            "generate_dataset",
+            "get_client_data",
+            "get_global_test_set",
+            "init_rng.normal",
+            "int",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_with_tuning",
+          "signature": "run_with_tuning(method: str, alpha: float, straggler_fraction: float, seed: int) -> dict",
+          "docstring": "Tunes the FedProx proximal parameter mu over FEDPROX_MU_GRID.",
+          "calls": [
+            "accs.append",
+            "float",
+            "isinstance",
+            "list",
+            "np.mean",
+            "range",
+            "run_experiment"
+          ],
+          "raises": []
+        },
+        {
+          "name": "aggregate_runs",
+          "signature": "aggregate_runs(runs: list[dict]) -> dict",
+          "docstring": "Aggregates a list of per-run result dicts into summary statistics and per-round convergence data.",
+          "calls": [
+            "ValueError",
+            "float",
+            "len",
+            "np.array",
+            "np.mean",
+            "np.std",
+            "per_round_accuracy.append",
+            "range"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes a method name, Dirichlet alpha, straggler fraction, seed, and optional mu; generates a dataset, partitions it among N_CLIENTS clients, runs N_ROUNDS rounds of client sampling/training/aggregation, and returns a dict with final_test_accuracy, final_client_loss_variance, and per_round_metrics. Initial global weights are drawn from N(0, INITIAL_WEIGHTS_SCALE) using a Generator seeded with GLOBA",
+          "run_with_tuning": "For fedavg, runs a single experiment with mu=0.0 and returns it with 'tuned_mu'=0.0. For fedprox, sweeps over FEDPROX_MU_GRID, running TUNING_N_SEEDS (3) experiments per mu candidate with tuning seeds offset by _TUNING_SEED_OFFSET (10000) from the original seed; selects the mu maximizing mean final_test_accuracy across tuning runs, then performs a final run_experiment with the original seed and th",
+          "aggregate_runs": "Takes a non-empty list of result dicts sharing the same method, alpha, and straggler_fraction (raises ValueError otherwise). Computes mean and sample-standard-deviation (ddof=1) of final_test_accuracy, mean of final_client_loss_variance, mean mu, and a per-round accuracy list (mean test_accuracy per round index across all runs). Returns a summary dict with those statistics plus 'n_runs' and 'per_r"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: The plan specifies sampling ACTIVE_CLIENTS_PER_ROUND clients (via ACTIVE_CLIENTS_PER_ROUND / N_CLIENTS as the fraction to sample_clients), but the implementation passes CLIENT_FRACTION directly to sample_clients, which is a different constant and may yield a different number of sampl",
+          "run_experiment: The plan states that when no active clients exist after straggler filtering, client_loss_variance should be 0.0; the code does handle this, but the 'else' branch copies server.global_weights unchanged without calling aggregate, which is consistent but differs from the plan's descript",
+          "run_experiment: The plan says per-round RNG is seeded deterministically from (seed, round_index); the code uses np.random.default_rng([seed, round_idx]) which is a valid seed sequence, but the plan also says per-client seeds are drawn from the per-round RNG and then indexes by cid into an array of s",
+          "run_with_tuning: The plan says tuning seeds use offsets 0..TUNING_N_SEEDS-1 added to seed + _TUNING_SEED_OFFSET; the code matches this, but the plan's guarantee of 'entirely disjoint' data partitions relies on _TUNING_SEED_OFFSET being large enough—no assertion or check validates this assumption at ",
+          "aggregate_runs: The plan's docstring references 'test_accuracy_per_round' as a distinct metric name for experiment.py to write to results.csv, but aggregate_runs itself only returns 'per_round_accuracy'; the caller (experiment.py) must perform the rename, creating a coupling not documented in this f"
+        ]
+      }
+    },
+    "academic_blueprint/experiment.py": {
+      "file": "academic_blueprint/experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "academic_blueprint/parameters.py": [
+          "DIRICHLET_LEVELS",
+          "METHOD_NAMES",
+          "N_REPETITIONS",
+          "SEEDS",
+          "STRAGGLER_FRACTIONS"
+        ],
+        "academic_blueprint/evaluate.py": [
+          "aggregate_runs",
+          "run_with_tuning"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "academic_blueprint/experiment.py > run, line 16: `dirichlet_levels = list(dirichlet_levels)` -- TypeError: 'int' object is not iterable"
+      ],
+      "parses": true,
+      "lines": 89,
+      "fingerprint": "ffaa9d3d4f9a1cdc2d87eab9a1d5b04f941f1dda0a6e8b2d601046fa3e0ad13a",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "from academic_blueprint.parameters import METHOD_NAMES, DIRICHLET_LEVELS, STRAGGLER_FRACTIONS, SEEDS, N_REPETITIONS",
+        "from academic_blueprint.evaluate import run_with_tuning, aggregate_runs"
+      ],
+      "constants": [
+        "REPETITION_SEED_OFFSET"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Execute the full experimental sweep and write results.csv in the workspace root.",
+          "calls": [
+            "aggregate_runs",
+            "by_alpha_acc[alpha].extend",
+            "by_alpha_var[alpha].extend",
+            "by_straggler_acc[sf].extend",
+            "by_straggler_var[sf].extend",
+            "cond_accuracies.append",
+            "cond_stds.append",
+            "cond_var_means.append",
+            "df.to_csv",
+            "float",
+            "getattr",
+            "int"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Executes a full experimental sweep across all combinations of method, alpha (Dirichlet level), straggler_fraction, and seeds, calling evaluate.run_with_tuning for each (seed, condition) pair over N_REPETITIONS repetitions (seeds offset by REPETITION_SEED_OFFSET per repetition). It passes each group of runs to evaluate.aggregate_runs, decomposes the result into composite-condition rows, per-round c"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run: The defensive unwrapping via getattr('__wrapped__') followed by isinstance checks and list() coercion crashes with TypeError when the parameter (e.g. DIRICHLET_LEVELS) is a scalar int rather than an iterable, as confirmed by the recorded error.",
+          "run: The per-factor-level rows (by alpha and straggler_fraction) use np.std with ddof=1 on the list of individual run accuracies collected via cond_runs filtering, but cond_runs is always identical to runs because every run in the inner loop matches the current (alpha, sf); this makes the filtering ",
+          "run: The method-wide 'test_accuracy_std_across_seeds' row computes the std of per-condition std values (cond_stds), not the std of individual run accuracies, which may not match what a downstream consumer expects from that metric name.",
+          "run: Results are written to 'results.csv' in the current working directory rather than the workspace root, which may differ if the process cwd is not the project root."
+        ]
+      }
+    },
+    "academic_blueprint/figures.py": {
+      "file": "academic_blueprint/figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "academic_blueprint/parameters.py": [
+          "LABELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 221,
+      "fingerprint": "1dcc8ff1ee77ae91033da571179e986a2890166305351e65db2cf478deca5267",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "from academic_blueprint.parameters import LABELS"
+      ],
+      "constants": [
+        "RESULTS_CSV_PATH",
+        "FIGURES_DIR",
+        "FIG_WIDTH",
+        "FIG_HEIGHT",
+        "DPI",
+        "PALETTE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "plot",
+          "signature": "plot() -> None",
+          "docstring": "Main entrypoint. Creates the figures/ directory if it does not exist, reads results.csv from the workspace root, and writes the following PN",
+          "calls": [
+            "_load_results",
+            "_plot_bar_comparison",
+            "_plot_convergence",
+            "_plot_mu_comparison",
+            "os.makedirs",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_load_results",
+          "signature": "_load_results(path: str) -> pd.DataFrame",
+          "docstring": "Reads the tidy CSV at the given path and returns a DataFrame with columns method (str), metric (str), value (float), std_dev (float, may be ",
+          "calls": [
+            "FileNotFoundError",
+            "_EXPECTED_COLS.items",
+            "_EXPECTED_COLS.keys",
+            "df['method'].astype",
+            "df['metric'].astype",
+            "df['setting'].fillna",
+            "df['setting'].fillna('').astype",
+            "os.path.exists",
+            "pd.read_csv",
+            "pd.to_numeric",
+            "pd.to_numeric(df['n_runs'], errors='coerce').fillna",
+            "pd.to_numeric(df['n_runs'], errors='coerce').fillna(0).astyp"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        },
+        {
+          "name": "_setting_to_dict",
+          "signature": "_setting_to_dict(setting_str: str) -> dict[str, str]",
+          "docstring": "Parses a semicolon-delimited setting string (e.g. 'alpha=0.1;straggler_fraction=0.2;round=5;mu=0.01') into a dict mapping each key to its st",
+          "calls": [
+            "isinstance",
+            "key.strip",
+            "np.isnan",
+            "pair.partition",
+            "pair.strip",
+            "setting_str.split",
+            "setting_str.strip",
+            "value.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_is_aggregate_row",
+          "signature": "_is_aggregate_row(setting_str: str) -> bool",
+          "docstring": "Returns True if the setting string is empty or NaN (indicating an aggregate summary row with no specific condition), and False otherwise. Us",
+          "calls": [
+            "isinstance",
+            "np.isnan",
+            "setting_str.strip",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_has_key_in_setting",
+          "signature": "_has_key_in_setting(df: pd.DataFrame, key: str) -> pd.DataFrame",
+          "docstring": "Returns a copy of df containing only rows whose setting string contains the given key (e.g. 'mu') with a non-empty value after the equals si",
+          "calls": [
+            "_setting_to_dict",
+            "df['setting'].apply",
+            "df[mask].copy"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_convergence",
+          "signature": "_plot_convergence(df: pd.DataFrame, path: str) -> None",
+          "docstring": "Produces a convergence-curve figure from df and saves it as PNG at the given path. Filters df to rows where metric equals 'test_accuracy_mea",
+          "calls": [
+            "LABELS.get",
+            "_setting_to_dict",
+            "ax.fill_between",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "conv['alpha'].unique",
+            "conv['method'].unique",
+            "conv['setting'].apply",
+            "conv['std_dev'].fillna",
+            "conv['straggler_fraction'].unique"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_bar_comparison",
+          "signature": "_plot_bar_comparison(df: pd.DataFrame, metric: str, path: str) -> None",
+          "docstring": "Produces a grouped bar chart for the given metric (e.g. 'test_accuracy_mean' or 'test_accuracy_std_across_seeds') and saves it as PNG at the",
+          "calls": [
+            "LABELS.get",
+            "_setting_to_dict",
+            "_setting_to_dict(s).get",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "chart['method'].unique",
+            "chart['setting'].apply",
+            "chart[['alpha', 'straggler_fraction']].drop_duplicates"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_mu_comparison",
+          "signature": "_plot_mu_comparison(df: pd.DataFrame, path: str) -> None",
+          "docstring": "Produces a figure comparing test_accuracy_mean across different mu values for each condition and saves it as PNG at the given path. Filters ",
+          "calls": [
+            "LABELS.get",
+            "_setting_to_dict",
+            "ax.axhline",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "cond.sort_values",
+            "df['setting'].apply",
+            "df[mask].copy"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "plot": "Creates the 'figures/' directory if absent, loads results.csv via _load_results, then calls _plot_convergence, _plot_bar_comparison twice (for 'test_accuracy_mean' and 'test_accuracy_std_across_seeds'), and _plot_mu_comparison, each saving a PNG into 'figures/'. If the CSV is missing (FileNotFoundError) or empty the function returns immediately without writing any figure. Returns None.",
+          "_load_results": "Checks that the file at the given path exists (raises FileNotFoundError otherwise), then reads it as CSV and coerces every expected column (method, metric, value, std_dev, n_runs, setting) to its correct dtype, filling missing columns with sensible defaults (NaN for std_dev, 0 for n_runs, empty string for setting). Returns the DataFrame restricted to exactly the six expected columns. All rows are ",
+          "_setting_to_dict": "Splits a semicolon-delimited string like 'alpha=0.1;round=5' into a dict mapping each key to its stripped string value; keys with no '=' get an empty string as value. Returns an empty dict if the input is None, NaN, or the empty string after stripping.",
+          "_is_aggregate_row": "Returns True if the setting string is None, NaN, or empty after stripping; False otherwise. Performs no parsing of key-value pairs beyond the emptiness check.",
+          "_has_key_in_setting": "Applies a lambda over each row's setting string, using _setting_to_dict to check whether the requested key exists with a non-empty value, and returns a filtered copy of the DataFrame. Rows with empty or missing settings are excluded. Calls _setting_to_dict twice per row (once for the key check, once for the value check) which is redundant but functionally correct.",
+          "_plot_convergence": "Filters df to rows where metric is 'test_accuracy_mean', setting contains 'round' and does not contain 'mu', then parses round, alpha, and straggler_fraction from each setting string. Builds a grid of subplots (rows = distinct straggler_fraction values ascending, columns = distinct alpha values ascending) with one line per method per panel: FedAvg is dashed, other methods solid, and a +/-1 std_dev",
+          "_plot_bar_comparison": "Filters df to the given metric and rows whose setting contains 'alpha' but not 'round' or 'mu', groups x-axis by (alpha, straggler_fraction) condition pairs, and draws grouped bars coloured by method. The source is truncated, so the bar layout, error bars, and figure saving cannot be fully verified from the visible code.",
+          "_plot_mu_comparison": "Filters df to rows where metric is 'test_accuracy_mean' and setting contains a 'mu' key with non-empty value, parses mu as float, and plots one line per (alpha, straggler_fraction) condition on a log10-scaled x-axis. Adds a horizontal dashed reference line at the FedAvg aggregate accuracy (method='fedavg', empty setting). The source is truncated, so the full implementation cannot be verified."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_plot_bar_comparison: the source is truncated mid-expression; the bar drawing, error-bar logic, and figure saving are not visible, so correctness of the grouped bar chart cannot be confirmed.",
+          "_plot_mu_comparison: the source is truncated; the log10 x-axis scaling, reference line, and figure saving are not visible, so correctness cannot be confirmed.",
+          "_plot_convergence / _plot_bar_comparison / _plot_mu_comparison: _setting_to_dict is called redundantly inside .apply lambdas (called 2-3 times per row), making filtering O(n*k) with a constant factor that grows with setting string length; this is a performance concern on large result sets.",
+          "_plot_convergence: the confidence band assumes each (method, alpha, straggler_fraction, round) combination has exactly one row; if multiple seed-aggregated rows exist for the same combination, fill_between will produce overlapping or incorrect bands.",
+          "_load_results: silently fills missing 'value' column with 0.0 and missing 'method'/'metric' with empty string rather than raising, which could cause downstream plotting functions to produce empty or misleading figures without any warning."
+        ]
+      }
+    }
+  }
+}

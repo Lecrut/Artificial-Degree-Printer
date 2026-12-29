@@ -1,0 +1,451 @@
+{
+  "failed": [
+    "experiment_runner.py"
+  ],
+  "files": {
+    "params.py": {
+      "file": "params.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 20,
+      "fingerprint": "d7a7fe053265184206aa49889b0d5be7d91dee50b0aa06c67b930bb68f79fe8d",
+      "imports": [],
+      "constants": [
+        "GRID_SIZES_LEVELS",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 105,
+      "fingerprint": "440108dbcd6dabcc76175d8adc7e7ef30736a2c5abaa2cfb6913dcaa46def071",
+      "imports": [
+        "import heapq",
+        "import math",
+        "from typing import List, Tuple, Dict"
+      ],
+      "constants": [
+        "STRAIGHT_COST",
+        "DIAGONAL_COST",
+        "FREE_CELL",
+        "BLOCKED_CELL",
+        "OCTILE_K",
+        "WEIGHT_NEUTRAL",
+        "_STRAIGHT_DIRS",
+        "_DIAGONAL_DIRS"
+      ],
+      "classes": [
+        {
+          "name": "WeightedAStar",
+          "bases": [],
+          "attributes": []
+        }
+      ],
+      "functions": [
+        {
+          "name": "_octile_heuristic",
+          "signature": "_octile_heuristic(r1: int, c1: int, r2: int, c2: int) -> float",
+          "docstring": "Compute the octile distance heuristic between two grid positions.",
+          "calls": [
+            "abs",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "WeightedAStar.find_path",
+          "signature": "find_path(self, grid: List[List[int]], start: Tuple[int, int], goal: Tuple[int, int], weight: float) -> Tuple[List[Tuple[int, int]], float, int]",
+          "docstring": "Search for a path from start to goal on the given octile grid using weighted A*.",
+          "calls": [
+            "_octile_heuristic",
+            "closed.add",
+            "float",
+            "g_scores.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "self._reconstruct_path",
+            "set"
+          ],
+          "raises": []
+        },
+        {
+          "name": "WeightedAStar._reconstruct_path",
+          "signature": "_reconstruct_path(self, parents: Dict[Tuple[int, int], Tuple[int, int]], start: Tuple[int, int], goal: Tuple[int, int]) -> List[Tuple[int, int]]",
+          "docstring": "Reconstruct path from start to goal using parent pointers.",
+          "calls": [
+            "path.append",
+            "path.reverse"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_octile_heuristic": "Takes two grid positions (r1,c1) and (r2,c2) as integers and returns a float representing the octile distance: the sum of absolute row and column differences scaled by STRAIGHT_COST (1.0), plus the minimum of those differences scaled by (DIAGONAL_COST - 2*STRAIGHT_COST) ≈ 0.4142. It uses only abs and min; no randomness, no I/O.",
+          "WeightedAStar.find_path": "Takes a 2-D integer grid, start/goal tuples, and a weight ≥ 1.0 float, and returns a 3-tuple (path, cost, nodes_expanded). It runs a weighted A* loop: initializes a min-heap with the start node scored by weight*h(start), pops the lowest-f node (skipping already-closed or stale entries), increments nodes_expanded, and if the goal is reached calls _reconstruct_path and returns. For each of eight nei",
+          "WeightedAStar._reconstruct_path": "Takes a parent-pointer dict, start, and goal, and returns a list of (row,col) tuples from start to goal inclusive. It walks backward from goal through parents until reaching start, appends each visited cell to a list, appends start, then reverses the list."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "WeightedAStar.find_path: the open_set heap uses (f_cost, g_cost, r, c) as the tuple key; if two entries have identical f_cost and g_cost, Python will attempt to compare the row (int) and then col (int), which works, but the counter variable is incremented yet never used as a tie-breaker in the heap,",
+          "WeightedAStar.find_path: when start equals goal, the start node is pushed with f = weight*h(start,goal) = 0 and g = 0; it is immediately popped, nodes_expanded becomes 1, and it is recognized as goal, returning ([(start)], 0.0, 1)—this is consistent with the plan.",
+          "WeightedAStar.find_path: the stale-entry check `g_cost > g_scores.get(current, float('inf'))` may silently skip valid nodes whose g_cost was not yet updated due to heap ordering; this is standard but means nodes_expanded can differ between weight values in ways that are hard to predict for benchmark",
+          "WeightedAStar._reconstruct_path: if parents is missing an entry for current (which should not happen when goal was reached via a valid path), a KeyError is raised with no guard."
+        ]
+      }
+    },
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 4,
+      "uses": {
+        "core.py": [
+          "generate_obstacle_grid",
+          "search_grid"
+        ],
+        "weighted_astar.py": [
+          "WeightedAStar"
+        ],
+        "params.py": [
+          "DENSITY_LEVELS",
+          "GRID_SIZES_LEVELS",
+          "N_REPS",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "WEIGHT_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "experiment_runner.py > run_experiment, line 33: `_seeds_list = list(range(len(SEEDS))) if not hasattr(SEEDS, '__iter__') else list(SEEDS)` -- TypeError: object of type 'int' has no len()"
+      ],
+      "parses": true,
+      "lines": 87,
+      "fingerprint": "1c834984686fac2744cfd9bafefff9e1d2fee717a942fafbeb4c12309dcaafd3",
+      "imports": [
+        "import sys",
+        "import random",
+        "import pandas as pd",
+        "from typing import Any",
+        "from core import generate_obstacle_grid, search_grid",
+        "from weighted_astar import WeightedAStar",
+        "from params import GRID_SIZES_LEVELS, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPS, SEEDS, SMOKE_OVERRIDES"
+      ],
+      "constants": [
+        "CSV_FILENAME",
+        "_SUBOPTIMALITY_EPS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_select_start_goal",
+          "signature": "_select_start_goal(grid: list[list[int]], rng: random.Random) -> tuple[tuple[int, int], tuple[int, int]] | None",
+          "docstring": "Select deterministic start (top row) and goal (last column) free cells using the given RNG.",
+          "calls": [
+            "len",
+            "range",
+            "rng.choice"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Entrypoint that orchestrates the full comparison experiment between the Dijkstra baseline (core.search_grid) and weighted A* (WeightedAStar.",
+          "calls": [
+            "SMOKE_OVERRIDES.get",
+            "WeightedAStar",
+            "_select_start_goal",
+            "df.to_csv",
+            "df_dij.groupby",
+            "df_raw.groupby",
+            "df_result.to_csv",
+            "df_wa.groupby",
+            "float",
+            "generate_obstacle_grid",
+            "grp['value'].values.astype",
+            "hasattr"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_select_start_goal": "Takes a 2D integer grid and a seeded RNG instance. Scans the top row (row 0) and the last column (column size-1) for cells with value 0 (free), collects coordinates into two lists, and returns None if either list is empty; otherwise uses rng.choice to pick one start from the top row and one goal from the last column, returning them as a tuple of two (row, col) tuples.",
+          "run_experiment": "Orchestrates the full experiment. In non-smoke mode, attempts to build a seed list from SEEDS (crashes with TypeError when SEEDS is an int). Iterates over all combinations of grid_size, density, seed and repetition, generating grids via generate_obstacle_grid, selecting start/goal via _select_start_goal, running search_grid (Dijkstra baseline) and WeightedAStar.find_path for each weight level. Col"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: In the non-smoke branch, `list(range(len(SEEDS)))` is attempted first when SEEDS lacks `__iter__`. If SEEDS is an int (which has no `__iter__`), `len(SEEDS)` raises TypeError: object of type 'int' has no len(). This is the confirmed runtime error and prevents the experiment from runn",
+          "run_experiment: The plan says suboptimality_ratio should be clamped when it falls below 1.0 minus _SUBOPTIMALITY_EPS, but the code clamps unconditionally below 1.0 (plain `< 1.0`), which is stricter than planned.",
+          "run_experiment: The plan states that repetitions with an unreachable goal are excluded from all metrics for that (grid_size, density, seed) triple, but the code skips weighted_astar rows individually (via `if not path: continue`) without excluding corresponding dijkstra rows already appended.",
+          "run_experiment: search_grid is called with two positional args (grid, start, goal) but its documented return is described as yielding path_cost and nodes_expanded; the code unpacks exactly two values (dijkstra_cost, dijkstra_nodes). If search_grid returns a different shape, unpacking will fail.",
+          "run_experiment: The plan mentions verifying goal reachability via search_grid before running the experiment and skipping if unreachable, but the code only checks for NaN and inf on the Dijkstra cost after the call, not a separate reachability check beforehand."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 141,
+      "fingerprint": "8fa068892e52be70a88403900918c65159221628e562b1224477ead7f7d658c4",
+      "imports": [
+        "from __future__ import annotations",
+        "from pathlib import Path",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import pandas as pd",
+        "import seaborn as sns"
+      ],
+      "constants": [
+        "_RESULTS_CSV",
+        "_FIGURES_DIR",
+        "_DPI",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_REFERENCE_LINE_Y",
+        "_LABELS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_label",
+          "signature": "_label(name: str) -> str",
+          "docstring": "Return human-readable label for *name*, falling back to underscore replacement.",
+          "calls": [
+            "_LABELS.get",
+            "name.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_load_results",
+          "signature": "_load_results() -> pd.DataFrame",
+          "docstring": "Load results.csv; raise if missing or empty.",
+          "calls": [
+            "FileNotFoundError",
+            "Path",
+            "ValueError",
+            "path.exists",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_plot_aggregate",
+          "signature": "_plot_aggregate(df: pd.DataFrame, metrics: list[str]) -> list[str]",
+          "docstring": "Draw simple grouped bar charts (one bar per method per metric) and return saved paths.",
+          "calls": [
+            "Path",
+            "_label",
+            "ax.axhline",
+            "ax.errorbar",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "df['setting'].isna",
+            "fig.savefig",
+            "len",
+            "list"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_grouped",
+          "signature": "_plot_grouped(df: pd.DataFrame, metric: str, factor: str, factors: list[str]) -> str | None",
+          "docstring": "Draw a grouped bar chart with one panel per factor level. Returns saved path or None.",
+          "calls": [
+            "Path",
+            "_label",
+            "any",
+            "ax.axhline",
+            "ax.bar",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "axes.flatten",
+            "axes_flat[idx].set_visible",
+            "bar_errs.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_detect_factors",
+          "signature": "_detect_factors(df: pd.DataFrame) -> list[str]",
+          "docstring": "Detect which factor keys (grid_size, density, weight) appear in the setting column.",
+          "calls": [
+            "df['setting'].isna",
+            "first_setting.split",
+            "kv.split",
+            "kv.split('=', 1)[0].strip",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_plots",
+          "signature": "generate_plots() -> None",
+          "docstring": "Read results.csv and write bar/line charts into the figures/ directory.",
+          "calls": [
+            "Path",
+            "Path(_FIGURES_DIR).mkdir",
+            "_detect_factors",
+            "_load_results",
+            "_plot_aggregate",
+            "_plot_grouped",
+            "df['metric'].unique",
+            "df['setting'].isna"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_label": "Takes a raw string name (method, metric, or factor key) and returns a human-readable display string. It looks up the name in the module-level _LABELS dictionary; if the name is not found, it falls back to replacing underscores with spaces.",
+          "_load_results": "Takes no arguments and returns a pandas DataFrame. It checks for the existence of 'results.csv' in the current working directory, raising FileNotFoundError if absent, reads the CSV with pd.read_csv, and raises ValueError if the resulting DataFrame has no rows.",
+          "_plot_aggregate": "Takes a DataFrame and a list of metric names, and for each metric filters rows where the setting column is NaN. It draws a seaborn barplot (one bar per method) with optional std_dev error bars and a red reference line at y=1.0 for suboptimality_ratio. Each chart is saved as a PNG into the figures/ directory and the function returns a list of saved file path strings.",
+          "_plot_grouped": "Takes a DataFrame, a metric name, a factor column name, and a list of factors. It filters to rows with non-null settings, parses semicolon-delimited key=value pairs into columns, then draws a multi-panel figure (one panel per factor level) with one bar per method per panel, including std_dev error bars and a reference line for suboptimality_ratio. Saves the figure as a single PNG named after the m",
+          "_detect_factors": "Takes a DataFrame and returns a list of factor key names. It inspects the first non-null, non-empty value in the 'setting' column, splits on semicolons to extract key names from key=value pairs, and returns those that match the hardcoded list ['grid_size', 'density', 'weight'] in that order.",
+          "generate_plots": "Takes no arguments and returns None. It loads results.csv via _load_results, creates the figures/ directory, filters to the three known metrics, and detects factors from the setting column. If factors are found it calls _plot_grouped for every metric-factor combination and then _plot_aggregate if aggregate rows exist; if no factors are found it calls only _plot_aggregate. All figures are written a"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_plot_grouped: declared return type is str | None but the function initializes paths as a list (never used) and ultimately returns a single str; the unused 'paths' variable is dead code suggesting an earlier multi-path design was abandoned.",
+          "_plot_grouped: bar_errs defaults to 0 when std_dev is missing or all-NaN, which silently omits error bars rather than signaling that uncertainty data is unavailable.",
+          "_plot_grouped: the docstring says 'one panel per factor level' but the function plots methods as individual bars within each panel rather than grouping bars by method across panels, which differs from what the planned interface describes as grouped comparisons.",
+          "_plot_grouped: sorting level_vals uses a numeric-then-string heuristic (float conversion if the value looks like a digit string) that will silently mis-sort values like '10' vs '9' only if they are non-numeric strings; however, values like '5e3' would fail the isdigit check and fall back to string s",
+          "generate_plots: seaborn is imported but never used outside of _plot_aggregate and _plot_grouped for styling and palettes; no line charts are produced despite the module docstring mentioning 'bar/line charts', meaning no line-plot path exists in the code."
+        ]
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 49,
+      "fingerprint": "d9c7a13c1095d087af496b6ec19c1f9579a8bd252297d2d2e2311bcc72952ae5",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Takes a grid size, obstacle density, and random seed, returning a size×size list-of-lists of 0s and 1s. It creates a local RNG seeded with `seed`, fills every cell with 1 (obstacle) with probability `density` and 0 (free) otherwise via a list comprehension, then forces the entire top row (`grid[0][i] = 0` for all `i`) and the rightmost column (`grid[i][size-1] = 0` for all `i`) to be free.",
+          "search_grid": "Takes a 2-D integer grid, a start tuple, and a goal tuple, and returns a tuple of (path cost as a float, number of expanded nodes as an int). It runs Dijkstra's algorithm over 8-connected neighbors (cost 1.0 for cardinal, sqrt(2) for diagonal), maintaining a `dist` dict, a `visited` set, and a min-heap priority queue; it increments `expanded` each time it pops and processes an unvisited node, retu"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_obstacle_grid: does not guarantee the start cell (typically (0,0)) or goal cell (typically (size-1,size-1)) are free, so callers cannot assume a path exists without additional checks",
+          "search_grid: does not verify that the start or goal cells are themselves free (grid value 0), so if either lies on an obstacle the result may be unexpected or (inf, ...) even when a corridor exists between them",
+          "search_grid: uses uniform-size grids only (assumes all rows have the same length via `len(grid)`), so non-rectangular grids would cause an IndexError silently on shorter rows"
+        ]
+      }
+    }
+  }
+}
