@@ -1,5 +1,6 @@
 import type { EChartsOption } from 'echarts'
 import { SERIES_COLORS } from '#shared/utils/compare'
+import { formatDate } from '#shared/utils/format'
 import type { TrendPoint } from '#shared/utils/historyStats'
 import { labels } from './labels'
 import { base, escape, valueAxis, type ChartInk, type Format } from './chartOptions'
@@ -11,7 +12,7 @@ const OWN_COLOR = SERIES_COLORS[1]
 function tooltip(ink: ChartInk, point: TrendPoint, metric: string, format: Format, color: string): string {
   const value = `${point.estimated ? '≈ ' : ''}${format(point.value ?? 0)}`
   return `<div style="font-weight:600">${escape(point.task)}</div><div>${escape(point.message)}</div>`
-    + `<div style="color:${ink.muted};margin-bottom:6px">${point.date.slice(0, 16).replace('T', ' ')} · ${point.short} · ${escape(point.status)}</div>`
+    + `<div style="color:${ink.muted};margin-bottom:6px">${formatDate(point.date)} · ${point.short} · ${escape(point.status)}</div>`
     + `<div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${color}"></span>`
     + `<span style="flex:1">${escape(metric)}</span><b>${value}</b></div>`
     + `<div style="color:${ink.muted};margin-top:6px;font-size:11px">${escape(labels.history.trendClick)}</div>`

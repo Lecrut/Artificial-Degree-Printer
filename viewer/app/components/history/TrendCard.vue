@@ -2,6 +2,7 @@
 import { mdiChartLine } from '@mdi/js'
 import { formatTokens } from '#shared/utils/format'
 import type { TrendMetric, TrendPoint } from '#shared/utils/historyStats'
+import { groupLabel } from '~/utils/groupLabel'
 import { labels } from '~/utils/labels'
 import { runPage } from '~/utils/runUrls'
 import { runBars, trendLine } from '~/utils/trendChart'
@@ -13,6 +14,7 @@ const metric = defineModel<TrendMetric>('metric', { required: true })
 const ink = useChartInk()
 // A run whose log does not hold the metric is left out (and counted in the subtitle), never drawn as a zero.
 const known = computed(() => props.points.filter(p => p.value !== null))
+const groups = computed(() => props.tasks.map(value => ({ value, title: groupLabel(value) })))
 const metrics = Object.entries(labels.history.metrics).map(([value, title]) => ({ value, title }))
 const last = computed(() => known.value.at(-1)?.value ?? null)
 const plain = (v: number) => (Number.isInteger(v) ? v.toLocaleString('pl-PL') : v.toFixed(1))
@@ -33,7 +35,7 @@ function open(index: number) {
     <v-card-item :title="labels.history.trend" :subtitle="labels.history.shown(known.length, points.length)" :prepend-icon="mdiChartLine">
       <template #append>
         <div class="d-flex flex-wrap ga-3">
-          <v-select v-model="task" :items="tasks" :placeholder="labels.history.allRuns" persistent-placeholder clearable hide-details min-width="260" />
+          <v-select v-model="task" :items="groups" :placeholder="labels.history.allRuns" persistent-placeholder clearable hide-details min-width="260" />
           <v-select v-model="metric" :items="metrics" hide-details min-width="220" />
         </div>
       </template>

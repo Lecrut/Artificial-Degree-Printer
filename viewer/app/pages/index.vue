@@ -6,7 +6,7 @@ const { commits, current } = useHistory()
 const { byCommit, info, refresh: refreshChangelog } = useChangelog()
 useHistoryUpdates(() => Promise.all([commits.refresh(), refreshChangelog()]), () => current.refresh())
 const dashboard = useHistoryDashboard(() => commits.data.value)
-const { preset, custom, tasks, statuses, filtered, kpis, trendTask, trendMetric, points, allTasks, allStatuses } = dashboard
+const { preset, custom, tasks, variants, statuses, filtered, kpis, trendTask, trendMetric, points, allTasks, allVariants, allStatuses } = dashboard
 // „Wyniki na dysku” are the cloud VM's when the deployed viewer has one: they can be saved from here (§13a).
 const cloud = useDeployed() && useHasServer()
 const openedCommit = ref<number | null>(null)
@@ -25,8 +25,10 @@ const auditOf = (sha: string) => byCommit.value.get(sha) ?? []
         v-model:preset="preset"
         v-model:custom="custom"
         v-model:tasks="tasks"
+        v-model:variants="variants"
         v-model:statuses="statuses"
         :all-tasks="allTasks"
+        :all-variants="allVariants"
         :all-statuses="allStatuses"
       />
       <v-row>
