@@ -1,4 +1,5 @@
 import type { AuditEntry } from '../types/changelog'
+import { localTime } from './format'
 
 const HEADING = /^(#{1,2}) (.+)$/
 const DATE = /\b(20\d{2}-\d{2}-\d{2})\b/
@@ -34,8 +35,8 @@ export function parseAudit(markdown: string): AuditEntry[] {
   return entries.filter(entry => entry.date)
 }
 
-/** Day of an ISO timestamp (`2026-11-18T22:10:00+01:00` → `2026-11-18`). */
-export const dayOf = (iso: string) => iso.slice(0, 10)
+/** Day of an ISO timestamp in the reader's time zone (`2026-12-29T23:30:00Z` → `2026-12-30` in Poland). */
+export const dayOf = (iso: string) => localTime(iso).slice(0, 10)
 
 /** Audit sections written after the previous commit and up to this one (by day). */
 export function entriesForCommit(entries: AuditEntry[], date: string, previous: string | null): AuditEntry[] {

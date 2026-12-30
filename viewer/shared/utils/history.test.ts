@@ -2,7 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import type { CommitSummary, TaskSummary } from '../types/run'
 import { entriesForCommit, parseAudit } from './audit'
 import { changelogDays } from './changelogDays'
-import { changedTasks, distinctRuns, filterHistory, historyKpis, shownTasks, trend } from './historyStats'
+import { changedTasks, distinctRuns, filterHistory, historyKpis, shownTasks, tasksOf, trend } from './historyStats'
+import type { RunVariant } from './taskGroups'
 
 const AUDIT = [
   '# Audyt VII — 2026-11-17: przebieg na żywo', 'wstęp',
@@ -33,11 +34,20 @@ describe('audit and history', () => {
   })
 
   it('filters commits by dates, tasks and statuses and sums them up', () => {
-    const recent = filterHistory(HISTORY, { from: '2026-11-17', to: null, tasks: ['01_rl'], statuses: [] })
+    const recent = filterHistory(HISTORY, { from: '2026-11-17', to: null, tasks: ['01_rl'], variants: [], statuses: [] })
     expect(recent.map(c => c.sha)).toEqual(['c', 'b'])
     expect(recent.every(c => c.tasks.every(t => t.task === '01_rl'))).toBe(true)
     expect(historyKpis(recent)).toEqual({ commits: 2, runs: 2, completed: 1, llmCalls: 200, tokens: 2_400_000, tokensEstimated: false, hours: 2 })
-    expect(filterHistory(HISTORY, { from: null, to: null, tasks: [], statuses: ['CRASHED'] }).map(c => c.sha)).toEqual(['c'])
+    expect(filterHistory(HISTORY, { from: null, to: null, tasks: [], variants: [], statuses: ['CRASHED'] }).map(c => c.sha)).toEqual(['c'])
+  })
+
+  it('counts ablation runs to their task, and picks them out by variant', () => {
+    const study = [commit('d', '2026-12-28T20:00:00+01:00', [task('01_rl', 'COMPLETED', 1), task('01_rl__evo_r1', 'COMPLETED', 2), task('02_ml__h_r1', 'COMPLETED', 3)])]
+    const names = (tasks: string[], variants: RunVariant[]) => filterHistory(study, { from: null, to: null, tasks, variants, statuses: [] }).flatMap(c => c.tasks.map(t => t.task))
+    expect(tasksOf(study)).toEqual(['01_rl', '02_ml'])
+    expect(names(['01_rl'], [])).toEqual(['01_rl', '01_rl__evo_r1'])
+    expect(names([], ['h', 'evo'])).toEqual(['01_rl__evo_r1', '02_ml__h_r1'])
+    expect(trend(study, '01_rl', 'tasksDone').map(p => p.value)).toEqual([1, 2])
   })
 
   it('draws a task trend oldest first and groups the changelog by day', () => {

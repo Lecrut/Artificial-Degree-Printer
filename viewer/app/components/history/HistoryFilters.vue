@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { mdiCalendarRange, mdiFilterVariant } from '@mdi/js'
+import type { RunVariant } from '#shared/utils/taskGroups'
 import type { RangePreset } from '~/composables/useHistoryDashboard'
+import { groupLabel, variantLabel } from '~/utils/groupLabel'
 import { labels } from '~/utils/labels'
 
-defineProps<{ allTasks: string[], allStatuses: string[] }>()
+const props = defineProps<{ allTasks: string[], allVariants: RunVariant[], allStatuses: string[] }>()
 const preset = defineModel<RangePreset>('preset', { required: true })
 const custom = defineModel<Date[]>('custom', { required: true })
 const tasks = defineModel<string[]>('tasks', { required: true })
+const variants = defineModel<RunVariant[]>('variants', { required: true })
 const statuses = defineModel<string[]>('statuses', { required: true })
 const presets = Object.entries(labels.history.ranges) as [RangePreset, string][]
+const rows = computed(() => [
+  { label: labels.history.tasksFilter, model: tasks, items: props.allTasks.map(value => ({ value, title: groupLabel(value) })) },
+  { label: labels.history.variantsFilter, model: variants, items: props.allVariants.map(value => ({ value, title: variantLabel(value) })) },
+  { label: labels.history.statusFilter, model: statuses, items: props.allStatuses.map(value => ({ value, title: value })) },
+])
 </script>
 
 <template>
@@ -32,17 +40,11 @@ const presets = Object.entries(labels.history.ranges) as [RangePreset, string][]
       </v-expand-x-transition>
     </div>
     <v-divider class="my-3" />
-    <div class="d-flex flex-wrap align-center ga-6">
-      <div class="d-flex align-center ga-2">
-        <span class="text-caption text-medium-emphasis">{{ labels.history.tasksFilter }}</span>
-        <v-chip-group v-model="tasks" multiple column selected-class="text-primary">
-          <v-chip v-for="task in allTasks" :key="task" :value="task" filter>{{ task.slice(0, 2) }} · {{ task.slice(3) }}</v-chip>
-        </v-chip-group>
-      </div>
-      <div class="d-flex align-center ga-2">
-        <span class="text-caption text-medium-emphasis">{{ labels.history.statusFilter }}</span>
-        <v-chip-group v-model="statuses" multiple column selected-class="text-primary">
-          <v-chip v-for="status in allStatuses" :key="status" :value="status" filter>{{ status }}</v-chip>
+    <div class="d-flex flex-column ga-1">
+      <div v-for="row in rows" :key="row.label" class="d-flex align-center ga-3">
+        <span class="text-caption text-medium-emphasis">{{ row.label }}</span>
+        <v-chip-group v-model="row.model.value" multiple column selected-class="text-primary">
+          <v-chip v-for="item in row.items" :key="item.value" :value="item.value" filter>{{ item.title }}</v-chip>
         </v-chip-group>
       </div>
     </div>

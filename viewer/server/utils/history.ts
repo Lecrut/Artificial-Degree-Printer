@@ -1,10 +1,12 @@
-import type { CommitSummary } from '#shared/types/run'
+import type { CommitSummary, TaskSummary } from '#shared/types/run'
 import { changedTasks } from '#shared/utils/historyStats'
 import { git, RESULT_DIRS } from './repo'
-import { loadTaskSummary } from './runBundle'
-import { gitSource } from './sources/gitSource'
+import { runSummary, withLegacy } from './runBundle'
+import { gitSource, runTrees } from './sources/gitSource'
 
 const summaries = new Map<string, Promise<CommitSummary>>()
+// A commit holds the unchanged runs of earlier ones too: each run is read once, known by its tree.
+const runs = new Map<string, Promise<TaskSummary>>()
 
 interface CommitLine {
   sha: string
@@ -28,9 +30,15 @@ async function benchmarkCommits(): Promise<CommitLine[]> {
   })
 }
 
+async function summarizeTree(sha: string, task: string, tree: string): Promise<TaskSummary> {
+  const source = gitSource(sha)
+  const key = `${task} ${tree}`
+  if (!runs.has(key)) runs.set(key, runSummary(source, task))
+  return { ...await withLegacy(source, await runs.get(key)!), tree }
+}
+
 async function summarizeCommit(commit: CommitLine): Promise<CommitSummary> {
-  const source = gitSource(commit.sha)
-  const tasks = await Promise.all((await source.listTasks()).map(task => loadTaskSummary(source, task)))
+  const tasks = await Promise.all([...await runTrees(commit.sha)].map(([task, tree]) => summarizeTree(commit.sha, task, tree)))
   // Against the first parent; the first commit has none (git fails): then every task counts as changed.
   const diff = await git(['diff', '--name-only', `${commit.sha}^1`, commit.sha, '--', ...RESULT_DIRS])
   const changed = diff === null ? undefined : changedTasks(diff.split('\n'))

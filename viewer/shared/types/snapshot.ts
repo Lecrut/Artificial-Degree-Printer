@@ -14,7 +14,7 @@ export interface PackedFile {
   data: string
 }
 
-/** Everything the API answers about one run of one commit. */
+/** Everything the API answers about one run; `bundle.ref` and `bundle.summary` are those of the commit it was packed from. */
 export interface RunPack {
   bundle: RunBundle
   calls: AgentCallSummary[]

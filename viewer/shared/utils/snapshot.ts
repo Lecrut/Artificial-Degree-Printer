@@ -3,7 +3,8 @@ import type { SnapshotRoute } from '../types/snapshot'
 // The deployed viewer (ARCHITECTURE.md §13): the git history as JSON packs served next to the page.
 export const INDEX_PACK = 'index'
 
-export const runPackKey = (sha: string, task: string) => `${sha}_${task}`
+/** A run's pack is named by what the run holds (its git tree), so the commits that carry it unchanged share one. */
+export const runPackKey = (task: string, tree: string) => `${task}_${tree}`
 export const packUrl = (key: string) => `/snapshot/${key}.json`
 
 const RUN = /^\/api\/runs\/git\/([0-9a-f]{7,40})(?:\/([\w-]+)(?:\/(calls(?:\/(\d+))?|file))?)?$/

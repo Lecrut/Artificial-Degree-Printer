@@ -74,6 +74,8 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-26 | **Przebieg na VM padł bez słowa → §LXXXIII** | proces zniknął na początku czytania prac; każda praca czytana w osobnym procesie, `faulthandler` w `main.py` | wdrożone; przyczyna: uszkodzona pamięć w bibliotece C (`double free`), najpewniej `lxml` w wątkach; niesprawdzone na VM |
 | 2026-12-27 | **Własna praca: zerowe metryki i PDF bez rozdziałów → §LXXXV** | `input/` autora zostaje po przebiegu, próbka czyta cały log, ostrzeżenie LaTeX-a nie wycina rozdziału, etykiety bez `\_`, podpowiedź o brakujących plikach tylko z modułów eksperymentu | wdrożone; PDF sprawdzony na tej pracy (52 strony), reszta niesprawdzona na przebiegu z prawdziwym modelem |
 | 2026-12-27 | **Pętla obcego pisma → §LXXXVI** | nowy tekst z obcym pismem nie jest zapisywany, pisarz dostaje polecenie napisania zdania w jednym języku; sekcja nie oblewa za słowo innej sekcji | wdrożone |
+| 2026-12-27 | **Pomysły po pierwszych przebiegach ablacji → §LXXXVII** | zadanie 01, 4 przebiegi: spór test–kod, prompt kodera, blokowanie po `failed` | hipotezy z małej próby, nic nie wdrożone; do sprawdzenia po 02, 03 i 04 |
+| 2026-12-29 | **Ablacja: co widać po 24 przebiegach → §LXXXVIII** | `h` skraca prompty kodera i testera, bez widocznej różnicy w skuteczności; 67% tokenów zjada pisarz; 5 agentów to ok. 10% krótszy czas; jak to policzyć ponownie | wyniki częściowe (`2a40018`); skrypty gotowe, w harnessie nic nie zmienione; sprawdzić po wszystkich przebiegach |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -7541,3 +7543,78 @@ Rozdział wyników pracy ma pokazać, ile daje każda z dwóch części harnessu
 - **Zapis** (`document_write._reject_foreign_script`): nowy tekst z obcym pismem nie jest zapisywany, a pisarz od razu dostaje swoje zdanie z poleceniem napisania go w całości w języku pracy. Liczy się tekst odpowiedzi, nie różnica, bo przepisane stare słowo to właśnie ten błąd. Harness sam niczego nie poprawia.
 - **Sekcja odpowiada za siebie** (`document_audit`): problem tekstu z 2.1 to dla zadania 2.2 ostrzeżenie; zadanie rozdziału i bramka końcowa nadal na nim oblewają.
 - **Decyzja autora:** słowa nie ukrywamy w prompcie, tylko każemy pisać w jednym języku.
+
+# §LXXXVII. Pomysły po pierwszych przebiegach ablacji — hipotezy do sprawdzenia (2026-12-27)
+
+**Status: nic nie wdrożone, nic nie potwierdzone.** Uwaga autora: wnioski były pisane pod tezę. Opierają się na zadaniu 01 (`c67a9aa`, `985f626`: `none` ×2, `h` ×1, `evo` ×1), a szczegółowo prześledzony jest tylko spór o `game.py` w `h_r1`. Wracamy do tego po przebiegach 02, 03 i 04.
+
+## §LXXXVII.1. Co widać w logach
+- Wszystkie cztery: `COMPLETED_WITH_GAPS`. Zweryfikowane części: `none_r1` 16/16, `none_r2` 13/16, `h_r1` 8/18, `evo_r1` 7/21. Tokeny: 11,4 / 4,4 / 1,1 / 6,0 mln.
+- Warunki nie były równe: `none_r1` szedł z 3 agentami, reszta z 1; w `none_r2` przegląd literatury wyszedł pusty.
+- `h_r1`: sekwencje remisu i pełnej planszy z odpowiedzi testera, odtworzone skryptem, kończyły się wcześniejszą wygraną. Koder kilka razy odpisał, że winny jest test. Werdykty arbitra dla `game.py`: `TEST`, `CODE`, `TEST`, `CODE`. Potem `game.py` = `failed`, bez rozdziałów.
+- `h_r1`, `R3_1`: zadanie testera miało cel `game.py`, jego zmiany w teście pominięto (`CODER_TEST_WRITE_SKIPPED`). Na wynik nie wpłynęło: te sekwencje też były błędne.
+- Średni prompt kodera: `h` 7,8 tys. tokenów, `none` 13,0 i 13,2 tys., `evo` 18,0 tys. (różne plany i liczba modułów).
+
+## §LXXXVII.2. Hipotezy i co by je obaliło
+| # | hipoteza | obala ją |
+|---|---|---|
+| H1 | spór test–kod to częsta przyczyna porażek, nie przypadek kółka i krzyżyka | w 02–04 moduły padają z innych powodów |
+| H2 | winę przypisuje się modułowi, w którym poleciał wyjątek, choć błędny jest test | w większości takich sporów błędny okazuje się kod |
+| H3 | sprzeciw kodera („winny jest test”) to wiarygodny sygnał | koder pisze tak równie często, gdy błąd jest w kodzie |
+| H4 | `h` zmniejsza prompt kodera | różnica znika przy podobnych planach i powtórzeniach |
+| H5 | `h` częściej kończy bez pracy, bo zadania czekają na `failed` | `h` w 02–04 dochodzi do rozdziałów tak często jak `none` |
+
+O wpływie `h` i `evo` na jakość i koszt nie ma jeszcze żadnej hipotezy z oparciem w danych: dwa przebiegi `none` różnią się tokenami 2,6 raza.
+
+## §LXXXVII.3. Pomysły (tylko jeśli hipotezy się potwierdzą)
+1. Sprzeciw kodera bez zmian w kodzie kieruje następną próbę do testera z tym uzasadnieniem (H2, H3).
+2. Tester dostaje przebieg stanu do miejsca błędu, nie sam wyjątek (H1).
+3. Testy scenariuszy grają w pętli po `legal_actions()` i sprawdzają własności zamiast ręcznych sekwencji (H1). Ryzyko: reguła pod jedno zadanie.
+4. Test uznany za sporny trafia do braków i nie blokuje modułów zależnych (H5). Ryzyko: przepuszczony prawdziwy błąd.
+5. Zadanie testera po przeplanowaniu ma za cel plik testu (`R3_1`). Niezależne od hipotez, ale widziane raz.
+
+## §LXXXVII.4. Jak sprawdzić
+- Dla każdego modułu `failed` w 02–04 ustalić ręcznie lub skryptem, czy błędny był test, kod czy plan; liczyć też przypadki przeciw hipotezom.
+- Policzyć trafność sprzeciwów kodera i werdyktów arbitra względem tego ustalenia.
+- Warianty porównywać dopiero przy tej samej wersji kodu, liczbie agentów i literaturze, z min. 3 powtórzeniami i `h-evo`.
+
+# §LXXXVIII. Ablacja: co widać po 24 przebiegach i jak to policzyć ponownie (2026-12-29)
+
+**Status: wyniki częściowe** z `origin/cloud-runs` `2a40018` (24 przebiegi, 28 h zegara, jedna wersja kodu `b8ed04c8ff8b`). Badanie trwa; po wszystkich przebiegach policzyć od nowa i porównać z §LXXXVIII.2.
+
+## §LXXXVIII.1. Jak policzyć
+1. Ściągnąć wyniki z `cloud-runs` albo wypakować same przebiegi poza repo (bez dużych logów, kilka sekund):
+   `git fetch origin && git archive origin/cloud-runs adk/workspace/ablation ':(exclude,glob)adk/workspace/ablation/*/logs/snapshots/**' ':(exclude,glob)adk/workspace/ablation/*/logs/llm_interactions.*' ':(exclude,glob)adk/workspace/ablation/*/logs/agent_trace.jsonl' | tar -x -C <katalog>`
+2. Każdy skrypt bierze folder z przebiegami jako argument (`<katalog>/adk/workspace/ablation`; bez argumentu lokalny):
+   - `scripts/ablation.py` — przebieg po przebiegu i mediany komórek (puszcza testy prac, ok. 1 min);
+   - `scripts/ablation_tokens.py` — tokeny na etapy, agentów i warianty, pierwsza próba a później, na jednostkę pracy, co wypełnia prompt pisarza;
+   - `scripts/ablation_compare.py` — `h` i `evo` z wartością p (permutacje w obrębie zadania i wersji kodu), zaliczone zadania, tokeny ukończonych prac, przyspieszenie od liczby agentów.
+
+## §LXXXVIII.2. Stan na 29.12
+- **Zakończenia:** `COMPLETED` 0, `COMPLETED_WITH_GAPS` 19 (16 stanęło na przeplanowaniu bez postępu), `PLAN_REJECTED` 5 (4 w zadaniu 02). Brakuje: 02 `evo` i 02 `h` nie mają ani jednego przebiegu z przyjętym planem.
+- **Pętla napraw:** zadania pierwotnego planu zaliczone za pierwszym razem 78/275 (28%), w ogóle 185/275 (67%).
+- **`h`:** pierwszy prompt kodera i testera ×0,48 (p = 0,0001), prompt na wywołanie przy kodzie i testach ×0,65 (p = 0,0002). Skuteczność bez widocznej różnicy: za pierwszym razem 27% z `h`, 30% bez (p = 0,48).
+- **Tokeny a `h`:** na przebieg ×0,52 (p = 0,02), ale przy wszystkich rozdziałach zweryfikowanych mediany są równe: 8,4 mln z `h` (n=3), 8,2 mln bez (n=6). Oszczędność na całej pracy niepotwierdzona.
+- **`evo`:** za pierwszym razem 23% z, 32% bez (p = 0,22), w ogóle 61% i 72% (p = 0,13). Śladu pomocy nie ma, szkody też nie można stwierdzić. Koszt własny ok. 1% tokenów.
+- **Tokeny (132 mln, 93% to prompty):** pisanie 67%, kod i testy 14%, weryfikacja, planowanie i przeplanowanie po ok. 6%. Prompt pisarza ma średnio 37,5 tys. tokenów; połowa to instrukcje i `state_of_the_art`. Pierwsza próba to 18% tokenów kodera, testera i pisarza.
+- **Agenci:** 5 naraz skraca budowę 1,07–1,20 raza, łącznie ok. 1,1 raza. Równolegle idzie ok. 31% czasu budowy, a wywołanie pisarza wydłuża się z 20 do 30 s.
+
+## §LXXXVIII.3. Na co uważać
+- Tokeny przebiegu, na zadanie planu i na zweryfikowaną część premiują przebiegi, które padły przed drogim pisaniem. Prompt pisarza częściowo też.
+- Status i kolumna PDF niczego nie rozróżniają (PDF mają nawet odrzucone plany).
+- Każdy przebieg ma inny plan (6–11 modułów), a liczba agentów to 1, 3 albo 5. Przy odrzuconym planie `scripts/ablation.py` pokazuje 1 agenta, bo log tego nie mówi.
+- „Później” w `ablation_tokens.py` to naprawy i zadania po przeplanowaniu, także rozdziały pisane dopiero wtedy. Nie nazywać całości kosztem napraw.
+- Wiele miar naraz: pojedyncze p około 0,05 nic nie znaczy. Krótszy prompt wynika z konstrukcji `h`; wynikiem jest dopiero brak widocznego spadku skuteczności.
+- Rozrzut tokenów w tej samej komórce jest do 4,5 raza; przy tym układzie różnica 30% wymagałaby ok. 50 przebiegów na wariant.
+
+## §LXXXVIII.4. Do sprawdzenia, gdy przebiegi się skończą
+1. Czy prompt kodera i testera jest nadal krótszy z `h` w każdym zadaniu, a skuteczność podobna.
+2. Czy ukończone prace z `h` kosztują mniej (dziś tylko 3 przebiegi).
+3. Czy `evo` nadal wypada nie lepiej, także w zadaniu 02.
+4. Hipotezy z §LXXXVII: H4 (mniejszy prompt kodera) potwierdza się na 19 przebiegach; H5 słabnie, bo w 02–04 warianty z `h` dochodzą do rozdziałów. H1–H3 niesprawdzone.
+
+## §LXXXVIII.5. Propozycje, niewdrożone (czekają na decyzję autora)
+- Wszystkie warianty z jednego zamrożonego planu (`--ablation` razem z `--resume-from`, snapshot `001_T1.zip`), 1 agent. Takich przebiegów nie łączyć z obecnymi.
+- Błędny JSON nie powinien zużywać próby szkicu: tak skończyły się 3 z 5 odrzuconych planów.
+- Zadanie 02: temat każe użyć baseline'u Z-score, a `outline_not_the_direction` baseline'u z wybranego artykułu.
+- Pojedyncze zadania ze snapshotów z kontekstem `h` i bez: setki prób zamiast kilkunastu przebiegów, mierzy tylko kontekst.

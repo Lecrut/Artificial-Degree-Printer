@@ -1,5 +1,6 @@
 import type { ComparedRun } from '#shared/types/compare'
 import type { RunBundle } from '#shared/types/run'
+import { dayOf } from '#shared/utils/audit'
 import { MAX_COMPARED, parseRunKey, runKey, runProfile, SERIES_COLORS } from '#shared/utils/compare'
 import { labels } from '~/utils/labels'
 import { runApi } from '~/utils/runUrls'
@@ -27,7 +28,7 @@ export function useCompare() {
     ...commits.data.value.flatMap(c => c.tasks.map(t => ({
       value: runKey({ source: 'git', ref: c.short, task: t.task }),
       title: `${c.message} · ${t.task}`,
-      subtitle: `${c.date.slice(0, 10)} · ${t.status}`,
+      subtitle: `${dayOf(c.date)} · ${t.status}`,
       label: `${c.message} · ${t.task.slice(0, 2)}`,
     }))),
   ])

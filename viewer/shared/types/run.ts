@@ -35,6 +35,8 @@ export interface TaskSummary {
   replans: number
   /** The agents that worked at once (`--parallel`), as far as the log tells; absent in older snapshots. */
   parallel?: number
+  /** In a commit: the git tree of the run's folder, the same for as long as the run did not change. */
+  tree?: string
 }
 
 export interface CommitSummary {

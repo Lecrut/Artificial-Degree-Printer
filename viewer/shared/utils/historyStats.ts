@@ -1,10 +1,14 @@
 import type { CommitSummary, TaskSummary } from '../types/run'
+import { dayOf } from './audit'
 import { EXPERIMENT_NAME } from './experiment'
+import { groupOf, groupsOf, variantOf, variantsOf, type RunVariant } from './taskGroups'
 
 export interface HistoryFilter {
   from: string | null
   to: string | null
+  /** Task groups (`taskGroups.groupOf`): an ablation run counts to its task. */
   tasks: string[]
+  variants: RunVariant[]
   statuses: string[]
 }
 
@@ -13,10 +17,11 @@ export type TrendMetric = 'tokens' | 'tasksDone' | 'llmCalls' | 'failedVerdicts'
 /** Commits in the date range, each with only the tasks and statuses the filter keeps; empty commits drop out. */
 export function filterHistory(commits: CommitSummary[], filter: HistoryFilter): CommitSummary[] {
   return commits
-    .filter(c => (!filter.from || c.date.slice(0, 10) >= filter.from) && (!filter.to || c.date.slice(0, 10) <= filter.to))
+    .filter(c => (!filter.from || dayOf(c.date) >= filter.from) && (!filter.to || dayOf(c.date) <= filter.to))
     .map(c => ({
       ...c,
-      tasks: c.tasks.filter(t => (!filter.tasks.length || filter.tasks.includes(t.task))
+      tasks: c.tasks.filter(t => (!filter.tasks.length || filter.tasks.includes(groupOf(t.task)))
+        && (!filter.variants.length || filter.variants.includes(variantOf(t.task)))
         && (!filter.statuses.length || filter.statuses.includes(t.status))),
     }))
     .filter(c => c.tasks.length)
@@ -76,11 +81,11 @@ export interface TrendPoint {
   status: string
 }
 
-/** The metric of every run of a task (of every run at all without one), oldest first. */
+/** The metric of every run of a task group (of every run at all without one), oldest first. */
 export function trend(commits: CommitSummary[], task: string | null, metric: TrendMetric): TrendPoint[] {
   const oldestFirst = distinctRuns(commits).sort((a, b) => Date.parse(a.commit.date) - Date.parse(b.commit.date))
-  return oldestFirst.filter(({ run }) => !task || run.task === task).map(({ commit: c, run }) => ({
-    label: c.date.slice(5, 10),
+  return oldestFirst.filter(({ run }) => !task || groupOf(run.task) === task).map(({ commit: c, run }) => ({
+    label: dayOf(c.date).slice(5),
     task: run.task,
     own: EXPERIMENT_NAME.test(run.task),
     value: value(run, metric),
@@ -98,7 +103,11 @@ export function statusesOf(commits: CommitSummary[]): string[] {
 }
 
 export function tasksOf(commits: CommitSummary[]): string[] {
-  return [...new Set(commits.flatMap(c => c.tasks.map(t => t.task)))].sort()
+  return groupsOf(commits.flatMap(c => c.tasks.map(t => t.task)))
+}
+
+export function runVariantsOf(commits: CommitSummary[]): RunVariant[] {
+  return variantsOf(commits.flatMap(c => c.tasks.map(t => t.task)))
 }
 
 const TASK_PATH = /^adk\/workspace\/(?:benchmarks|experiments|ablation)\/(?:_evolved_adk_state\/)?([^/]+)\//

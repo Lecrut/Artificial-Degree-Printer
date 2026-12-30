@@ -25,9 +25,18 @@ async function readTitle(source: RunSource, task: string): Promise<string | null
   return typeof title === 'string' ? title.trim().split('\n', 1)[0]! : null
 }
 
+/** The summary from the run's own folder alone. */
+export async function runSummary(source: RunSource, task: string): Promise<TaskSummary> {
+  return summarizeRun(task, await readEvents(source, task), await readTitle(source, task))
+}
+
+/** Filled in from the summary file next to the runs when the run left no events. */
+export async function withLegacy(source: RunSource, summary: TaskSummary): Promise<TaskSummary> {
+  return summary.status === 'NO_EVENTS' ? mergeLegacy(summary, await legacyTask(source, summary.task)) : summary
+}
+
 export async function loadTaskSummary(source: RunSource, task: string): Promise<TaskSummary> {
-  const summary = summarizeRun(task, await readEvents(source, task), await readTitle(source, task))
-  return mergeLegacy(summary, await legacyTask(source, task))
+  return withLegacy(source, await runSummary(source, task))
 }
 
 export async function readFiles(source: RunSource, task: string): Promise<RunFiles> {

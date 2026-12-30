@@ -4,6 +4,8 @@ export const historyLabels = {
   ranges: { 'all': 'wszystko', '3d': '3 dni', '7d': '7 dni', '14d': '14 dni', 'custom': 'zakres dat' },
   dates: 'od – do',
   tasksFilter: 'zadania',
+  variantsFilter: 'wariant',
+  ordinary: 'zwykły przebieg',
   statusFilter: 'statusy',
   kpi: {
     commits: 'commitów z wynikami',
@@ -28,4 +30,5 @@ export const historyLabels = {
   empty: 'Brak commitów z wynikami benchmarków.',
   dialog: { open: 'Otwórz przebieg' },
   own: 'Prace własne',
+  runs: (n: number) => `przebiegów: ${n}`,
 }
