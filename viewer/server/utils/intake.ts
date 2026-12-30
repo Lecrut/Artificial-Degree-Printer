@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import type { Intake, IntakeReport } from '#shared/types/experiment'
 import { intakePath, MAX_INTAKE_BYTES } from '#shared/utils/intake'
 import { parseJson } from '#shared/utils/json'
+import { dropOldIntakes } from './intakeCleanup'
 import { PYTHON } from './launcher'
 import { REPO_ROOT } from './repo'
 
@@ -16,6 +17,7 @@ const CLONE_TIMEOUT_MS = 120_000
 const folderOf = (id: string) => join(REPO_ROOT, INTAKE_DIR, id)
 
 async function newIntake(): Promise<{ id: string, folder: string }> {
+  await dropOldIntakes(join(REPO_ROOT, INTAKE_DIR))
   const id = randomUUID().replace(/-/g, '').slice(0, 12)
   await mkdir(join(folderOf(id), 'project'), { recursive: true })
   return { id, folder: folderOf(id) }
