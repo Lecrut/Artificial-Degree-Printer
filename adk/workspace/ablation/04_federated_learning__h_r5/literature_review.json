@@ -1,0 +1,1118 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Federated Optimization in Heterogeneous Networks",
+   "year": "2018",
+   "key": "li2018federated",
+   "approach": "The paper addresses two key challenges in federated learning: systems heterogeneity (devices with different computational capabilities leading to stragglers) and statistical heterogeneity (non-IID data distributions across devices). The authors propose FedProx, a generalization of FedAvg that makes two critical modifications: (1) tolerating partial work from devices, meaning stragglers are incorporated into aggregation rather than dropped, and (2) adding a proximal term (μ/2)||w - w_t||² to each device's local objective, which penalizes deviations from the current global model and restricts how far local updates can drift. The local solver on each device approximately minimizes h_k(w) = F_k(w) + (μ/2)||w - w^t||² instead of just F_k(w). FedAvg is recovered as a special case when μ=0, the local solver is SGD, and the number of local epochs is fixed across all devices. The paper introduces a novel 'B-local dissimilarity' measure (Definition 3) to quantify statistical heterogeneity and provides convergence guarantees for non-convex objectives under this assumption, including a convergence rate of T=O(1/ε) iterations. The framework allows variable amounts of local computation per device per round, characterized by ε_k^t-inexactness. Experiments span synthetic datasets with controlled heterogeneity (varying parameters τ₁, τ₂) and four real-world federated datasets (MNIST, FEMNIST, Sentiment140, Shakespeare), comparing FedProx against FedAvg across different levels of systems heter",
+   "evaluated_on": "Synthetic datasets with controlled statistical heterogeneity (parameters τ₁ controlling local model diversity, τ₂ controlling data distribution diversity, producing IID and three heterogeneous settings), plus four real federated datasets: MNIST (1,000 devices, 69,035 samples, multinomial logistic regression), FEMNIST (200 devices, 18,345 samples, logistic regression), Sentiment140 (772 devices, 40,783 samples, LSTM classifier), and Shakespeare (143 devices, 517,106 samples, next-character prediction). Compared against FedAvg as baseline. Metrics: training loss, test accuracy, and the B-local dissimilarity measure (variance of gradients). Systems heterogeneity simulated by forcing 0%, 50%, or 90% of selected devices to perform fewer local epochs than the global clock allows. 10 devices selected per round. The μ parameter tuned from {0.001, 0.01, 0.1, 1} per dataset. Number of repetitions is not explicitly stated; random seeds for device selection, stragglers, and mini-batch orders are fixed across runs.",
+   "findings": [
+    {
+     "statement": "FedProx significantly outperforms FedAvg in highly heterogeneous settings, with substantial improvements in both convergence stability and test accuracy.",
+     "quote": "in highly heterogeneous settings, FedProx demonstrates significantly more stable and accurate convergence behavior relative to FedAvg—improving absolute test accuracy by 22% on average"
+    },
+    {
+     "statement": "The paper provides the first convergence guarantees for any federated optimization method with local updating and low device participation under heterogeneous (non-IID) data distributions.",
+     "quote": "Our analysis is the first we are aware of to analyze any federated (i.e., with local-updating schemes and low device participation) optimization method for Problem (1) in heterogeneous settings"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The theoretical convergence guarantees provide only sufficient conditions and do not demonstrate superiority of FedProx over classical distributed SGD; the rates match SGD's asymptotic guarantees but do not improve upon them.",
+     "quote": "our theoretical results do not necessarily demonstrate the superiority of FedProx over distributed SGD; rather, they provide sufficient (but not necessary) conditions for FedProx to converge",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The experimental evaluation does not report the number of independent runs or confidence intervals for the main results, making it unclear whether the reported improvements are statistically robust.",
+     "quote": "For each comparison, we fix the randomly selected devices, the stragglers, and mini-batch orders across all runs",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The device sampling scheme used in experiments (uniform sampling with weighted averaging) differs from the scheme analyzed in the theoretical results, and this discrepancy is noted but its impact on the validity of the guarantees is not fully resolved.",
+     "quote": "While this sampling scheme is not supported by our analysis, we observe similar relative behavior of FedProx vs. FedAvg whether or not it is employed",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    2,
+    1
+   ]
+  },
+  {
+   "title": "Optimisation of federated learning settings under statistical heterogeneity variations",
+   "year": "2024",
+   "key": "suleiman2024optimisation",
+   "approach": "The paper addresses the problem of optimising federated learning (FL) under statistical heterogeneity by empirically comparing four FL aggregation methods — FedAvg, FedProx, FedPer, and SCAFFOLD — across three datasets (MNIST, CIFAR-10, and a Health Care Obesity tabular dataset) under systematically varied levels of IID-ness. The authors propose a novel data partitioning framework that controls two dimensions of skew: label distribution skewness (by assigning each client k unique labels drawn from the full label set) and data quantity skewness (by varying how many samples each client receives relative to a threshold). They quantify overall statistical heterogeneity using the Earth Mover's Distance (EMD) averaged across all client pairs, and classify settings into high, moderate, and low IID categories via elbow-point analysis on EMD vs. F1-score curves. The FL simulation involves 30 total devices with a subset randomly selected as active clients each round; each selected client trains a local model (LeNet-5 for MNIST, MobileNetV2 for CIFAR-10, MLP for Healthcare) for a specified number of local epochs, after which the server aggregates the model parameters. The authors conduct ablation studies varying one parameter at a time — number of active devices, local training epochs, and batch size — while holding all others constant, and report best F1 scores across communication rounds. A supplementary experiment tests the effect of data quantity variance (0%, 50%, 90%) on the best-",
+   "evaluated_on": "Three datasets: MNIST (60,000 train / 10,000 test, 10 classes), CIFAR-10 (50,000 train / 10,000 test, 10 classes, 32×32 colour images), and Health Care Obesity from Kaggle (2,111 rows, 16 variables, 7 classes). Four aggregation methods compared: FedAvg (baseline), FedProx, FedPer, and SCAFFOLD. Primary metric is best F1 score (macro-averaged) over communication rounds. No explicit statement of number of independent repetitions for the main ablation experiments is given; the preliminary EMD validation used 5 trials. Data quantity variance experiments tested 0%, 50%, and 90% levels. FedProx was excluded from CIFAR-10 experiments due to runtime constraints (4.5 hours per run). No standard deviation or confidence intervals are reported in the main result tables.",
+   "findings": [
+    {
+     "statement": "Across all IID settings and datasets, selecting fewer active devices consistently yielded better F1 scores than selecting more, with the gap most pronounced in the low IID setting.",
+     "quote": "When selected at random, across all IID settings and datasets, selecting fewer devices consistently demonstrated better F1 scores than when selecting more active devices"
+    },
+    {
+     "statement": "No single aggregator dominated across all IID levels and datasets; FedAvg frequently performed best in low IID settings, challenging claims that advanced methods like SCAFFOLD or FedProx consistently outperform it under heterogeneity.",
+     "quote": "Moving towards settings of greater statistical heterogeneity, FedAvg often achieved the best scores, which challenges some of the claims of the other aggregators that they would outperform FedAvg in low IID settings"
+    },
+    {
+     "statement": "The optimal number of local training epochs depends on both the IID level and the dataset: more epochs helped in high IID settings but fewer epochs were preferable in moderate and low IID settings for MNIST and Healthcare, while CIFAR-10 consistently benefited from more epochs.",
+     "quote": "In general, it was observed that the optimal number of epochs found for a certain IID setting was influenced by the underlying data distribution"
+    },
+    {
+     "statement": "Smaller batch sizes were preferred in high IID settings, whereas larger batch sizes improved results in low IID settings, with CIFAR-10 being an exception where larger batches always worked best regardless of IID level.",
+     "quote": "Overall, we observed a relationship where a lower batch size is preferred in high IID settings, but a higher batch size is preferred in low IID settings"
+    },
+    {
+     "statement": "The authors' EMD-based metric successfully quantifies degrees of statistical heterogeneity through identifiable elbow points in F1 score vs. EMD curves, enabling classification into high, moderate, and low IID categories.",
+     "quote": "when the EMD is less than 1.2, the F1 scores are high in value and stable. As the EMD becomes larger than 1.2, the F1 scores start to experience a large drop, representing the first ’elbow point"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "FedProx was excluded from CIFAR-10 experiments due to runtime constraints, meaning the comparison of aggregators is incomplete on the most complex image dataset and one cannot assess FedProx's behaviour on harder vision tasks under heterogeneity.",
+     "quote": "a decision was made not to experiment with FedProx on CIFAR-10 due to runtime constraints. In the worst case, a single experiment with FedProx on CIFAR-10 would take 4.5 hours",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The main ablation experiments report only best F1 scores without confidence intervals, standard deviations, or a stated number of independent repetitions, making it difficult to assess whether observed differences between aggregators are statistically significant or attributable to random variation.",
+     "quote": "we built functions to display results in a reproducible way, and also to record the best F1 scores over all communication rounds",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The study uses only label distribution skewness as the primary heterogeneity dimension in its main experiments, excluding data quantity variance, and acknowledges this leaves the interaction between quantity skew and aggregator performance incompletely characterised.",
+     "quote": "we made a decision to only use label distribution as the determinator for data IID in our primary experiments",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The authors note the lack of standardised benchmarks for FL on MNIST and CIFAR-10, making it impossible to verify whether their absolute results are competitive with the broader literature or whether differences reflect methodological choices rather than genuine aggregator properties.",
+     "quote": "An evaluation limitation we found through our study was the lack of standard benchmarks for MNIST and CIFAR-10 FL models in the existing literature",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Kuramoto-FedAvg: Using Synchronization Dynamics to Improve Federated Learning Optimization under Statistical Heterogeneity",
+   "year": "2025",
+   "key": "muhebwa2025kuramotofeda",
+   "approach": "The paper addresses client drift in federated learning under non-IID data distributions, where local gradients diverge in direction from the global gradient, causing slow and unstable convergence. The proposed method, Kuramoto-FedAvg, reframes the standard FedAvg weighted averaging step as a synchronization problem inspired by the Kuramoto model of coupled oscillators. At each communication round, each client computes a local update and sends it to the server. The server defines each client's update as an 'oscillator' by computing its phase angle — the angle between the client's local update vector and the weighted average update direction — in parameter space. A synchronization-driven weight is assigned to each client proportional to the cosine of the phase difference between that client's phase and the mean phase across all clients. Clients whose updates align well with the dominant (global) direction receive higher aggregation weight, while misaligned clients are down-weighted. The global model is then updated via this reweighted average, retaining the simplicity of weighted averaging but adding a coordination mechanism that modulates influence according to directional coherence. No client-to-client communication or auxiliary correction variables are needed. The paper provides two theorems under standard assumptions (smoothness, strong convexity, bounded gradient diversity): Theorem 1 gives the standard FedAvg convergence bound, and Theorem 2 shows that Kuramoto-FedAvg ach",
+   "evaluated_on": "Three standard image classification benchmarks: MNIST, Fashion-MNIST, and CIFAR-10. Models are a 4-layer CNN (MNIST, FMNIST) and a VGGNet-based CNN (CIFAR-10). Data is partitioned across 10 or 20 clients using label-based non-IID sharding with 3, 5, or 10 shards per client to control heterogeneity severity. Training runs for 100 global rounds, 2 local epochs per round, batch size 64, SGD with momentum 0.9, initial LR 0.01 with cosine decay. Baselines are standard FedAvg and SCAFFOLD, evaluated under the same data partitions and training protocols. Metrics are mean test accuracy across clients and variance of training loss across clients. An ablation varies the synchronization strength parameter. The paper does not report the number of independent repetitions or confidence intervals; each configuration appears to be run once.",
+   "findings": [
+    {
+     "statement": "Kuramoto-FedAvg consistently achieves higher mean test accuracy than both FedAvg and SCAFFOLD across all three datasets and all heterogeneity levels, with the largest advantage under severe non-IID conditions on CIFAR-10.",
+     "quote": "Under highly non-IID conditions, the accuracy advantage is more pronounced, with Kuramoto-FedAvg outperforming FedAvg by a notable 10–15% improvement in accuracy on CIFAR-10"
+    },
+    {
+     "statement": "The method achieves substantially lower client-level loss variance during training, indicating faster synchronization and more stable convergence, particularly under extreme heterogeneity.",
+     "quote": "Kuramoto-FedAvg reaches stable variance levels approximately 20 to 40 rounds earlier than both SCAFFOLD and FedAvg, demonstrating substantial improvements in convergence speed and stability"
+    },
+    {
+     "statement": "Even weak synchronization (small coupling strength) provides meaningful improvements over no synchronization, but excessively strong coupling degrades performance, indicating a tuning sensitivity.",
+     "quote": "On CIFAR-10, the best performance (73.3%) is attained with _ 0 =0.005, compared to only 61.42% without synchronization, indicating that even weak alignment significantly mitigates gradient divergence"
+    },
+    {
+     "statement": "The paper proves theoretically that the phase-alignment mechanism reduces the client drift term compared to standard FedAvg under smooth, strongly convex objectives with non-IID data, yielding a tighter convergence bound.",
+     "quote": "Therefore, we can assume that for any target error >0, the number of iterations (or communication rounds with the central server) required by Kuramoto-FedAvg, T_ Kuramoto - FedAvg ( , ), is strictly smaller than that of standard FedAvg"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "No FedProx baseline is included despite FedProx being one of the most widely adopted proximal methods for non-IID federated learning; the comparison is limited to FedAvg and SCAFFOLD, leaving it unclear how Kuramoto-FedAvg fares against proximal regularization approaches.",
+     "quote": "We compare Kuramoto-FedAvg with two baseline approaches. The first is FedAvg , which represents the standard federated optimization strategy. The second is SCAFFOLD",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Straggler handling (client dropout) is not considered in either the algorithm design or the experiments; all clients participate every round, which limits applicability to realistic federated settings where partial participation is the norm.",
+     "quote": "In each round, every client performs 2 local epochs of training with a batch size of 64",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The experiments are limited to image classification with CNN architectures; no results on other model families (e.g., logistic regression, transformers) or tasks (e.g., NLP, tabular data) are provided, which constrains the generality of the claimed advantages.",
+     "quote": "Although our experimental scope is limited to a small number of datasets and client counts, we note that the theoretical guarantees established in Section 4 ensure the generalizability",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "title": "On the Limits of Momentum in Decentralized and Federated Optimization",
+   "year": "2025",
+   "key": "zaccone2025limits",
+   "approach": "The paper studies whether classical (heavy-ball) momentum can guarantee convergence under unbounded statistical heterogeneity in decentralized or federated settings with partial client participation. The authors construct a minimal two-client learning problem with strongly convex quadratic objectives that differ by a heterogeneity constant G. They model the dynamics of FedAvgM (server-side momentum) and FedCM (client-side momentum using server statistics) as discrete-time linear systems under cyclic participation of two clients. They decompose the system's output into a zero-input response (capturing the shared objective, converging exponentially fast) and a zero-state response (driven by heterogeneity as an external input, converging to a periodic limit cycle under constant step-sizes). Under constant step-sizes, they prove the asymptotic error depends linearly on G regardless of the momentum factor. Under polynomially decreasing step-sizes of the form α_t = α/t^β, they prove that any schedule decaying faster than 1/t leads to convergence to a constant depending on initialization and the heterogeneity bound. They further verify the theory numerically on the constructed problem and on CIFAR-10 with CNN and ResNet-20 models, comparing FedAvg and FedCM under cyclic partial participation with 100 clients.",
+   "evaluated_on": "Theoretical numerical experiments on the constructed two-client quadratic problem (Table I and Table II). Deep learning experiments on CIFAR-10 with 100 clients, cyclic participation of 10% per round, using a LeNet-5-like CNN and ResNet-20, averaged over 5 independent runs with standard deviations. Baselines: FedAvg (without momentum) compared against FedCM. Batch normalization replaced by group normalization. Most severe heterogeneity level used. No repetitions or multiple seeds beyond the 5 runs are explicitly discussed for the theoretical experiments.",
+   "findings": [
+    {
+     "statement": "Classical momentum (both FedAvgM and FedCM) does not eliminate the effect of data heterogeneity under cyclic partial client participation; the asymptotic convergence error remains proportional to the heterogeneity bound.",
+     "quote": "momentum does not bring any asymptotic advantage in the convergence rate. This directly implies that algorithms based on classical momentum cannot provide strong theoretical guarantees against statistical heterogeneity"
+    },
+    {
+     "statement": "Decreasing step-sizes faster than 1/t cause convergence to a constant value that depends on both the initialization and the heterogeneity bound, which is detrimental to optimization.",
+     "quote": "any schedule decreasing faster than (1/t ) leads to convergence to a constant value that depends on the initialization and the heterogeneity bound"
+    },
+    {
+     "statement": "On CIFAR-10 deep learning experiments, classical momentum-based FL methods show no substantial improvement over simpler methods without momentum under high heterogeneity and partial participation.",
+     "quote": "classical momentum is ineffective in high heterogeneous decentralized settings with partial participation"
+    },
+    {
+     "statement": "The zero-input response (shared objective) converges exponentially fast while the zero-state response (heterogeneity input) converges to a 2-periodic limit cycle under constant step-sizes, revealing the fundamental decomposition of the convergence limitation.",
+     "quote": "the zero-input response converges exponentially fast (the faster the higher the step-size following Eq. 9), matching the convergence rate of GD"
+    },
+    {
+     "statement": "The only known momentum-based distributed algorithm that circumvents this heterogeneity limitation is the Generalized Heavy-Ball Momentum (GHBM).",
+     "quote": "the only momentum-based algorithm circumventing this limitation is the Generalized Heavy-Ball Momentum"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The theoretical analysis is restricted to a minimal two-client scenario with quadratic objectives, which may not capture the complexity of real federated learning settings with many heterogeneous clients and non-convex models.",
+     "quote": "We study the effect of momentum in heterogeneous settings by considering a minimal setup with two heterogeneous clients",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The deep learning experiments only compare FedAvg with FedCM and do not evaluate FedProx or other proximal methods that are directly relevant to addressing heterogeneity in federated learning.",
+     "quote": "Fig. 1 shows the test accuracy over training rounds of FedAvg and FedCM",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The analysis assumes full-batch gradients without mini-batch sampling variance, which simplifies the problem and may not reflect the noise structure in practical federated learning.",
+     "quote": "we formalize the behavior of both algorithms assuming clients take full-batch gradients (i.e. no additional intra-client variance due to mini-batch sampling",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only cyclic participation is analyzed theoretically, but the authors acknowledge that random participation was studied elsewhere; a unified analysis covering both strategies is absent.",
+     "quote": "Similar experimental findings are reported for the case of random uniform client participation in",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    1
+   ]
+  },
+  {
+   "title": "Rethinking Data Heterogeneity in Federated Learning: Introducing a New Notion and Standard Benchmarks",
+   "year": "2022",
+   "key": "morafah2022rethinking",
+   "approach": "The paper addresses the problem of characterizing and benchmarking data heterogeneity (Non-IID data distribution) in federated learning. The authors argue that conventional Non-IID setups (label skew, Dirichlet-based partitions within a single dataset) are effectively close to IID and do not represent true data heterogeneity. They propose a new notion of heterogeneity based on principal angles between client data subspaces, computed via truncated SVD on per-class data matrices. Each client performs a truncated SVD on its local data to obtain principal vectors that capture the dominant features of the underlying distribution. The principal angle between these subspaces measures dissimilarity: larger (more orthogonal) subspaces indicate greater heterogeneity. Using this measure, they build a proximity matrix over classes, apply agglomerative hierarchical clustering to identify 'super clusters' of semantically similar classes (e.g., animals vs. vehicles in CIFAR-10), and then assign each client data from only one super cluster. They also propose a super-cluster-aware Dirichlet partitioning (SC-Dir) and a multi-dataset MIX-4 benchmark where clients own data from entirely different datasets (CIFAR-10, SVHN, FMNIST, USPS). They evaluate FedAvg, FedProx, SCAFFOLD, FedNova, IFCA, PerFedAvg, LG-FedAvg, CFL, and SOLO under these partitions on CIFAR-10, CIFAR-100, and STL-10.",
+   "evaluated_on": "CIFAR-10 (LeNet-5), CIFAR-100 (ResNet-9), STL-10 (ResNet-9), and MIX-4 (LeNet-5 modified for 40 classes). Compared against FedAvg, FedProx, FedNova, SCAFFOLD, LG-FedAvg, PerFedAvg, IFCA, CFL, and SOLO training. Metrics are top-1 test accuracy averaged over all clients. Three independent trials per configuration. 100 communication rounds with 10 local epochs (batch size 10) for most experiments; MIX-4 uses 50 rounds with 5 local epochs.",
+   "findings": [
+    {
+     "statement": "Conventional Non-IID label-skew partitions are nearly as easy as IID because all clients' data are sub-distributions of a single dataset with high label overlap, so the partition does not create severe heterogeneity.",
+     "quote": "the above-mentioned Non-IID partitions that the prior algorithms has been tested on is more like an IID partition because the data distributions of clients are the sub-distributions of a unique dataset such as CIFAR-10"
+    },
+    {
+     "statement": "The proposed super-cluster-based Non-IID partition produces significantly more severe heterogeneity, as evidenced by lower accuracy and lower feature similarity (CKA) across local models compared to conventional partitions.",
+     "quote": "the C-NIID data partitioning yield accuracy results close to IID data partitioning while our proposed SC-NIID partitioning accuracy results are far less than that of IID"
+    },
+    {
+     "statement": "Under sufficiently severe heterogeneity (SC-Dir), some FL algorithms perform worse than solo training, meaning federation can be detrimental for those clients.",
+     "quote": "except for a few baselines, the accuracy results of other baselines are worse than SOLO training which means that it is not justified for clients to participate in federation under the newly proposed Non-IID setting"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The principal-angle-based heterogeneity measure is validated only through visual agreement with UMAP and CKA on image datasets; no formal statistical test or ground-truth label for 'true heterogeneity level' is provided.",
+     "quote": "This table shows the proximity matrix of four datasets whose UMAP visualization was shown in Fig. 3 (c",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The experiments use only a small number of repetitions (three) and standard deviations are sometimes very large, making it unclear whether the reported rankings between methods are statistically significant.",
+     "quote": "We report the average results performance over three independent trials",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper focuses on proposing a benchmark and does not present a new algorithm or method to actually address the heterogeneity problem, limiting its direct contribution to FL optimization.",
+     "quote": "the right approach to tackling data heterogeneity is a highly non-trivial question on which the FL community has barely scratched the surface",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The MIX-4 benchmark requires preprocessing steps (zero-padding, channel replication) that make datasets artificially compatible with a single architecture, which may not reflect real heterogeneous deployment scenarios.",
+     "quote": "We further zero-pad FMNIST, and USPS images to make them 32 × 32, and repeat them to have 3 channels",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Adaptive and Proximal Federated Optimization for Transferable Network Intrusion Detection",
+   "year": "2026",
+   "key": "salvi2026adaptive",
+   "approach": "The paper addresses cross-class transferability in federated Network Intrusion Detection Systems (NIDS), where each of 11 clients trains on a single attack class (extreme non-IID), and asks whether replacing the FedAvg aggregation rule with adaptive or proximal optimizers improves the number of transferable client pairs. The federated setup simulates 11 clients on the CIC-IDS 2017 dataset, each receiving one attack class and a disjoint partition of benign traffic; training runs for 20 rounds of local SGD followed by server aggregation. The adaptive optimizer applies a single Adam-style step to the sample-weighted average of client weights per round, with moment estimates re-initialized each round, so only the server learning rate controls step size. The proximal optimizer augments each client's loss with a μ-weighted proximal penalty toward the global model and additionally damps each client's contribution toward a reference model at the aggregation level. Ten hyperparameter configurations are swept (five server learning rates for adaptive, five proximal weights for proximal), and two data-balancing strategies—bootstrapping with Gaussian perturbation and SMOTE—are compared. Evaluation uses the TabFIDS transferability metric: a model trained on source client i is transferable to target client j if its class-balanced accuracy on j's data exceeds 70%, and the primary metric is the count of such ordered pairs out of 110. Experiments are run on both a 20% stratified subset and the",
+   "evaluated_on": "CIC-IDS 2017 dataset with 11 attack classes and 78 features, approximately 2.8 million samples, simulated across 11 clients (one per attack class). Compared against FedAvg baseline across 10 hyperparameter configurations (5 adaptive, 5 proximal) and 2 data-balancing strategies (bootstrapping, SMOTE), for 21 total runs on both 20% and 100% data subsets. Primary measure is count of transferable client pairs (out of 110) at >70% class-balanced accuracy threshold; secondary measure is mean accuracy across transferable pairs. Single-seed runs, no repetitions reported.",
+   "findings": [
+    {
+     "statement": "The proximal optimizer with a strong regularization weight achieves the highest number of transferable pairs on the full dataset, outperforming the FedAvg baseline in breadth of cross-class transferability.",
+     "quote": "the proximal optimizer with a strong regularization term yields 48 transferable pairs versus 42 for FedAvg, while the adaptive optimizer with an aggressive server learning rate yields 46 pairs"
+    },
+    {
+     "statement": "SMOTE improves per-pair accuracy but reduces the number of transferable pairs, revealing a depth-versus-breadth trade-off that bootstrapping avoids.",
+     "quote": "SMOTE improves per-pair accuracy over bootstrapping but reduces breadth, revealing a depth-vs-breadth trade-off: high accuracy on a few client pairs versus moderate accuracy across most"
+    },
+    {
+     "statement": "A 20% stratified subset frequently matches or exceeds the full dataset in transferable pair count, suggesting implicit regularization from smaller samples may aid hyperparameter search.",
+     "quote": "We repeatedly observed the 20 % stratified subset matching or exceeding the 100 % dataset on pair count. We attribute this to potential implicit regularization from smaller samples reducing overfitting"
+    },
+    {
+     "statement": "The adaptive optimizer's effectiveness is strongly governed by the server learning rate, with only the most aggressive setting exceeding the FedAvg baseline on the full dataset.",
+     "quote": "For the adaptive optimizer, a larger server learning rate produces larger steps toward the aggregated direction, resulting in better transferability"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All results come from single-seed runs without statistical error bars or confidence intervals, so the observed differences between optimizers cannot be claimed as statistically significant.",
+     "quote": "Our evaluation also rests on single-seed runs over 20 communication rounds, which limits statistical strength",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The optimizers are simplified adaptations rather than canonical FedAdam or FedProx implementations, limiting the generalizability of conclusions to those methods.",
+     "quote": "Our optimizers are simplified adaptations rather than the canonical methods: the adaptive aggregation applies a single Adam step per round over averaged client weights",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The evaluation uses a single accuracy threshold and binary transferability metric that may mask failures on specific attack classes, especially under severe class imbalance.",
+     "quote": "Accuracy averaged over transferable pairs can mask per-class failures on an imbalanced dataset, so per-class F1/precision/recall and confusion matrices could be helpful",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper is evaluated exclusively on one dataset (CIC-IDS 2017) in one federated configuration, so the findings about optimizer superiority may not transfer to other domains, model architectures, or levels of data heterogeneity.",
+     "quote": "evaluate cross-dataset and cross-backbone transferability (e.g., on UNSW-NB15 and CSE-CIC-IDS 2018) as that work and FetFIDS began to explore",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "FedPBS: Proximal-Balanced Scaling Federated Learning Model for Robust Personalized Training for Non-IID Data",
+   "year": "2026",
+   "key": "abounassar2026fedpbs",
+   "approach": "The paper addresses statistical and system heterogeneity in federated learning under non-IID client data distributions. The proposed FedPBS algorithm combines FedProx's proximal regularization with FedBS's batch-size-aware client selection and balanced subtask decomposition. The method operates in communication rounds: (1) the server broadcasts the global model; (2) each client computes local gradient variance to measure data heterogeneity; (3) the server ranks clients using a Stable Update Reweighting (SUR) score that combines variance and importance; (4) clients are split into high-batch (stable, low-variance) and low-batch (unstable, high-variance) groups; (5) stable clients perform standard local SGD training; (6) unstable clients apply FedProx proximal regularization, adding a penalty term that constrains the local model to stay close to the global model; (7) the server aggregates updates using a variance-sensitive soft aggregation technique with temperature-scaled weights. The proximal coefficient for vulnerable clients is adapted based on batch size or data heterogeneity. The framework thus selectively applies proximal correction only where needed rather than uniformly to all clients.",
+   "evaluated_on": "Two benchmark datasets: UCI-HAR (accelerometer/gyroscope data from 30 subjects, 6 activity classes) and CIFAR-10 (60,000 images, 10 classes). Non-IID settings simulated via Dirichlet distribution with concentration parameters ranging from 0.01 to 100 across Q=10 clients. Compared against FedProx, FedBS, FedGA, and MOON. Metrics: classification accuracy and loss curves over communication rounds. Default configuration: 100 communication rounds, learning rate 1e-3, batch size 64, 20 local epochs. The paper does not report the number of repeated runs or confidence intervals. Experiments conducted on a single GPU simulating all clients.",
+   "findings": [
+    {
+     "statement": "The loss trajectories for FedPBS on both datasets are smooth and monotonically decreasing without oscillations or overfitting, indicating stable convergence under heterogeneous conditions.",
+     "quote": "FedPBS clearly begins with a steep descent in loss, remaining near the relatively low bounds without signs of overfitting"
+    },
+    {
+     "statement": "Selective application of proximal correction only to vulnerable clients (high-variance or small-batch) avoids the unnecessary regularization that FedProx applies uniformly, improving optimization efficiency.",
+     "quote": "FedProx approach applies the proximal correction to all clients, even when only a few are updated. This can negatively affect optimization speed and introduce additional regularization"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper does not report the number of repeated experiments, standard deviations, or confidence intervals, making it impossible to assess whether the reported differences between methods are statistically significant.",
+     "quote": "To improve training efficiency, the experiments are conducted on a single GPU, simulating all Q clients in a multi-process environment",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not model or evaluate client dropout or straggler behavior, which is a key challenge mentioned in the problem formulation but absent from the experimental evaluation.",
+     "quote": "FedProx also shares common FL limitations, such as stragglers and client dropouts. However, it remains a widely used approach for improving robustness in heterogeneous FL environments",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "OvA-LP: A Simple and Efficient Framework for Federated Learning on Non-IID Data",
+   "year": "2025",
+   "key": "park2025ovalp",
+   "approach": "The paper addresses client drift in federated fine-tuning (FFT) of foundation models under non-IID data, where local updates diverge and destabilize aggregation. OvA-LP combines three components: (1) a frozen pre-trained ViT encoder on which clients perform linear probing (computing features once and keeping the backbone fixed), (2) replacing the standard softmax classification head with independent one-vs-all (OvA) binary logistic heads that eliminate cross-class coupling responsible for label-skew bias and variance amplification, and (3) a two-stage training schedule where Stage 1 (used in round 1) trains only on positive samples to quickly align classifier weights with class centroids, and Stage 2 (used in all subsequent rounds) introduces negative samples to expand inter-class margins while retaining a fraction of positives as anchors. The authors motivate the design through a bias–variance decomposition of federated gradients, arguing that freezing the encoder bounds feature-skew bias, OvA decoupling removes label-skew bias and cross-class covariance, and the two-stage curriculum controls residual variance. Server-side aggregation is standard FedAvg with 100% client participation, three local epochs per round, AdamW optimizer, learning rate 0.01, weight decay 1e-4, and batch size 50. The per-round cost is nearly independent of encoder size because features are precomputed once.",
+   "evaluated_on": "Primary experiments use CIFAR-100 with 100 clients over 50 rounds, compared with IID accuracy as reference. Non-IID settings include Shard-1, Shard-2, and Dirichlet (α=0.1, β=0.001) partitions. Baselines are FFT-MoE and PFPT, two recent PEFT-based FFT methods, reproduced with their original architectures. Additional evaluations cover five heterogeneity patterns (adding Zipf s=2.0 and k-means feature clustering), three encoder variants (ViT-B/16, ViT-L/16, DINOv2-L/14), TinyImageNet under Dirichlet partitioning, and label-noise robustness against FedAvg, Symmetric CE, Co-teaching, FedCorr, FedNoRo, and FedLTF. Metrics are accuracy trajectories expressed as relative ratio R(t) = Acc_NonIID(t)/Acc_IID(t)×100, final accuracy, convergence rounds (Acc@95), and wall-clock time and communication cost. Results are averaged over five random seeds (0, 42, 777, 1337, 15254). The paper does not report statistical significance tests.",
+   "findings": [
+    {
+     "statement": "OvA-LP retains nearly all of its IID accuracy under extreme non-IID partitions, dramatically outperforming state-of-the-art PEFT baselines that lose most of their accuracy under the same conditions.",
+     "quote": "OvA-LP retains 95.9% of its IID accuracy on CIFAR-100 with 100 clients under shard-1, shard-2, and Bernoulli–Dirichlet (p=0.1, =0.001), whereas FFT-MoE and PFPT retain only 34.5% and 10.1%, respectively"
+    },
+    {
+     "statement": "The ablation study shows a stepwise improvement: encoder freezing alone is insufficient, replacing softmax with OvA heads provides the largest gain, and adding the two-stage training schedule gives further speed and stability benefits.",
+     "quote": "LP-softmax reaches only 56.3% under Non-IID, reflecting limited benefit from encoder freezing alone. Replacing the softmax with independent OvA classifiers stabilizes training and raises performance to 95.4%. Adding the two-stage design enables faster convergence to 95.9%"
+    },
+    {
+     "statement": "Robustness to label noise is substantially better than specialized noise-robust baselines, with OvA-LP experiencing markedly smaller accuracy declines across symmetric and asymmetric noise levels.",
+     "quote": "OvA-LP achieves markedly smaller accuracy declines, surpassing FedLTF and all other reported methods"
+    },
+    {
+     "statement": "The method is robust across five different heterogeneity patterns, three encoder scales, and two datasets, with non-IID accuracy consistently tracking the IID trajectory.",
+     "quote": "across all five settings, the R(t) curves remain aligned with the IID trajectory, and final R(50) values range from 94.9% to 99.7%"
+    },
+    {
+     "statement": "Precomputing encoder features makes the per-round training cost nearly independent of encoder size, yielding very low communication overhead compared to baselines.",
+     "quote": "OvA-LP precomputes encoder features once, making per-round training nearly independent of encoder size and preserving modularity"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments assume full client participation, which is unrealistic in practice; the authors acknowledge that reduced participation exposes a clear limitation that the two-stage strategy alone cannot overcome.",
+     "quote": "all experiments assume full client participation. This choice highlights fast convergence under minimal variance but abstracts away from partial participation, which is common in practice",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The method's robustness depends entirely on the quality of the pre-trained encoder, so it cannot compensate for weak representations and its applicability is limited to domains where suitable foundation models exist.",
+     "quote": "OvA-LP relies heavily on the pretrained encoder: alignment and separation in the encoder’s feature geometry are what reduce feature-skew bias and enable linear probing",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only vision classification benchmarks are evaluated; the method has not been tested on NLP, tabular data, or regression tasks, and no combination with aggregation-level or personalization methods is explored.",
+     "quote": "our study is limited to vision benchmarks and does not yet combine with aggregation or personalization frameworks",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The comparison baselines (FFT-MoE, PFPT) use different encoder architectures than OvA-LP, so the accuracy comparison conflates the effect of the drift-mitigation strategy with the effect of encoder choice and capacity.",
+     "quote": "We preserve the encoders used in the original implementations (e.g., ViT-B/32, ViT-B/16), ensuring faithful reproduction",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "FedPeWS: Personalized Warmup via Subnetworks for Enhanced Heterogeneous Federated Learning",
+   "year": "2024",
+   "key": "tastan2024fedpews",
+   "approach": "The paper addresses the problem of slow convergence and poor final accuracy in federated learning under extreme statistical heterogeneity (non-IID data across clients). The authors propose FedPeWS, which introduces a personalized warmup phase before standard federated optimization begins. During warmup, each client learns a personalized binary mask over hidden-layer neurons, training only a subnetwork (a subset of neurons) of the full model on its local data. Masks are generated from learnable real-valued neuron-level score vectors via a sigmoid function followed by Bernoulli sampling; these are then expanded to the parameter level (all weights of a selected neuron are included). The optimization alternates between two procedures each warmup round: (I) updating the mask score vectors while freezing model weights, using a loss that includes a diversity term to encourage coverage of all neurons across participants, and (II) updating model weights while freezing the mask scores. The straight-through estimator is used to approximate gradients through the discrete Bernoulli sampling step. During warmup, only masked (sparse) parameter updates are communicated to the server; the server aggregates these partial updates. After a pre-specified number of warmup rounds W, participants switch to standard federated optimization (e.g., FedAvg or FedProx) with all parameters communicated. A fixed-mask variant (FedPeWS-Fixed) allows the server to assign deterministic subnetwork partitions whe",
+   "evaluated_on": "Datasets: a custom synthetic 2D-clusters dataset (Synthetic-32K with 32,000 samples and Synthetic-3.2K with 3,200 samples), a CIFAR-10 + MNIST combination (CIFAR-MNIST, 400 train / 200 test samples per class from 20 classes), a PathMNIST + OCTMNIST + TissueMNIST medical combination (21 classes total), and CIFAR-100 (appendix). Number of clients: N = 2, 3, 4 for manual partitions and N ≥ 10 with Dirichlet-based partitioning (α ∈ {0.1, 0.5, 1.0, 2.0, 5.0}). Baselines: FedAvg, FedProx, SCAFFOLD, FedNova, MOON. Measures: test accuracy on the global test set, number of communication rounds to reach a target accuracy. Repetitions: all results averaged over three independent random seeds. Architectures: 5-layer fully-connected network for synthetic data, 4-layer CNN for CIFAR-MNIST and Path-OCT-Tissue MNIST. Execution on NVIDIA RTX A6000 GPUs.",
+   "findings": [
+    {
+     "statement": "FedPeWS dramatically outperforms FedAvg under extreme heterogeneity, converting total failure by FedAvg into strong convergence.",
+     "quote": "FedAvg completely fails by reaching only 58.4± 2.33%, whereas our FedPeWS approach reaches 91.13± 3.55% accuracy by significantly outperforming the base optimizer (FedAvg) with a gain of 32.72%"
+    },
+    {
+     "statement": "FedPeWS reduces the number of communication rounds needed to reach a target accuracy compared to FedAvg and FedProx, and in several settings FedAvg fails to reach the target within the round budget.",
+     "quote": "the conventional FedAvg algorithm does not meet the target accuracy within the T communication rounds"
+    },
+    {
+     "statement": "Existing heterogeneous FL optimizers (FedProx, SCAFFOLD, FedNova, MOON) perform comparably to FedAvg, while FedPeWS applied on top of FedAvg or FedProx achieves clearly superior accuracy on the CIFAR-MNIST and medical image datasets.",
+     "quote": "algorithms such as FedProx, SCAFFOLD, FedNova, and MOON demonstrate performance comparable to FedAvg"
+    },
+    {
+     "statement": "The method is robust across a wide range of diversity-loss weights and warmup proportions, showing low sensitivity to hyperparameter choice.",
+     "quote": "The results indicate that our approach has a low sensitivity to variations in and"
+    },
+    {
+     "statement": "FedPeWS is compatible as a plug-and-play module with other federated optimizers, including FedProx, and improves them as well.",
+     "quote": "our algorithm, when applied on top of FedAvg and FedProx, achieves superior performance"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments are averaged over only three random seeds, which is a very small number for reporting standard deviations and for establishing statistical significance of the observed gains.",
+     "quote": "All results are averaged over three independent runs and the average accuracy is reported on the global test dataset",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Key hyperparameters (number of warmup rounds W and the diversity loss weight) are tuned by grid search rather than by a principled selection method, which the authors acknowledge as a limitation and which may not generalize to unseen settings.",
+     "quote": "While it would be ideal to have a principled method to select these hyperparameters, we use a grid search to tune them, which is currently a limitation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper focuses on the cross-silo setting with very few clients and does not adequately evaluate the method under client dropout or straggler scenarios, which are central to practical federated deployment and to the thesis topic.",
+     "quote": "we mainly focus on the cross-silo FL setting",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "FedSkip: Combatting Statistical Heterogeneity with Federated Skip Aggregation",
+   "year": "2022",
+   "key": "fan2022fedskip",
+   "approach": "FedSkip addresses the problem of statistical heterogeneity (non-IID data) in federated learning by proposing a data-driven alternative to optimization-based methods like FedProx, SCAFFOLD, and MOON. The authors observe that under high heterogeneity (small Dirichlet parameter), client models converge to poor local optima that are close to each other (small drift variance) but far from the global optimum. The key idea is that local training on a single client's narrow data distribution yields worse optima than training across multiple clients' data. FedSkip introduces a periodic 'skip aggregation' mechanism: on rounds where the round number t modulo a pre-defined skip period equals zero, the server skips the usual weighted averaging of client models and instead shuffles all received client models randomly and scatters them to different clients. Each client then continues training from a model that was previously trained on another client's data, giving the local model access to more diverse data without exposing client identities. On the remaining rounds, the server performs standard FedAvg-style weighted averaging. The client-side procedure is identical to FedAvg—receive a model, train for E local epochs on private data, submit the result—so no extra computation or storage is needed on clients. The server-side overhead is only the shuffle-and-scatter operation on skip rounds. The authors provide a convergence theorem under smoothness and strong convexity assumptions, showing t",
+   "evaluated_on": "Datasets: CIFAR-10, CIFAR-100 (split into 10, 50, or 100 clients under Dirichlet-based IID and non-IID partitions with varying concentration parameters), SYNTHETIC (212 clients), FEMNIST (180 clients), SHAKESPEARE (660 clients) from LEAF. Baselines: FedAvg, FedProx, SCAFFOLD, MOON, FedNova, FedDyn. Models: simple CNN for CIFAR-10 and FEMNIST, ResNet-50 for CIFAR-100, two-layer LSTM for SHAKESPEARE, perceptron for SYNTHETIC. Metrics: global test accuracy; number of aggregation times and communication rounds to reach FedAvg's best accuracy. Hyperparameters varied for skip period (3, 5, 7, 10) and Dirichlet parameter. The paper does not report the number of independent runs or confidence intervals; results appear to be single-run. Partial participation of 20% of clients per round is used for larger client settings.",
+   "findings": [
+    {
+     "statement": "FedSkip achieves higher global test accuracy than FedAvg and all optimization-based baselines across all datasets and heterogeneity levels tested, with the relative improvement growing as the number of clients increases.",
+     "quote": "our approach FedSkip significantly outperforms all other approaches with much higher accuracy on all datasets and partition strategies"
+    },
+    {
+     "statement": "In more heterogeneous settings, client models exhibit smaller drift variance (they are closer to each other) yet converge to worse optima, revealing that client drift variance alone is an insufficient indicator of progress and that improving client optima is a separate bottleneck.",
+     "quote": "the more heterogeneous (indicated by the smaller Dirichlet parameter ) the conditions are, the smaller the client drift variance"
+    },
+    {
+     "statement": "FedSkip requires more communication rounds than the fastest-converging baselines to reach FedAvg's best accuracy, but it is the most efficient in terms of the number of true aggregation operations, since each aggregation acts on already-improved client models.",
+     "quote": "in terms of the truly effective aggregation times that are computed by the communication rounds to divide the skip period, our method is the most efficient"
+    },
+    {
+     "statement": "The skip period is a sensitive hyperparameter: too large a skip period degrades performance under high heterogeneity, indicating that model aggregation remains necessary alongside cross-client data access.",
+     "quote": "in more heterogeneous environments, compared to only focusing on accessing more data, the more frequent model aggregation combined with federated skip aggregation is also important"
+    },
+    {
+     "statement": "FedSkip adds no extra computation or storage cost on the client side, unlike FedProx, MOON, FedDyn, and SCAFFOLD which require storing auxiliary variables or performing additional model evaluations.",
+     "quote": "On the client side, FedSkip does not introduce any computation or storing cost compared with FedAvg"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The scatter operation sends full model parameters between clients via the server, which the authors claim preserves privacy at the same level as FedAvg, but the paper does not formally analyze or empirically demonstrate resistance to model inversion or membership inference attacks on the shuffled mo",
+     "quote": "the operation of skipping aggregation and shuffling local models periodically does not break privacy since it happens in the server and each local client do not know where its local model is from",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report results over multiple independent runs with different random seeds or provide standard deviations and confidence intervals, making it unclear whether the reported accuracy differences are statistically robust.",
+     "quote": "Table II shows the Top-1 classification performance of all methods on the test set under the IID scenario",
+     "said_by": "reader"
+    },
+    {
+     "statement": "FedSkip does not address the straggler problem; all clients must submit their models every round for the shuffle-scatter to work, and the paper does not evaluate how the method degrades when some clients drop out, which is a common practical scenario in federated learning.",
+     "quote": "a set of K clients that participate into the training in each round, the initializing model weight",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Depersonalized Federated Learning: Tackling Statistical Heterogeneity by Alternating Stochastic Gradient Descent",
+   "year": "2022",
+   "key": "zhou2022depersonaliz",
+   "approach": "The paper addresses the problem of slow and unstable convergence in federated learning under statistical heterogeneity (non-IID data) and partial client participation. The authors propose FedDeper, which introduces a 'depersonalization' mechanism that maintains two models per client during local training: a personalized model v_i optimized on the local objective, and a globalized model y_i updated via a surrogate loss that includes a regularizer pulling y_i in the opposite direction of v_i relative to the global model. The local update alternates SGD on the original local objective (for v_i) and SGD on the surrogate objective (for y_i), where the surrogate contains a penalty term λ(v_i + y_i − 2x̂)² that trades off variance reduction and convergence acceleration. Between communication rounds, v_i is initialized via a mixing operation with parameter α that partially inherits the previous round's personalized model. The server broadcasts the global model, selected clients perform alternating updates, and the server aggregates the globalized models y_i (not the original local models). The paper provides convergence analysis under standard smoothness, bounded variance, and bounded dissimilarity assumptions, showing sublinear convergence rates for both the global and personalized models.",
+   "evaluated_on": "Datasets: MNIST and CIFAR-10. Models: MLP (2 hidden layers) and CNN. Client scenarios: cross-silo (n=10) and cross-device (n=100) with varying sampling rates. Baselines: FedAvg, FedProx (proximal constant fixed to 1), and SCAFFOLD. Metrics: training loss over communication rounds and testing accuracy at fixed rounds. Non-IID splits are sorted. No explicit mention of number of repetitions or standard deviations.",
+   "findings": [
+    {
+     "statement": "FedDeper achieves significantly higher testing accuracy than FedAvg and FedProx across most configurations and datasets, demonstrating the effectiveness of the depersonalization mechanism.",
+     "quote": "the results shows that the proposed FedDeper has significant advantages over baselines across most cases"
+    },
+    {
+     "statement": "The personalized model produced by FedDeper converges faster than the global model in local testing, validating the theoretical result that personalized models converge around the global optimum.",
+     "quote": "PM converges much faster than GM and baselines experimentally in local testing"
+    },
+    {
+     "statement": "The method has several hyperparameters (penalty λ, mixing rate α, local steps E) whose tuning significantly affects convergence speed and final performance.",
+     "quote": "is limited to the same order of magnitude as the learning rate , and a suitable setting exists to reach the performance upper bound for a particular training environment"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method introduces multiple hyperparameters (penalty, mixing rate, local steps) that require careful tuning, which complicates practical deployment and reproducibility.",
+     "quote": "we modify the operator to move the restriction near a local prediction of the current global model so as to accelerate convergence",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The proximal constant for FedProx is fixed to a single value rather than tuned, which may unfairly disadvantage FedProx in the comparison.",
+     "quote": "the proximal constant in FedProx is fixed to 1",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Experiments are limited to image classification on MNIST and CIFAR-10 with sorted non-IID splits, leaving generalization to other data types and heterogeneity patterns untested.",
+     "quote": "Datasets: MNIST and CIFAR-10 as public datasets are used to train ML models with the FL framework",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Tackling System and Statistical Heterogeneity for Federated Learning with Adaptive Client Sampling",
+   "year": "2021",
+   "key": "luo2021tackling",
+   "approach": "The paper addresses the problem of minimizing wall-clock convergence time in federated learning under joint system heterogeneity (stragglers with different communication delays) and statistical heterogeneity (non-IID, unbalanced data). The core idea is to replace uniform or data-size-proportional client sampling with an optimized, non-uniform sampling distribution q. The authors first derive a new convergence upper bound for FL with arbitrary client sampling probabilities (Theorem 1), showing the bound depends on a term involving sum of p_i^2 * G_i^2 / q_i, where p_i is client data proportion and G_i is gradient bound. They then formulate total wall-clock time minimization as a non-convex problem (Problem P1) that accounts for straggler effects via expected per-round time. Because the objective depends on unknown parameters (G_i, μ), they propose a two-phase Algorithm 2: first estimate parameters by running uniform and weighted sampling until a pre-defined loss threshold, then solve the approximated Problem P3 via a linear search over an auxiliary variable M combined with convex optimization (CVX) for q at each M. A key aggregation rule (Lemma 1) re-weights client updates by 1/q_i to keep the aggregated model unbiased relative to full participation. The paper also derives a closed-form optimal solution for homogeneous systems (Corollary 1) and for the special case μ=0 (Corollary 2), showing that the optimal sampling probability is proportional to p_i*G_i/t_i, characterizing t",
+   "evaluated_on": "Three setups: (1) Hardware prototype with 40 Raspberry Pis, EMNIST dataset (33,036 samples), logistic regression, power-law data distribution, 1-10 classes per device, uniform communication times U(0.187, 7.159)s; (2) Simulation with 100 virtual devices, Synthetic(1,1) dataset (20,509 samples), logistic regression, power-law distribution, exponential communication times; (3) Simulation with 100 devices, MNIST (15,129 samples), CNN (LeNet-5), power-law distribution, 1-6 classes per device, exponential delays. Baselines: full participation, uniform sampling, weighted (data-proportional) sampling, and statistical sampling (Corollary 1). Metrics: wall-clock time to reach target loss, test accuracy vs. wall-clock time, loss vs. number of rounds. Each experiment averaged over 50 independent runs with shared random seeds across schemes for fair comparison.",
+   "findings": [
+    {
+     "statement": "The proposed adaptive client sampling scheme significantly reduces wall-clock convergence time compared to uniform sampling across all three experimental setups, including both convex and non-convex models.",
+     "quote": "our proposed sampling scheme spends around 73% less time than full sampling and uniform sampling and around 66% less time than weighted sampling and statistical sampling for reaching the same target loss"
+    },
+    {
+     "statement": "The method achieves faster test accuracy convergence in wall-clock time, notably outperforming baselines by a large margin on the synthetic dataset.",
+     "quote": "our proposed sampling scheme takes around 70% less time than full sampling and around 46% less time than the other sampling schemes"
+    },
+    {
+     "statement": "The method requires more communication rounds than statistical sampling and full participation, as it optimizes for wall-clock time rather than round count, which is expected and confirmed experimentally.",
+     "quote": "our proposed sampling scheme requires more training rounds for reaching the target loss compared to baseline statistical sampling and full participation schemes"
+    },
+    {
+     "statement": "For the non-convex CNN model, uniform sampling fails to reach the target loss within the tested time budget, highlighting the necessity of careful client sampling design for non-convex objectives.",
+     "quote": "the naive uniform sampling cannot reach the target loss within 900 seconds, indicating the importance of a careful client sampling design"
+    }
+   ],
+   "weaknesses": [],
+   "reported": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    1
+   ]
+  },
+  {
+   "title": "Serverless gossip training of LSTM failure detectors: A matched-protocol comparison with federated, local and centralized learning on NASA C-MAPSS",
+   "year": "2026",
+   "key": "ztrk2026serverless",
+   "approach": "The paper addresses whether serverless ring gossip can match FedAvg for LSTM-based imminent failure detection on turbofan engines, under a controlled matched-protocol comparison. All methods (FedAvg, ring gossip, local-only, centralized) share one implementation, a two-layer LSTM architecture (80,651 parameters), Adam optimizer, initialization, data split, and training budget of 50 rounds. Training engines are randomly assigned to N=10 nodes; in FedAvg the server averages node parameters weighted by sample count, while in ring gossip each node exchanges parameters with its two ring neighbors synchronously after each round. The primary evaluation endpoint scores one terminal window per test engine (93 engines on FD001) rather than all overlapping sliding windows, to avoid statistical dependence. The authors measure positive-class F1 and average precision at a fixed threshold of 0.5, report over five seeds on FD001 and three seeds on FD002–FD004, and use paired sign-flip tests and engine-level bootstrap intervals. Additional experiments simulate 20% message loss, node failure, server outage, lifetime-sorted non-IID partitioning, removal of the cycle-index feature, and scaling from 5 to 40 nodes. The model is a stacked LSTM with dropout; input windows of 50 cycles × 25 features predict whether RUL ≤ 30 cycles.",
+   "evaluated_on": "NASA C-MAPSS turbofan engine benchmark (simulated sensor data), subsets FD001 (100 train engines, 93 test engines), FD002 (260/235), FD003 (100/97), FD004 (249/228). Compared against FedAvg, local-only training, and centralized training. Metrics: positive-class F1, average precision at threshold 0.5; primary endpoint is one terminal window per test engine, secondary is all overlapping windows. Repeated over 5 seeds on FD001 and 3 seeds on FD002–FD004. Additional scenarios: message loss, node failure, server outage, non-IID partition, network sizes 5–40 nodes. No real-world fleet data.",
+   "findings": [
+    {
+     "statement": "Ring gossip matched FedAvg on the primary endpoint for FD001 while transmitting identical total payload without any coordinator, with the difference between them smaller than seed-to-seed variation.",
+     "quote": "gossip reached a terminal-window F1 of 89.6 ± 1.3%, compared with 89.9 ± 1.1% for FedAvg"
+    },
+    {
+     "statement": "Communication consistently and substantially improved performance over isolated local training across all subsets, with the gap widening to 13–28 percentage points on harder subsets.",
+     "quote": "gossip exceeded local-only training on the primary endpoint by 13.3 pp on FD002, 14.1 pp on FD003 and 28.4 pp on FD004"
+    },
+    {
+     "statement": "On the multi-condition FD002 subset, ring gossip was measurably and consistently worse than FedAvg, attributed to slow mixing of the ring topology under heterogeneous data.",
+     "quote": "On FD002, which combines six operating conditions with the largest number of engines, gossip was lower in every seed"
+    },
+    {
+     "statement": "Gossip degraded faster than FedAvg as the network grew larger, because the ring's spectral gap (SLEM) approaches one as the number of nodes increases.",
+     "quote": "from 81.8% at N=5 to 61.2% at N=40, compared with 84.3% to 68.2% for FedAvg"
+    },
+    {
+     "statement": "Simulated faults including message loss, single node failure, and server outage did not appreciably separate the two protocols in terms of accuracy.",
+     "quote": "Neither protocol degraded appreciably under 20% message loss"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments rely on simulated data from a single benchmark; the authors acknowledge that results may not transfer to real industrial fleets with site-specific noise, sensor faults, or label noise.",
+     "quote": "All experiments use simulated C-MAPSS data. The ten-node partitions are constructed rather than observed",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The primary endpoint on FD001 has only 25 positive engines, making it impossible to finely distinguish between strong methods, as a single missed engine shifts recall substantially.",
+     "quote": "With 25 positive terminal windows, one missed engine changes recall by 4 pp",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The non-IID scenario uses a single lifetime-sorted contiguous partition rather than a principled Dirichlet-distribution-based heterogeneity control, limiting how the results generalize to the broader non-IID setting.",
+     "quote": "a non-IID partition in which training engines are sorted by lifetime and assigned to nodes in contiguous blocks",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "title": "Federated Learning for the Design of Parametric Insurance Indices under Heterogeneous Renewable Production Losses",
+   "year": "2026",
+   "key": "niakh2026federated",
+   "approach": "The paper addresses the design of a common parametric insurance index for heterogeneous renewable energy producers whose financial loss data cannot be shared due to confidentiality. Each of N solar producers models their losses locally via a Tweedie GLM with private dispersion parameters, link exponents, and variance exponents. The global objective is a weighted sum of local Tweedie deviances restricted to the triggered region (where the insurance index exceeds the attachment point). The federated protocol is synchronous: the server broadcasts a common coefficient vector, each producer runs E local gradient steps on its empirical risk, and the server aggregates the returned parameter vectors. Three aggregation rules are compared: FedAvg (weighted averaging), FedProx (adding a proximal regularization term μ/2 ‖a − a^(t)‖² to each local objective), and FedOpt (server-side Adam optimizer applied to aggregated client displacements). The paper establishes theoretically that the Lipschitz constants and gradient magnitudes of the local Tweedie objectives scale as 1/φ_i, so naive FedAvg is biased toward producers with stable microclimates (small dispersion). A benchmark ANOR method based on a second-order Taylor approximation is also compared. The framework is embedded in a classical actuarial GLM setting rather than deep learning, with only two covariates (SSRD and DNI forecast errors).",
+   "evaluated_on": "121 large-scale solar farms in Germany over 2012–2022, with an original subset of 50 farms used for comparison with the ANOR method and a progressive pool expansion from 50 to 121 farms. The model has only two covariates. Methods compared: FedAvg, FedProx, FedOpt, and the ANOR approximation-based benchmark. Metrics: global Tweedie deviance (convergence and final value), estimated index coefficients with Monte Carlo standard deviations, runtime, and the Taylor remainder proxy R_k. Results are based on 30 Monte Carlo runs over 200 communication rounds with E=20 local epochs and μ=4.0 for FedProx. No non-IID Dirichlet partitioning of data is used — heterogeneity arises from genuinely different producers with different dispersion parameters and microclimates, not from a controlled Dirichlet split.",
+   "findings": [
+    {
+     "statement": "FedOpt converges substantially faster than FedAvg and FedProx on the fixed pool of 50 farms, reaching a lower final global deviance plateau.",
+     "quote": "FedOpt converges substantially faster than FedAvg and FedProx, reaching a plateau of approximately 2.21 by round 10, compared to approximately 2.24 for the averaging schemes which stabilize around round 75"
+    },
+    {
+     "statement": "FedAvg and FedProx produce nearly identical convergence trajectories and coefficient vectors, meaning the proximal correction does not materially change the outcome under the moderate heterogeneity of this dataset.",
+     "quote": "FedAvg and FedProx follow nearly identical trajectories throughout. This is consistent with the theoretical analysis of Section 3.3: the proximal coefficient"
+    },
+    {
+     "statement": "Federated learning's global deviance decreases monotonically as the pool expands from 50 to 121 farms, while the ANOR approximation-based method becomes entirely non-computable beyond 50 farms.",
+     "quote": "the global Tweedie deviance of all three FL methods decreases monotonically as the pool grows from k=50 to k=121"
+    },
+    {
+     "statement": "Federated learning methods are over 250 times faster than the ANOR approximation-based benchmark, with runtimes of approximately 152–159 seconds versus 21600 seconds.",
+     "quote": "The ANOR method requires 21 , 600 seconds (six hours), representing a factor of over 250× relative to FL"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "FedAvg and FedProx perform almost identically, so the paper does not demonstrate that FedProx's proximal correction provides a meaningful advantage over FedAvg under the studied heterogeneity.",
+     "quote": "FedAvg and FedProx follow nearly identical trajectories throughout. This is consistent with the theoretical analysis of Section 3.3: the proximal coefficient",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The dataset has only two covariates and a very simple model (linear Tweedie GLM with a two-dimensional coefficient vector), which is far from the high-dimensional non-IID settings where FedProx is typically shown to help; generalization to complex models and Dirichlet-partitioned non-IID data is not",
+     "quote": "the weather index is constructed from SSRD and DNI forecast errors only",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The heterogeneity is not controlled via Dirichlet partitioning or synthetic non-IID splits; it arises from naturally different producers, making it impossible to isolate the effect of data heterogeneity degree on method performance.",
+     "quote": "The farms are geographically concentrated in southern Germany, as illustrated in Figure 1",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No client dropout or straggler simulation is performed, leaving the robustness of each method under partial participation untested — a key concern for the thesis topic.",
+     "quote": "the server broadcasts the current global parameter vector",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "Federated Learning with Superquantile Aggregation for Heterogeneous Data",
+   "year": "2021",
+   "key": "pillutla2021federated",
+   "approach": "The paper addresses the problem of statistical heterogeneity in federated learning, where client data distributions are non-IID, causing models trained to minimize average loss to perform poorly on tail clients whose distributions differ from the population average. The proposed framework, called S-FL, replaces the standard average-loss objective with a superquantile-based objective that minimizes the tail mean of per-client losses above a threshold controlled by a parameter alpha. The optimization algorithm interleaves standard federated averaging steps with a differentially private quantile computation step: in each round, the server samples m clients, collaboratively estimates the (1-alpha)-quantile of per-client losses using a hierarchical histogram with discrete Gaussian noise for differential privacy, then filters out clients whose loss falls below this quantile and aggregates only updates from tail clients. For convergence analysis, the authors introduce a near-equivalent algorithm that uses the dual formulation of the superquantile to construct valid subgradients, and they prove convergence rates of O(1/T) in the nonconvex case and O((-T^{2/3}) + 1/T) in the strongly convex case. The framework maintains a family of models for different tail thresholds, allowing test clients to select the model that best suits their needs. The method is implemented using FedAvg-like multiple local steps per communication round, with the additional overhead of quantile estimation.",
+   "evaluated_on": "Two datasets: EMNIST (character recognition, 62 classes, 1790 clients) and Sent140 (sentiment analysis, 2 classes, 877 clients), with heterogeneous client partitions. Models include linear models and neural networks (ConvNet for EMNIST, LSTM for Sent140). Baselines: FedAvg, FedAvg-Sub, FedProx, q-FFL, Tilted-ERM, and AFL. Metrics are 90th percentile misclassification error and mean misclassification error on test clients. Results are averaged over five random seeds with standard deviations reported. A synthetic experiment with Dirichlet-distributed label shifts evaluates end-to-end differential privacy tradeoffs over 5 random runs.",
+   "findings": [
+    {
+     "statement": "The proposed superquantile-based objective consistently achieves lower 90th-percentile error than all baselines on most dataset-model pairs, with the greatest improvements over FedAvg and FedProx on heterogeneous data.",
+     "quote": "FL achieves a 3.3% absolute (12% relative) improvement over any vanilla FL objective on EMNIST-ConvNet. Among the heterogeneity-aware objectives, -FL achieves 1.8% improvement over the next best objective, which is Tilted-ERM"
+    },
+    {
+     "statement": "The method remains competitive on mean (average) error despite optimizing for tail performance, suggesting that improving tail clients does not necessarily sacrifice overall model quality.",
+     "quote": "Perhaps surprisingly, -FL gets the best test error performance on EMNIST-ConvNet and Sent140-Linear. This suggests that the average test distribution is shifted relative to the average training distribution"
+    },
+    {
+     "statement": "Minimizing the superquantile over tail clients is more effective than the worst-case approach of AFL, which aims to minimize the maximum error across all clients and performs poorly on both mean and tail error.",
+     "quote": "AFL achieves the highest error both in terms of 90th percentile and the mean. -FL offers a more nuanced and more effective approach through an averaging of the tail performances rather than the straightforward pessimistic approach"
+    },
+    {
+     "statement": "The method particularly improves performance on data-poor clients (those with few examples), whereas other heterogeneity-aware methods like Tilted-ERM mainly help data-rich clients.",
+     "quote": "FL gives a more significant reduction in misclassification error on data-poor clients, that is clients with little data (<200 examples per client"
+    },
+    {
+     "statement": "Under end-to-end differential privacy on a synthetic task with Dirichlet label shifts, S-FL maintains a privacy-utility tradeoff comparable to FedAvg on mean error while being significantly better on tail error.",
+     "quote": "FL with threshold level =0.5 has a privacy-utility tradeoff within one standard deviation of FedAvg on the mean misclassification error while being 3.1 percentage points better on the tail misclassification error"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method becomes unstable and performs very poorly at aggressive tail thresholds (small alpha), especially when the client cohort size is small, limiting the practical parameter range.",
+     "quote": "We observe that -FL with =0.1 is unstable for Sent140-RNN. This is consistent with Theorem 5, which requires m to be much larger than 1",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The sparse reweighting mechanism means only a fraction of selected clients actually contribute to the model update per round, which could exacerbate the client availability problem in cross-device federated learning settings.",
+     "quote": "the quantile-based filtering of Algorithm 3 implies that only m tail clients contribute their updates to the global model in the absence of noise",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The experiments use only two datasets from the LEAF benchmark suite, and the client heterogeneity arises naturally from user-specific data rather than being controlled via Dirichlet partitioning, making it harder to isolate the effect of data heterogeneity level.",
+     "quote": "Our experiments were implemented in Python using automatic differentiation provided by PyTorch while the data was preprocessed using LEAF",
+     "said_by": "reader"
+    },
+    {
+     "statement": "After model personalization (fine-tuning on local test data), the advantage of S-FL over FedAvg essentially vanishes, raising questions about whether the tail-client improvement is robust in scenarios where personalization is available.",
+     "quote": "after model personalization, both FedAvg and -FL models perform similarly, often within one standard deviation of each other. The mean error is marginally smaller for FedAvg",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Distributed optimization: designed for federated learning",
+   "year": "2025",
+   "key": "guo2025distributed",
+   "approach": "The paper addresses distributed optimization in federated learning under statistical heterogeneity, proposing the Fed-DALD framework built on the augmented Lagrangian technique. The method introduces consensus constraints (x = x_i for centralized, x_i = x_j for decentralized topologies) that couple client parameters to a global or peer parameter. Each client maintains a local augmented Lagrangian combining its local loss, a quadratic penalty on the consensus constraint violation, and a linear term from Lagrange multipliers. The algorithm alternates between an inner loop, where clients solve their local subproblems (using methods like BCPG or proximal gradient steps), and an outer loop, where Lagrange multipliers are updated via dual ascent. The framework supports both centralized (server-mediated) and decentralized (peer-to-peer) communication topologies, formalized through hierarchical networks and coordination sequences. The authors further show that by incorporating proximal relaxation and second-order approximation into the framework, classical methods—Proximal Algorithm, Gradient Descent, SGD, DGD, FedAvg, FedProx, and ADMM variants—all emerge as special cases, providing a unified theoretical perspective. Convergence is proved under convexity of the surrogate function and solvability assumptions, and accelerated variants with inexact inner-loop termination criteria are introduced with guaranteed convergence.",
+   "evaluated_on": "Two experimental settings: (1) IID linear regression on five real-world datasets (Diabetes, California Housing, Wine Quality, Abalone, Combined Cycle Power Plant from scikit-learn/UCI) with three data nodes, comparing DALD against integrated (all-in-one) training via MSE and R². (2) Non-IID binary classification on MNIST (digits 3 vs 7, 12,396 samples) using logistic regression with L1 regularization, comparing FedProx against Fed-DALD-CC and Fed-DALD-DC across client counts from 10 to 1000, with stratified sampling to create class imbalance. Evaluation metrics are classification accuracy (mean and standard deviation) over multiple runs. No explicit mention of the number of independent repetitions or random seeds is given.",
+   "findings": [
+    {
+     "statement": "FedProx degrades significantly as the number of clients increases under non-IID data, with accuracy dropping substantially and standard deviation growing by an order of magnitude, while DALD variants maintain stable performance.",
+     "quote": "As the number of clients increases from n=10 to n=1000, the accuracy of FedProx drops by 10.19% (from 97.40% to 87.21%), whereas DALD-DC exhibits only a 1.93% decrease (from 99.01% to 97.08%"
+    },
+    {
+     "statement": "DALD-DC achieves substantially higher accuracy than FedProx in large-scale heterogeneous settings, with the gap widening as client count grows.",
+     "quote": "DALD-DC achieves an accuracy of 97.08%, representing an 9.87 percentage point improvement over FedProx’s 87.21%"
+    },
+    {
+     "statement": "The DALD framework theoretically unifies FedAvg, FedProx, DGD, and classical optimization methods as special cases, bridging monolithic and distributed optimization paradigms.",
+     "quote": "Theoretically established the downward compatibility of the proposed method, which reduces to multiple classical optimization algorithms under specific conditions, including Proximal Algorithm (PA), Gradient Descent (GD), Stochastic Gradient Descent (SGD), DGD, and consensus-based ADMM variants"
+    },
+    {
+     "statement": "In the IID regression setting, DALD distributed training achieves performance comparable to centralized all-in-one training across all five datasets.",
+     "quote": "Overall, the performances of the two methods are comparable, demonstrating that DALD maintains robustness and consistency in distributed training, achieving stable performance across different nodes and datasets"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The non-IID experimental setup uses only a binary MNIST classification task (digits 3 vs 7) with logistic regression, which is far simpler than modern deep learning models used in practical FL, limiting the generalizability of the claimed advantages.",
+     "quote": "This section constructs a binary classification task based on the MNIST dataset, aiming to distinguish handwritten digits 3 and 7 using a logistic regression model to evaluate algorithm performance",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not report the number of independent experimental repetitions or random seeds used to compute the mean and standard deviation, making it difficult to assess statistical significance of the reported results.",
+     "quote": "TABLE II: Accuracy Mean (%) and Standard Deviation (‱) Across Different Methods",
+     "said_by": "reader"
+    },
+    {
+     "statement": "FedAvg is not included as a baseline comparison despite being the most widely used FL method and the paper's stated motivation, so the empirical evidence for DALD's advantage over the most common approach is missing.",
+     "quote": "existing FL algorithms predominantly adopt centralized paradigms, with Federated Averaging (FedAvg) emerging as the de facto standard due to its simplicity and low communication overhead",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The IID regression experiment uses only three data nodes with evenly distributed data, which does not stress-test the framework under realistic scale or heterogeneity conditions relevant to federated learning.",
+     "quote": "we assume that all data samples D are used for training and are evenly distributed across three data nodes",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  },
+  {
+   "title": "Understanding the Statistical Accuracy-Communication Trade-off in Personalized Federated Learning with Minimax Guarantees",
+   "year": "2024",
+   "key": "yu2024understandin",
+   "approach": "The paper addresses the statistical accuracy–communication trade-off in personalized federated learning (PFL) under data heterogeneity. It studies a widely used PFL formulation (Problem 2) that jointly learns a global model and local personalized models, where each local model is regularized toward the global model with strength λ controlling the personalization degree: small λ means high personalization (near-local training), large λ means high collaboration (near-global training). The authors first derive non-asymptotic statistical convergence rates for the solution of Problem 2 under strong convexity, smoothness, and bounded gradient variance assumptions, showing that the estimation error for each local model depends continuously on λ—smaller λ yields a rate closer to pure local training O(1/n), while larger λ approaches collaborative training O(1/(mn) + R²). They establish minimax optimality of these rates. On the optimization side, they reformulate Problem 2 as a bilevel problem and propose Algorithm 1 (FedCLUP), where each communication round the server broadcasts the global model, clients perform K local gradient steps on their regularized objective (warm-started from the previous iterate), and upload updates to the server for global aggregation. They prove linear convergence of both global and local models, derive communication complexity O(κ_g log(1/ε) + L/μ), and show that higher personalization (smaller λ) reduces communication cost without extra computational over",
+   "evaluated_on": "Synthetic data generated via logistic regression with controllable heterogeneity parameter R, plus real datasets: MNIST, EMNIST, CIFAR-10 (heterogeneity imposed by restricting classes per client), and naturally partitioned Sent140 and CelebA. Models include logistic regression and CNNs with 2, 3, or 5 convolutional layers. Baselines: LocalTrain, GlobalTrain, and pFedMe. Metrics: total error (distance to ground-truth model) on synthetic data; test accuracy and training loss on real data. The paper does not report the number of random seeds or repetitions per experiment.",
+   "findings": [
+    {
+     "statement": "The paper provides the first quantitative characterization of how the personalization degree λ continuously governs a trade-off between statistical accuracy and communication efficiency in PFL, proving that increasing collaboration improves accuracy but costs more communication rounds.",
+     "quote": "increasing personalization reduces communication complexity but comes at the cost of statistical accuracy due to limited information sharing across clients"
+    },
+    {
+     "statement": "The derived statistical rates for the PFL formulation are shown to be minimax optimal, establishing tightness of the analysis for the first time in this setting.",
+     "quote": "To the best of our knowledge, this is the first work to establish minimax-optimality for the solutions of Problem (2"
+    },
+    {
+     "statement": "No fixed personalization degree consistently outperforms others across all error levels, suggesting that adaptive tuning of λ is necessary for communication-efficient federated learning.",
+     "quote": "no fixed personalization degree consistently outperforms others across all error levels. This implies that adaptively adjusting the personalization degree is essential"
+    },
+    {
+     "statement": "Empirically, under low heterogeneity, increasing collaboration (lower personalization) improves test accuracy toward the GlobalTrain level across all datasets and model architectures tested, while under high heterogeneity, higher personalization can simultaneously achieve smaller error and faster co",
+     "quote": "As the personalization degree decreases, the statistical accuracy of FedCLUP and pFedMe transitions from resembling LocalTrain to GlobalTrain"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The theoretical analysis relies on strong convexity and smoothness assumptions that may not hold for the non-convex neural network models (CNNs) used in the experiments, and the paper acknowledges only that results 'generalize' empirically without theoretical guarantee for the non-convex case.",
+     "quote": "the theoretical results, though established under convexity assumptions, generalize to non-convex settings",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report the number of independent runs or random seeds, nor confidence intervals or standard deviations for reported accuracies, making it unclear whether differences between personalization levels are statistically significant.",
+     "quote": "All methods are run until stable convergence, and their test accuracy is reported in Table 2",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The comparison is against pFedMe and the extreme cases LocalTrain and GlobalTrain, but does not include FedAvg or FedProx—algorithms directly relevant to the topic of this thesis—making it hard to position the trade-off relative to those baselines.",
+     "quote": "We compare FedCLUP, under different personalization degrees, with GlobalTrain, LocalTrain and pFedMe",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The heterogeneity in MNIST, EMNIST, and CIFAR-10 is imposed by restricting the number of classes per client rather than using a Dirichlet-based partition, which may produce a qualitatively different non-IID structure than what the thesis considers.",
+     "quote": "they aren’t naturally partitioned datasets. Therefore, following , to impose statistical heterogeneity, we distribute the data across clients in a way that each client only has access to a fixed number of classes",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "FedPCD: Priority-Constrained Federated Aggregation",
+   "year": "2026",
+   "key": "irshaid2026fedpcd",
+   "approach": "The paper addresses unfair performance across clients in federated learning under data heterogeneity, proposing FedPCD (Federated Priority-Constrained Descent). The method treats the standard FedAvg aggregate as the primary optimization direction and individual client update directions as secondary progress constraints. At each communication round, participating clients perform local SGD training and return model updates. The server converts each client update into a pseudo-gradient by dividing by the local learning rate, then forms the primary FedAvg-like direction by aggregating these pseudo-gradients. A convex quadratic program is solved to find the direction closest to the primary aggregate while guaranteeing a minimum inner-product progress threshold τ on each participating client's normalized pseudo-gradient direction. If the FedAvg direction already satisfies all constraints, no correction is applied; otherwise the QP yields a minimal deviation. The resulting direction is rescaled to match the magnitude of the original aggregate. For partial participation, a client history window caches recently observed pseudo-gradients so that absent clients still contribute secondary constraints, though the primary direction is computed only from current participants. The paper proves an O(1/T) convergence rate for the round-averaged squared gradient norm under deterministic full participation with full-batch local steps, and shows convergence to composite multi-stationarity (CMS) u",
+   "evaluated_on": "CIFAR-10 (CNN with 3 conv layers), CIFAR-100 (ResNet18), and Fashion-MNIST (2-layer MLP), with N=100 clients, at 5% and 10% participation rates. Two Dirichlet partitioning schemes: fixed-size Dirichlet (FS-Dir, α ∈ {0.01, 0.1, 1}) and varying-size Dirichlet (VS-Dir, α ∈ {0.1, 1}). CIFAR-10 and CIFAR-100 trained for 500 rounds, Fashion-MNIST for 300 rounds. Compared against 10 baselines: FedAvg, AFL, q-FFL, Ditto, FedMGDA+, FedFV, FedLF, FedHEAL, FedPW, CRAFT. Metrics: mean global accuracy, standard deviation of client accuracies, worst-10% client accuracy, and Jain's fairness index, averaged over 5 seeds. An additional scalability experiment on FEMNIST with up to 3597 clients is reported in Appendix E. Hyperparameter sweeps over τ ∈ {0.005, 0.01, 0.02, 0.05, 0.075, 0.1} with H=10. Number of repetitions is not separately stated beyond the 5 seeds.",
+   "findings": [
+    {
+     "statement": "FedPCD achieves the highest global accuracy across all tested configurations under both fixed-size and varying-size Dirichlet partitioning, and the highest worst-10% client accuracy in nearly all configurations, outperforming ten fairness-aware baselines.",
+     "quote": "FedPCD achieves the best global accuracy in all 18 configurations of Table 1, and the highest worst-10% accuracy in 17 of them"
+    },
+    {
+     "statement": "FedPCD converges substantially faster than both FedAvg and the strongest baseline, reaching FedAvg's final accuracy in as little as 10%–44% of the total communication rounds across settings.",
+     "quote": "It reaches FedAvg’s final accuracy using only 10%–44% of the total communication rounds, and achieves the strongest baseline’s final accuracy earlier in 16 of the 18 configurations"
+    },
+    {
+     "statement": "The method preserves the FedAvg direction when all client-level constraints are already satisfied, introducing no directional correction in that case, so its improvement arises from targeted client protection rather than replacing the global optimization objective.",
+     "quote": "FedPCD introduces no directional correction when the current aggregate already satisfies all the constraints"
+    },
+    {
+     "statement": "A theoretical O(1/T) convergence rate is established for the round-averaged squared gradient norm under deterministic full participation, and convergence to composite multi-stationarity is shown under persistent feasibility and a geometric alignment condition.",
+     "quote": "Theorem 4.1 gives an O (1/T) deterministic nonconvex stationarity rate with fixed admissible local and server learning rates"
+    },
+    {
+     "statement": "The client history mechanism effectively maintains representation of absent clients under low participation rates by caching their recent pseudo-gradients as secondary constraints.",
+     "quote": "With history, the cached minority clients still constrain the program and incorporate them into the optimization step"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper uses a fixed constraint threshold τ across all clients and rounds, which the authors acknowledge may not be optimal when heterogeneity varies.",
+     "quote": "we use a fixed parameter across all secondary constraints, although the observed sensitivity to heterogeneity suggests that an adaptive client- or round-dependent parameter may further improve our gains",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The client history mechanism requires the server to observe each client's individual pseudo-gradient, which is incompatible with secure aggregation protocols commonly deployed in practice.",
+     "quote": "the current history mechanism requires the server to observe each client’s pseudo-gradient individually rather than only their aggregate, limiting applicability to secure aggregation systems",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The theoretical convergence guarantee requires full participation and deterministic full-batch local gradient steps, conditions that do not match the stochastic partial-participation settings used in the experiments.",
+     "quote": "we analyze the convergence behavior of the resulting update with respect to both the global federated objective and the individual client objectives. The analysis follows a standard FL setting with full client participation and a common number K of deterministic",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The experimental scale is limited to 100 clients with one local epoch, and the effect of longer local training on the method's advantage remains unresolved.",
+     "quote": "Our comparisons use N=100 clients and one local epoch. App. D.6 examines FedPCD with up to five local epochs, but the effect of longer local training on its performance relative to the baselines remains open",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "title": "Local Performance vs. Out-of-Distribution Generalization: An Empirical Analysis of Personalized Federated Learning in Heterogeneous Data Environments",
+   "year": "2025",
+   "key": "hussaini2025local",
+   "approach": "The paper addresses the tension in Federated Learning between local model performance on a client's own data distribution and out-of-distribution generalization of the global model under heterogeneous data. The authors identify that FedAvg aggregation can produce client drift, where local optima diverge from the global optimum, and that Personalized FL methods tend to optimize only local accuracy while neglecting generalization. They propose FLIU (Federated Learning with Individualized Updates), a modification of FedAvg that adds a personalization step after aggregation. In FLIU, each client forms a personalized model by taking a linear combination of the aggregated global model and its own locally trained model, weighted by a client-specific factor. The key contribution is an adaptive function for this personalization factor that scales with the client's local dataset size, under the intuition that clients with more data are more robust and need less global knowledge. The evaluation is structured around three stages within each communication round: stage G (global aggregation), stage L1 (right after receiving the personalized global model, before local training), and stage L2 (after local training epochs). Metrics include local accuracy (on each client's own test set), generalization accuracy (on an aggregate dataset from all clients), and a threshold-count metric that measures how many clients exceed a given performance bar. Data heterogeneity is constructed via five scenar",
+   "evaluated_on": "MNIST and CIFAR-10 with 10 and 100 clients, across five data distribution scenarios (IID, PATH, LS, QS, LSQS). Compared against FedAvg, Centralized Local Training (CLT), APFL, and FedFomo. Metrics are local accuracy, generalization accuracy, combined accuracy, and a threshold-count metric. Results are averaged over N=3 repetitions with T=100 rounds. No hyperparameter optimization was performed for any method.",
+   "findings": [
+    {
+     "statement": "FLIU with an adaptive personalization factor consistently performs well across all data environments, balancing local performance and out-of-distribution generalization, and in some cases outperforming FedAvg.",
+     "quote": "FLIU demonstrates robust performance across a range of environments, even in scenarios where FedAvg experiences challenges"
+    },
+    {
+     "statement": "A clear trade-off exists between local performance and generalization: local training improves on-distribution accuracy but degrades generalization to out-of-distribution data.",
+     "quote": "Training solely on local samples during several local epochs greatly improves increase the model’s local performance, but in exchange, decrease its ability to generalize to out-of-distribution data"
+    },
+    {
+     "statement": "FedAvg performs well in moderate Dirichlet-distributed heterogeneity but struggles with extreme label skew in the pathological non-IID setting, where FLIU provides better resilience.",
+     "quote": "Our results suggest that FedAvg demonstrates a distinct enhancement in performance when operating in less extreme label skew environments, as depicted by the Dirichlet distribution and that PATH is not a fair setup for FedAvg"
+    },
+    {
+     "statement": "FedAvg and FLIU reach high accuracy in far fewer rounds than APFL and FedFomo, meaning more clients benefit early from participation in the federation.",
+     "quote": "the average number of rounds required for FedAvg and FLIU to achieve 90% accuracy is three, whereas APFL and FedFomo require seven and fourteen rounds, respectively"
+    },
+    {
+     "statement": "APFL outperforms other methods at 10 clients but loses its advantage when scaling to 100 clients, particularly on CIFAR-10.",
+     "quote": "APFL demonstrates superior performance across almost all metrics in both the MNIST and CIFAR-10 datasets, especially in the three custom-built scenarios"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper does not compare against FedProx, which is a proximal method central to the thesis topic, despite mentioning it in related work.",
+     "quote": "Some FL Methods, e.g., FedProx , introduce proximal terms to stabilize training in the presence of data heterogeneity",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No hyperparameter tuning was conducted for any method including the authors' own, which may disadvantage more complex methods and limit the fairness of the comparison.",
+     "quote": "It is imperative to reiterate that no hyperparameter optimization was conducted, whether for FLIU or the other models",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only three repetitions were used for statistical relevance, and the paper does not discuss confidence intervals or significance testing for the main comparisons between methods.",
+     "quote": "we reproduced our experiments N=3 times for statistical relevance",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The adaptive personalization function is simplistic and the authors acknowledge it may need modification, yet no systematic search over its design space is performed.",
+     "quote": "Regarding FLIU, it seems that our formula (4) could use some modification. For example, we could modify the range of from 0.1 to 0.5",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "Trustworthy Distributed Machine Learning in Cloud-Edge-IoT Systems: A Heterogeneity-Aware Survey of Security, Privacy, and Robustness",
+   "year": "2026",
+   "key": "dang2026trustworthy",
+   "approach": "The paper addresses the problem of trustworthy distributed machine learning (DML) in cloud-edge-IoT systems, treating federated learning (FL) as a high-risk instance. Rather than proposing a novel algorithm, it is a comprehensive survey that systematically organizes the security landscape across statistical, system, and trust heterogeneity dimensions. The authors first define a threat model covering assets, adversaries, and trust boundaries in DML/FL coordination patterns. They then characterize three interacting heterogeneity dimensions—statistical (non-IID data, client drift, fairness disparity), system (device, bandwidth, energy, participation asymmetry), and trust (cross-device, cross-silo, multi-tenant)—and analyze how each affects convergence, attack detectability, and defense reliability. The survey synthesizes attack-defense interactions across poisoning, backdoors, Byzantine manipulation, privacy leakage, model extraction, network/orchestration attacks, and Sybil behavior. Layered defenses are compared: drift-aware optimization (FedProx, SCAFFOLD, FedDyn), robust aggregation (median, Krum, RFA, centered clipping), differential privacy, secure aggregation, homomorphic encryption, secure multiparty computation, TEEs, and watermarking. The paper further provides deployment-specific guidelines mapping IoT domains (industrial, vehicular, healthcare, smart city) to recommended defense portfolios and reporting metrics, and identifies open research directions including heter",
+   "evaluated_on": "This is a survey paper with no original experiments. It synthesizes results from cited works: Li et al. evaluated Byzantine-robust aggregation methods (Krum, GM, AutoGM, Median) on CIFAR-10 under FedSGD and FedAvg with Dirichlet(α=0.1) non-IID partitions against IPM, SF, LF, and ALIE attacks. Zawad et al. studied backdoor attacks under varying data heterogeneity. Alharbi et al. evaluated Centered Clipping on CIFAR-10 with FedAvg under Dirichlet(α=0.5) non-IID with varying attacker counts. Zhang et al. used FLHetBench to evaluate FL algorithms under device heterogeneity. No specific measures, number of repetitions, or original benchmarks are reported by the survey authors themselves.",
+   "findings": [
+    {
+     "statement": "Statistical heterogeneity (non-IID data) fundamentally undermines the reliability of Byzantine-robust aggregation methods because honest client updates become dispersed, making malicious updates harder to distinguish from benign outliers.",
+     "quote": "Robust rules such as median, trimmed mean, Krum, and geometric median are more reliable when benign updates are concentrated; under non-IID data, honest dispersion can reduce attack detectability"
+    },
+    {
+     "statement": "Drift-aware optimization methods such as FedProx and SCAFFOLD directly address non-IID conditions that weaken robustness, but they should be evaluated jointly with adversarial attacks, not only under benign heterogeneous training.",
+     "quote": "In security-sensitive settings, these methods should be evaluated jointly with poisoning and Byzantine attacks, not only under benign non-IID training"
+    },
+    {
+     "statement": "No single defense mechanism provides comprehensive protection; combining defenses introduces non-compositional trade-offs where improvements in one dimension (e.g., privacy) can weaken another (e.g., anomaly detection or utility).",
+     "quote": "No defense provides comprehensive protection, and combining defenses does not necessarily yield additive benefits"
+    },
+    {
+     "statement": "Evaluation of federated learning systems must go beyond average test accuracy to include client-level fairness, attack success rate, convergence behavior, communication overhead, latency, and energy consumption.",
+     "quote": "Average test accuracy is insufficient for trustworthy DML"
+    },
+    {
+     "statement": "Dirichlet partitioning with a concentration parameter is the most widely used approach for simulating non-IID data in FL evaluations, where smaller values produce highly skewed client distributions.",
+     "quote": "Dirichlet partitioning is one of the most widely used approaches for simulating non-IID data"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "As a survey, the paper contributes no original experimental results; all empirical claims are synthesized from other works evaluated on specific datasets (e.g., CIFAR-10) with particular configurations that may not generalize.",
+     "quote": "This survey takes a security-centered view of DML in cloud-edge-IoT systems",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The discussion of drift-aware optimization methods like FedProx is superficial, lacking quantitative comparison or convergence analysis that would directly inform optimization-focused studies.",
+     "quote": "FedProx limits local drift through proximal regularization, SCAFFOLD uses control variates to correct client drift, FedDyn aligns local and global objectives",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper's scope is extremely broad, spanning security, privacy, robustness, fairness, governance, and deployment across many IoT domains, which may prevent deep treatment of any single optimization challenge such as FedProx convergence under Dirichlet heterogeneity.",
+     "quote": "This survey presents a security-centered, heterogeneity-aware roadmap for trustworthy DML, with FL treated as a prominent high-risk case",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The identified gap in existing surveys—limited synthesis of heterogeneity, robustness, privacy, and deployment concerns—means the paper itself cannot provide the kind of focused experimental comparison needed to evaluate specific optimizers like FedProx vs FedAvg.",
+     "quote": "fewer surveys synthesize the interaction among statistical and system heterogeneity, Byzantine and backdoor robustness, privacy mechanisms such as differential privacy and secure aggregation",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  }
+ ],
+ "directions": [
+  {
+   "title": "Adaptacyjne μ w FedProx napierw aczeki dynamicznie reagującego na dryf klientów w warunkach Dirichleta i odpadania",
+   "builds_on": "li2018federated",
+   "gap": "FedProx wymaga sztywnej wartości μ dobranej raz dla całego eksperymentu; li2018federated testuje tylko stałe μ z zakresu {0.001,…,1} i nie bada adaptacji. abounassar2026fedpbs stosuje selektywne μ tylko dla klientów 'wrażliwych' ale bez mechanizmu adaptacji w czasie i nie symuluje odpadania klientów",
+   "proposal": "Zaimplementować FedProx z adaptacyjnym μ: w każdej rundzie serwer oblicza odchylenie średniej ważonej modeli lokalnych od bieżącego modelu globalnego (norma L2 uśredniona lub wariancja gradientów klientów). Jeśli odchylenie przekracza próg, μ jest zwiększane (np. μ_{t+1} = μ_t · γ, γ > 1), a gdy mal",
+   "hypothesis": "Adaptacyjny FedProx osiągnie stabilniejszą zbieżność (niższa wariancja testowej dokładności między powtórzeniami) oraz co najmniej porównywalną średnią dokładnośćtestową w porównaniu z FedAvg i stałym FedProx w warunkach Dirichleta z odpadaniem klientów, szczególnie przy niskim α.",
+   "metric": "Średnia dokładność testowa (test accuracy) na zbiorzetestowym globalnym; wariancja dokładności między powtórzeniami (jako miara stabilności)"
+  },
+  {
+   "title": "FedProx z proksymalną karą asymetryczną wobec odpadających klientów w niejednorodnych podziałach Dirichleta",
+   "builds_on": "li2018federated",
+   "gap": "li2018federated symuluje stragglerów wyłącznie jako klientów wykonujących mniej epok lokalnych, ale nie modeluje pełnego odpadania (dropout), gdzie klient w ogóle nie zwraca modelu w danej rundzie. fan2022fedskip i zhou2022depersonaliz nie adresują odpadania. abounassar2026fedpbs wymienia straggleró",
+   "proposal": "Zaimplementować FedProx (μ ∈ {0.01, 0.1, 1.0}) i FedAvg (μ=0) w symulacji federacyjnej z kontrolowanym odpadaniem: w każdej rundzie losowo wybierany jest podzbiór klientów (np. 20%, 50%, 80% dostępnych), reszta odpada. Dane: wieloklasowa regresja logistyczna na danych syntetycznych (np. 10 klas, 20 ",
+   "hypothesis": "FedProx utrzymania przewagę nad FedAvg w miarę wzrostu odpadania klientów przy niskim α (silna niejednorodność), ponieważ kara proksymalna ogranicza dryf klientów aktywnych i stabilizuje agregację; przy wysokim α (blisko IID) różnice między metodami znikną niezależnie od odpadania.",
+   "metric": "Testowa dokładność na globalnym zbiorze testowym po T rundach; additionally: liczba rund potrzebnych do osiągnięcia zadanego progu dokładności"
+  },
+  {
+   "title": "Wpływ progu Dirichleta i liczby klientów na stabilność zbieżności FedProx vs. FedAvg: analiza wrażliwości z przedziałami ufności",
+   "builds_on": "li2018federated",
+   "gap": "li2018federated nie podaje liczby niezależnych powtórzeń ani przedziałów ufności (dodano w weaknesses). suleiman2024optimisation wykazuje, że brak standaryzowanych benchmarków uniemożliwia porównanie wyników między pracami. morafah2022rethinking pokazuje, że konwencjonalne podziały Non-IID (w tym Di",
+   "proposal": "Przeprowadzić eksperyment porównawczy FedProx (μ=0.1) vs. FedAvg na danych syntetycznych (wieloklasowa regresja logistyczna), wariując systematycznie: (1) parametr Dirichleta α ∈ {0.05, 0.1, 0.5, 1.0, 10.0}, (2) liczbę klientów N ∈ {5, 10, 20, 50}, (3) odpadanie 0% i 50%. Każda konfiguracja powtórzo",
+   "hypothesis": "Istnieje wyraźne ostrze niejednorodności (próg Dirichleta), poniżej którego FedProx statystycznie istotnie przewyższa FedAvg (różnica >0 z 95% CI nie zawierającym zera), a powyżej którego różnice nie są istotne statystycznie; analyze ten próg jako funkcję liczby klientów.",
+   "metric": "Średnia testowa dokładność z 95% przedziałami ufności bootstrap; różnica dokładności FedProx − FedAvg z p-value z testu U Manna-Whitneya"
+  }
+ ],
+ "direction": {
+  "title": "Adaptacyjne μ w FedProx napierw aczeki dynamicznie reagującego na dryf klientów w warunkach Dirichleta i odpadania",
+  "builds_on": "li2018federated",
+  "gap": "FedProx wymaga sztywnej wartości μ dobranej raz dla całego eksperymentu; li2018federated testuje tylko stałe μ z zakresu {0.001,…,1} i nie bada adaptacji. abounassar2026fedpbs stosuje selektywne μ tylko dla klientów 'wrażliwych' ale bez mechanizmu adaptacji w czasie i nie symuluje odpadania klientów",
+  "proposal": "Zaimplementować FedProx z adaptacyjnym μ: w każdej rundzie serwer oblicza odchylenie średniej ważonej modeli lokalnych od bieżącego modelu globalnego (norma L2 uśredniona lub wariancja gradientów klientów). Jeśli odchylenie przekracza próg, μ jest zwiększane (np. μ_{t+1} = μ_t · γ, γ > 1), a gdy mal",
+  "hypothesis": "Adaptacyjny FedProx osiągnie stabilniejszą zbieżność (niższa wariancja testowej dokładności między powtórzeniami) oraz co najmniej porównywalną średnią dokładnośćtestową w porównaniu z FedAvg i stałym FedProx w warunkach Dirichleta z odpadaniem klientów, szczególnie przy niskim α.",
+  "metric": "Średnia dokładność testowa (test accuracy) na zbiorzetestowym globalnym; wariancja dokładności między powtórzeniami (jako miara stabilności)"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "li2018federated",
+    "suleiman2024optimisation"
+   ],
+   "statement": "li2018federated twierdzi, że FedProx znacznie przewyższa FedAvg w środowiskach silnie niejednorodnych (o 22% średnio), natomiast suleiman2024optimisation donosi, że FedAvg często osiągał najlepsze wyniki w ustawieniach niskiego IID (wysokiej niejednorodności), podważając jednolitą przewagę FedProx i",
+   "why": "Róne zbiory danych i modele: li2018federated używa logistic regression i LSTM na MNIST/FEMNIST/Sentiment140, podczas gdy suleiman2024optimisation używa LeNet-5 i MobileNetV2 na MNIST/CIFAR-10/Healthcare. Róne schematy niejednorodności: li2018federated kontroluje B-local dissimilarity przez τ₁/τ₂, su"
+  },
+  {
+   "papers": [
+    "li2018federated",
+    "niakh2026federated"
+   ],
+   "statement": "li2018federated wykazuje istotną przewagę FedProx nad FedAvg w warunkach niejednorodnych, ale niakh2026federated obserwuje, że FedAvg i FedProx mają niemal identyczne trajectory zbieżności i wektory współczynników, co sugeruje, że kara proksymalna nie wnosi istotnej zmiany.",
+   "why": "niakh2026federated używa bardzo prostego modelu (Tweedie GLM z 2 kowariatami) i heterogeniczność wynika z naturalnych różnic produkcji, nie z kontrolowanego podziału Dirichleta; heterogeniczność jest umiarkowana i niskowymiarowa, co może sprawiać, że dryf klientów jest mały i kara proksymalna jest z"
+  },
+  {
+   "papers": [
+    "li2018federated",
+    "zaccone2025limits"
+   ],
+   "statement": "li2018federated dostarcza pierwszych gwarancji zbieżności dla FedProx w środowiskach niejednorodnych z częściowym uczestnictwem, twierdząc, że jest to przełom. zaccone2025limits argumentuje jednak, że classical momentum (i przez rozszerzenie mechanizmy naprawcze oparte na stałych krokach) nie elimin",
+   "why": "zaccone2025limits analizuje minimalny dwuklienntowy problem kwadratowy z pełnym gradientem (full-batch), co eliminuje szum mini-batch i upraszcza dynamikę. li2018federated używa SGD z mini-batchami i więcej niż dwóch klientów, gdzie stochastyczność może maskować asymptotyczny limit cycle identyfikow"
+  },
+  {
+   "papers": [
+    "tastan2024fedpews",
+    "suleiman2024optimisation"
+   ],
+   "statement": "tastan2024fedpews twierdzi, że FedProx, SCAFFOLD, FedNova i MOON osiągają wyniki porównywalne do FedAvg, a prawdziwą przewagę daje dopiero FedPeWS. suleiman2024optimisation nie potwierdza tej obserwacji wprost — ich wyniki są niekonkluzywne (FedAvg czasem wygrywa, czasem przegrywa), ale sugerują, że",
+   "why": "tastan2024fedpews testuje na bardzo specyficznych zbiorach (CIFAR-MNIST, medical) z małą liczbą klientów (2–20), co jest closest do cross-silo setting. suleiman2024optimisation używa standardowych benchmarków (MNIST, CIFAR-10) z 30 klientami i innym scheme podziału IID. Róne architecture i hyperpara"
+  }
+ ]
+}

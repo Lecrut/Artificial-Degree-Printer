@@ -1,0 +1,231 @@
+{
+  "modules": [
+    {
+      "file": "params.py",
+      "purpose": "Contains all research parameters: factor levels, detection thresholds, ensemble sizes, seeds, repetitions, smoke overrides, display labels, and parameter-sweep grids used across every other module.",
+      "depends_on": [],
+      "provides": [
+        "N_CHANNELS",
+        "N_SAMPLES_NORMAL",
+        "ANOMALY_RATE",
+        "N_REPETITIONS",
+        "RANDOM_SEEDS",
+        "Z_SCORE_THRESHOLD",
+        "RSSL_N_SUBSPACES",
+        "RSSL_SUBSPACE_DIM",
+        "RSSL_BOOTSTRAP_FRACTION",
+        "RSSL_CUTOFF_QUANTILE",
+        "ANOMALY_TYPE_LEVELS",
+        "SEVERITY_LEVELS",
+        "RSSL_N_SUBSPACES_GRID",
+        "RSSL_SUBSPACE_DIM_GRID",
+        "RSSL_CUTOFF_QUANTILE_GRID",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Generates synthetic multi-channel physiological telemetry data (4–6 channels with inter-channel correlations from mixed distributions) with injected anomalies of configurable types and severities at known positions.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "generate_dataset(n_channels, n_samples, anomaly_rate, anomaly_type, severity, seed) -> dict"
+      ]
+    },
+    {
+      "file": "baseline_zscore.py",
+      "purpose": "Implements the static univariate Z-score anomaly detector that flags any sample where any channel's absolute Z-score exceeds the configured threshold, serving as the baseline for comparison.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "detect(X, threshold) -> list"
+      ]
+    },
+    {
+      "file": "method_rssl.py",
+      "purpose": "Implements the Random Subspace Learning (RSSL) anomaly detector based on Liu2015: bootstrap sampling of observations combined with random attribute subsets, covariance determinant selection, and Mahalanobis-distance scoring with chi-squared thresholding.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "RSSLDetector",
+        "RSSLDetector.fit(X) -> None",
+        "RSSLDetector.score(X) -> list",
+        "RSSLDetector.predict(X) -> list"
+      ]
+    },
+    {
+      "file": "evaluation.py",
+      "purpose": "Computes anomaly detection metrics (precision, recall, F1) by comparing predicted anomaly labels against ground-truth positions, aggregating over repetitions and seeds.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "evaluate(y_true, y_pred) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Orchestrates the full experiment: for each repetition, seed, anomaly type, and severity level generates data, runs both detectors, evaluates results; additionally sweeps RSSL hyperparameter grids (subspace count, subspace dimension, cutoff quantile) to produce sensitivity analysis results, and writes all rows to tidy results.csv.",
+      "depends_on": [
+        "params.py",
+        "data_generator.py",
+        "baseline_zscore.py",
+        "method_rssl.py",
+        "evaluation.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces all thesis figures: bar charts comparing F1 by anomaly type and severity, box-plots showing variability across repetitions, parameter sensitivity curves, and summary heatmaps.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
+    "thesis_statement": "Komitet detektorów działających w losowych podprzestrzeniach cech (RSSL) wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej (wyższy F1) niż jednowymiarowy detektor oparty na wartości Z, w szczególności dla anomalii korelacyjnych międzykanałowych, przy zachowaniu porównywalnej stabilności między powtórzeniami.",
+    "baseline_comparison": "Statyczny detektor jednowymiarowy oparty na wartości Z (Z-score) z progiem 3σ, stosowany niezależnie do każdego kanału; sample przekraczające próg w dowolnym kanale są flagowane jako anomalne.",
+    "baseline_source": "liu2015random",
+    "parameters": "params.py",
+    "metrics": [
+      "precision",
+      "recall",
+      "f1"
+    ],
+    "hypothesis": {
+      "method": "rssl",
+      "baseline": "zscore",
+      "metric": "f1",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza, zakres badawczy i struktura pracy.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie monitorowania fizjologicznego, problem fałszywych alarmów i przeoczeń, wyzwanie wielokanałowych danych czasowych."
+          },
+          {
+            "title": "Cel pracy i teza",
+            "focus": "Sformułowanie tezy, kryterium sukcesu (F1), zakres eksperymentów i ograniczenia."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i logika wywodu."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w danych wielowymiarowych, ze szczególnym uwzględnieniem metod podprzestrzeniowych i ich ograniczeń w kontekście telemetrii fizjologicznej.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Detekcja anomalii w danych wielowymiarowych",
+            "focus": "Klasyfikacja metod (odległościowe, oparte na gęstości, podprzestrzeniowe), pojęcia myopicity i curse of dimensionality."
+          },
+          {
+            "title": "Metody podprzestrzeniowe",
+            "focus": "Przegląd RSSL (Liu2015), V-GAN, GSAAL, k-NS, Gloss, LocOut — zasady działania, wirtualne porównanie zalet i wad."
+          },
+          {
+            "title": "Detekcja anomalii w telemetrii fizjologicznej",
+            "focus": "Metody stosowane w monitoringu pacjentów (DSTAN-Med, Leger2026, Roy2026), problemy: nieprzewidywalność sygnałów, rzadkie anomalie, wymagania w czasie rzeczywistym."
+          },
+          {
+            "title": "Luki badawcze i kierunki badań",
+            "focus": "Brak walidacji metod podprzestrzeniowych na danych fizjologicznych, potrzeba prostych, interpretowalnych metod bazowych, uzasadnienie wyboru RSSL."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badawcza",
+        "focus": "Opis proponowanego detektora RSSL, metody bazowej Z-score, sposobu generowania danych syntetycznych, protokołu eksperymentu i metryk oceny.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator danych syntetycznych",
+            "focus": "Model generowania wielokanałowej telemetrii: rozkłady składowych, korelacje międzykanałowe, typy anomalii (skok amplitudy, dryf, zmiana korelacji, szum impulsowy) i ich parametry."
+          },
+          {
+            "title": "Detektor bazowy: wartość Z",
+            "focus": "Zasada działania jednowymiarowego detektora Z-score, dobór progu, ograniczenia w wykrywaniu anomalii korelacyjnych."
+          },
+          {
+            "title": "Detektor RSSL: komitet losowych podprzestrzeni",
+            "focus": "Algorytm: bootstrap, losowy wybór atrybutów, determinanta kowariancji, odległość Mahalanobisa, próg chi-kwadrat; parametry i uzasadnienie wyboru."
+          },
+          {
+            "title": "Metryki oceny i protokół eksperymentu",
+            "focus": "Precision, recall, F1; definicje przy znanym położeniu anomalii; liczba powtórzeń, ziarna losowości, warunek determinizmu."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników porównawczych obu detektorów w zależności od typu anomalii, poziomu trudności i wariancji między powtórzeniami.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki dla anomalii typu skok amplitudy",
+            "focus": "Porównanie F1, precision i recall obu detektorów; analiza rozrzutu między powtórzeniami."
+          },
+          {
+            "title": "Wyniki dla anomalii korelacyjnych",
+            "focus": "Kluczowy eksperyment: anomalie widoczne tylko w zmianach współzależności między kanałów; przewaga RSSL nad Z-score."
+          },
+          {
+            "title": "Wyniki dla pozostałych typów anomalii",
+            "focus": "Dryf, szum impulsowy — wyniki uzupełniające obraz odporności metod."
+          },
+          {
+            "title": "Analiza wrażliwości na parametry",
+            "focus": "Wyniki analizy wrażliwości RSSL na liczbę podprzestrzeni, wymiar podprzestrzeni i próg chi-kwadrat; identyfikacja optymalnych zakresów parametrów."
+          },
+          {
+            "title": "Podsumowanie wyników porównawczych",
+            "focus": "Zestawienie głównych wyników, interpretacja w kontekście tezy, odniesienie do literatury."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę, ograniczenia badania, wnioski praktyczne i propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy",
+            "focus": "Czy komitet RSSL osiąga wyższy F1 od detektora Z; w jakim stopniu; dla jakich typów anomalii."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Syntetyczny charakter danych, założenia rozkładów, rozmiar eksperymentu, brak testów na danych klinicznych."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Implementacja online, testy na rzeczywistych zbiorach (MIMIC, PhysioNet), rozszerzenie o metody adaptacyjne."
+          }
+        ]
+      }
+    ]
+  }
+}

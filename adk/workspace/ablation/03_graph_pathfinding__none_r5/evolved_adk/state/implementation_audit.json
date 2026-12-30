@@ -1,0 +1,473 @@
+{
+  "failed": [
+    "parameters.py",
+    "thesis.md#ch1",
+    "thesis.md#ch1.1",
+    "thesis.md#ch1.2",
+    "thesis.md#ch1.3",
+    "thesis.md#ch3",
+    "thesis.md#ch3.1",
+    "thesis.md#ch3.2",
+    "thesis.md#ch3.3",
+    "thesis.md#ch3.4",
+    "thesis.md#ch4",
+    "thesis.md#ch4.1",
+    "thesis.md#ch4.2",
+    "thesis.md#ch4.3",
+    "weighted_astar.py"
+  ],
+  "files": {
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "GRID_SIZE",
+          "OBSTACLE_DENSITY",
+          "SEED"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 49,
+      "fingerprint": "d9c7a13c1095d087af496b6ec19c1f9579a8bd252297d2d2e2311bcc72952ae5",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a seeded `size x size` grid of integers (1 for obstacle, 0 for free) using a local `random.Random` instance seeded with the provided `seed`. Each cell is randomly set to an obstacle if a random float is less than `density`. The first row and the last column are forcibly cleared to ensure they remain traversable.",
+          "search_grid": "Performs Dijkstra's shortest path search on an 8-connected grid with straight step costs of 1.0 and diagonal step costs of sqrt(2). It uses a min-heap priority queue and a `visited` set to process nodes, returning the accumulated path cost and the total count of expanded nodes upon reaching the goal, or `(inf, expanded)` if the goal is unreachable."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "search_grid: the grid boundaries are strictly checked with `0 <= nc < n` (assuming square grids), so any non-square grid input would lead to an IndexError or incorrect boundary logic."
+        ]
+      }
+    },
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "heuristic.py",
+        "weighted_astar.py"
+      ],
+      "tests": [],
+      "errors": [
+        "The arbiter judged the plan and the test right and parameters.py wrong: The interface (as amended in the previous DESIGN attempt) already includes WEIGHT_LEVELS starting at 0.5, but the implementation still has WEIGHT_LEVELS = [1.0, 1.25, 1.5, 2.0, 3.0, 5.0] — missing the 0.5 level that the interfac"
+      ],
+      "parses": true,
+      "lines": 24,
+      "fingerprint": "81f7eecda0877bffe9095c1168de55aef9fbc718f6a447a695e7c7a02108bcb8",
+      "imports": [
+        "from typing import ClassVar"
+      ],
+      "constants": [
+        "OCTILE_SQRT2",
+        "DIAGONAL_COST",
+        "GRID_SIZES",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPEATS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "heuristic.py": {
+      "file": "heuristic.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "parameters.py": [
+          "DIAGONAL_COST"
+        ]
+      },
+      "used_by": [
+        "weighted_astar.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_heuristic.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 9,
+      "fingerprint": "c8d42b38d4cc1f8883c39cab6e7373efb4d6ea59fbb1ce848c5790d73fedc916",
+      "imports": [
+        "from parameters import DIAGONAL_COST"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(pos1: tuple[int, int], pos2: tuple[int, int]) -> float",
+          "docstring": "Return the octile distance between two integer grid positions pos1 and pos2 as a float.",
+          "calls": [
+            "abs",
+            "max",
+            "min"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes two integer grid positions (tuples of two ints) and returns a float representing the octile distance between them. It computes dx and dy as the absolute differences in the x and y components, then returns max(dx, dy) + (DIAGONAL_COST - 1) * min(dx, dy), which is equivalent to the standard octile formula: min(dx, dy) diagonal steps at DIAGONAL_COST each plus abs(dx - dy) cardinal steps at cos"
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 5,
+      "uses": {
+        "parameters.py": [
+          "OCTILE_SQRT2"
+        ],
+        "heuristic.py": [
+          "octile_distance"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "tests/test_weighted_astar.py > test_weight_below_one_raises, line 128: `with pytest.raises(ValueError):` -- test_weight_below_one_raises: failed",
+        "Metric 'optimality_rate' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 116,
+      "fingerprint": "d0b12ea4c438452f558a97d2cc7e3ecefc3f14f0a3449fc772b602dfcfbcf93d",
+      "imports": [
+        "import heapq",
+        "from typing import Optional",
+        "from parameters import OCTILE_SQRT2",
+        "from heuristic import octile_distance"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: tuple[tuple[int, ...], ...], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[Optional[list[tuple[int, int]]], float, int]",
+          "docstring": "Run the Weighted A* algorithm on an 8-connected obstacle grid and return (path, cost, expansions).",
+          "calls": [
+            "ValueError",
+            "closed.add",
+            "float",
+            "g_score.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_distance",
+            "path.append",
+            "path.reverse",
+            "set"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "weighted_astar": "Takes a 2-D int grid, start/goal coordinates, and a weight (>=1.0), validating all inputs before running the search. It performs an 8-connected best-first search using a min-heap ordered by (f, g, insertion_counter), with diagonal moves costing OCTILE_SQRT2 and a no-corner-cutting rule checking both orthogonal neighbors. It returns (path, actual_cost, expansions) where path is the reconstructed ro"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "weighted_astar: the test test_weight_below_one_raises (line 128) fails, suggesting the ValueError for weight < 1.0 is either not raised or not raised as expected despite the code containing the check.",
+          "weighted_astar: with weight > 1.0 the search is greedy and may return a suboptimal path, which would cause the experiment's optimality_rate metric to be exactly 0 in every run if optimality is checked strictly against the optimal cost.",
+          "weighted_astar: when start == goal the function returns expansions=1 but does not actually expand any neighbours, so the expansion count may be semantically inconsistent with the docstring's definition of 'expansions' (every node popped and processed)."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {
+        "core.py": [
+          "generate_obstacle_grid",
+          "search_grid"
+        ],
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "GRID_SIZES",
+          "N_REPEATS",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "WEIGHT_LEVELS"
+        ],
+        "weighted_astar.py": [
+          "weighted_astar"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "Metric 'optimality_rate' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 91,
+      "fingerprint": "1323db6eb338a785e507cd2c57b3ef807bf49e12f08029847f3609d0da886de1",
+      "imports": [
+        "from dataclasses import dataclass",
+        "import itertools",
+        "import numpy as np",
+        "import pandas as pd",
+        "import os",
+        "from core import generate_obstacle_grid, search_grid",
+        "from parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPEATS, SEEDS, SMOKE_OVERRIDES",
+        "from weighted_astar import weighted_astar"
+      ],
+      "constants": [
+        "CSV_COLUMNS",
+        "METRICS"
+      ],
+      "classes": [
+        {
+          "name": "_RunResult",
+          "bases": [],
+          "attributes": [
+            "expansion_ratio: float",
+            "cost_ratio: float",
+            "optimality: float",
+            "astar_expansions: int",
+            "dijkstra_expansions: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Run the full grid-pathfinding experiment and write results to results.csv in the working directory.",
+          "calls": [
+            "_RunResult",
+            "all_astar.extend",
+            "all_dijkstra_exp.extend",
+            "combo_dijkstra_exp.append",
+            "combo_results.append",
+            "config_rows.append",
+            "df.to_csv",
+            "float",
+            "generate_obstacle_grid",
+            "getattr",
+            "itertools.product",
+            "len"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments, returns None, and writes a file named results.csv in the working directory. It iterates over the Cartesian product of GRID_SIZES, DENSITY_LEVELS, and WEIGHT_LEVELS; for each combination it iterates over the first N_REPEATS seeds from SEEDS, generating a grid via generate_obstacle_grid, running Dijkstra via search_grid (which returns cost and expansion count), and then running w"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: cost_ratio in the stored _RunResult is cost_ratio_display (wa_cost / dijkstra_cost), but optimality is decided by wa_own_cost vs dijkstra_cost. If weighted_astar returns a different cost convention (e.g., using its internal h-score or a different diagonal cost), the two cost values d",
+          "run_experiment: The planned interface specifies that optimality_rate_pct (optimality_rate * 100) should appear in the aggregate rows, but the code never computes or writes this metric.",
+          "run_experiment: cost_ratio (wa_own_cost / dijkstra_cost) is computed but then discarded — it is never stored in _RunResult and never aggregated; only cost_ratio_display is stored under the 'cost_ratio' key, meaning the physically meaningful cost ratio is lost and the reported cost_ratio may not refl",
+          "run_experiment: The planned interface says Dijkstra is the baseline and the method column is always 'weighted_astar', but the code also emits rows with method 'dijkstra' for mean_expansions, which is not declared in the plan and may break consumers that filter on method.",
+          "run_experiment: SMOKE_OVERRIDES is imported but never read; the planned interface says patched SMOKE_OVERRIDES values should influence N_REPEATS, yet the code reads parameters.N_REPEATS directly and does not consult SMOKE_OVERRIDES."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 71,
+      "fingerprint": "7d105831e8e508663e86f443f87e394f7fc2d68c40b2b64a2fb8d5eb948a0d79",
+      "imports": [
+        "import os",
+        "from typing import Optional",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd",
+        "import seaborn as sns",
+        "from parameters import LABELS"
+      ],
+      "constants": [
+        "RESULTS_CSV",
+        "FIGURES_DIR",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_DPI"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(setting: str, key: str, dtype: type) -> Optional[float]",
+          "docstring": "Extract *key* from a semicolon-delimited setting string and cast to *dtype*.",
+          "calls": [
+            "dtype",
+            "isinstance",
+            "k.strip",
+            "part.split",
+            "setting.split"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_safe_label",
+          "signature": "_safe_label(key: str) -> str",
+          "docstring": "Return the Polish label for *key*, falling back to a cleaned identifier.",
+          "calls": [
+            "LABELS.get",
+            "key.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_make_line_plot",
+          "signature": "_make_line_plot(data: pd.DataFrame, x_col: str, y_col: str, hue_col: Optional[str], filename: str) -> None",
+          "docstring": "Create a grouped line chart with error bars and save it as PNG.",
+          "calls": [
+            "_safe_label",
+            "data[(data['metric'] == y_col) & data[x_col].notna()].copy",
+            "data[x_col].notna",
+            "os.path.join",
+            "plot_data[hue_col].notna",
+            "plot_data[plot_data[hue_col].notna()].copy",
+            "plt.legend",
+            "plt.savefig",
+            "plt.tight_layout",
+            "plt.xlabel",
+            "plt.ylabel",
+            "print"
+          ],
+          "raises": []
+        },
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read results.csv and write four thesis figures into the figures/ directory.",
+          "calls": [
+            "FileNotFoundError",
+            "_make_line_plot",
+            "_parse_setting",
+            "_safe_label",
+            "df.apply",
+            "df['setting'].apply",
+            "df['setting'].astype",
+            "df['setting'].astype(str).str.len",
+            "df['setting'].notna",
+            "df[df['setting'].notna() & (df['setting'].astype(str).str.le",
+            "os.makedirs",
+            "os.path.exists"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_parse_setting": "Takes a semicolon-delimited setting string, a key name, and a target dtype; splits on ';' then on '=' to find the matching key-value pair, casts the value to dtype, and returns it as a float or None if the key is absent or casting fails. Returns None for non-string input or on ValueError/TypeError during casting.",
+          "_safe_label": "Looks up a Polish-language label for the given key in the LABELS dictionary imported from parameters.py; if the key is not found, it returns the key with underscores replaced by spaces as a fallback identifier.",
+          "_make_line_plot": "Filters the tidy DataFrame to rows matching the requested metric, draws a seaborn lineplot with mean estimator and standard-deviation error bars (grouped by hue_col if provided), sets Polish axis labels via _safe_label, saves the figure as PNG at 300 DPI into FIGURES_DIR, and prints a warning and returns early if the filtered data is empty. The matplotlib figure is not closed inside this function ",
+          "create_figures": "Reads results.csv from disk (raising FileNotFoundError if absent), parses density, grid_size, and weight from the semicolon-delimited setting column using _parse_setting, constructs an algorithm label column combining method and weight, then delegates to _make_line_plot four times to produce expansion_ratio_vs_density, cost_ratio_vs_weight, optimality_rate_vs_weight, and grid_size_effect PNGs into"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "_make_line_plot: never sets a figure title, while the planned interface describes titled figures; also never closes its own matplotlib figure, leaving cleanup to the caller (create_figures does call plt.close('all')).",
+          "create_figures: the planned interface says the figure titles should use Polish-language words from LABELS, but no plt.title() is ever called, so figures have no titles.",
+          "_make_line_plot: when hue_col is provided, sns.lineplot is called but plt.legend() is invoked unconditionally outside the hue branch, which may produce an empty or misleading legend when hue_col is None.",
+          "create_figures: the planned interface says 'If a particular metric or method is absent from the data the corresponding figure is skipped with a warning printed to stdout' — this is handled by _make_line_plot, which prints a warning and returns, so a caller relying on all four files existing will fin",
+          "_parse_setting: when dtype is int, passing a float string like '50.0' will raise ValueError and silently return None rather than truncating, which could cause missing data points for grid_size."
+        ]
+      }
+    }
+  }
+}

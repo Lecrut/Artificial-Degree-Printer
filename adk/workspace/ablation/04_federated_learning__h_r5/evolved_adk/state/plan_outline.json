@@ -1,0 +1,231 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository of every research constant: number of clients, rounds, repetitions, seeds, Dirichlet levels, straggler rate, learning rates, proximal mu values, adaptive gamma/decay/threshold, factor levels, smoke overrides, and display labels.",
+      "depends_on": [],
+      "provides": [
+        "N_CLIENTS",
+        "N_ROUNDS",
+        "N_REPS",
+        "SEEDS",
+        "DIRICHLET_ALPHA_LEVELS",
+        "STRAGGLER_RATE",
+        "FRACTION_SELECTED",
+        "LOCAL_EPOCHS",
+        "LOCAL_LR",
+        "N_CLASSES",
+        "N_FEATURES",
+        "N_SAMPLES_PER_CLASS",
+        "TEST_FRACTION",
+        "MU_FEDPROX_VALUE",
+        "ADAPTIVE_MU_INIT",
+        "ADAPTIVE_MU_GAMMA",
+        "ADAPTIVE_MU_DECAY",
+        "ADAPTIVE_MU_THRESHOLD",
+        "ADAPTIVE_MU_MIN",
+        "ADAPTIVE_MU_MAX",
+        "METHOD_LEVELS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "SMOKE_N_ROUNDS",
+        "SMOKE_N_REPS",
+        "SMOKE_SEEDS",
+        "SMOKE_N_CLIENTS"
+      ]
+    },
+    {
+      "file": "data_partition.py",
+      "purpose": "Generate synthetic multiclass logistic-regression data and partition it across clients using a Dirichlet distribution with configurable concentration parameter, plus create a global test set.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_synthetic_data(n_classes, n_features, n_samples_per_class, seed) -> tuple",
+        "dirichlet_partition(X, y, n_clients, alpha, seed) -> list",
+        "create_global_test_set(X, y, test_fraction, seed) -> tuple"
+      ]
+    },
+    {
+      "file": "client_trainer.py",
+      "purpose": "Implement local training for a single client: standard SGD for FedAvg and proximal SGD with adaptive mu penalty for FedProx variants on multinomial logistic regression.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "local_train_fedavg(weights, X_client, y_client, n_epochs, lr, seed) -> tuple",
+        "local_train_fedprox(weights, global_weights, X_client, y_client, n_epochs, lr, mu, seed) -> tuple",
+        "compute_accuracy(weights, X, y) -> float"
+      ]
+    },
+    {
+      "file": "adaptive_mu.py",
+      "purpose": "Compute the adaptive proximal coefficient mu for FedProx: measure the weighted L2 deviation of client models from the global model and adjust mu multiplicatively (increase on high drift, decrease on low drift) within bounds.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "compute_deviation(global_weights, client_weights_list, client_samples) -> float",
+        "update_mu(current_mu, deviation, threshold, gamma, decay, mu_min, mu_max) -> float"
+      ]
+    },
+    {
+      "file": "server.py",
+      "purpose": "Simulate the federated server: select a random subset of clients each round (fraction_selected), drop a configurable fraction as stragglers, aggregate local models via sample-weighted averaging by mapping each entry of client_models to its client index in client_indices (not by positional correspondence), guard against zero total samples, and return (new_global_weights, client_n_samples).",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "select_clients(n_clients, fraction_selected, seed) -> list",
+        "apply_stragglers(selected, straggler_rate, seed) -> list",
+        "aggregate(client_models, client_indices, client_data, global_weights) -> tuple"
+      ]
+    },
+    {
+      "file": "federated_loop.py",
+      "purpose": "Orchestrate the full federated experiment for one method and one Dirichlet alpha level: initialise data partition using create_global_test_set with rep_seed for both training/test split, run the communication loop calling client training and server aggregation each round, and return per-round accuracy history as a dict with keys 'method', 'alpha', 'final_acc', and 'accuracy_history'.",
+      "depends_on": [
+        "parameters.py",
+        "data_partition.py",
+        "client_trainer.py",
+        "server.py",
+        "adaptive_mu.py"
+      ],
+      "provides": [
+        "run_federated(method, alpha, rep_seed) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint: iterate over all factor combinations (method × Dirichlet alpha × repetition seeds) using exactly the METHOD_LEVELS and DIRICHLET_ALPHA_LEVELS from parameters, invoke the federated loop for each, collect only final_acc into results.csv with the two declared metrics (test_accuracy, accuracy_variance) — no accuracy_vs_round metric — with consistent setting keys in 'alpha=level' and 'method=level' format, and an aggregate row (empty setting) per method and metric; use SMOKE_SEEDS when SMOKE_OVERRIDES is non-empty.",
+      "depends_on": [
+        "parameters.py",
+        "federated_loop.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv after the experiment and produce publication-quality figures into figures/: accuracy-vs-round curves with confidence bands per method and Dirichlet level, plus a bar chart comparing mean accuracy and inter-rep variance across methods.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx vs. FedAvg",
+    "thesis_statement": "Adaptacyjny FedProx (z dynamicznie adjustowanym współczynnikiem proksymalnym μ) osiągnie istotnie niższą wariancję dokładności testowej między powtórzeniami oraz co najmniej porównywalną średnią dokładność testową w porównaniu z FedAvg i stałym FedProx w warunkach niejednorodności Dirichleta (α=0.1) z odpadaniem klientów.",
+    "baseline_comparison": "FedAvg (standardowa federacyjna średnia ważona bez regularyzacji proksymalnej, μ=0) — ten sam podział danych, ci sami klienci, ta sama liczba rund i odpadanie",
+    "baseline_source": "li2018federated",
+    "parameters": "parameters.py",
+    "metrics": [
+      "test_accuracy",
+      "accuracy_variance"
+    ],
+    "hypothesis": {
+      "method": "adaptive_fedprox",
+      "baseline": "fedavg",
+      "metric": "accuracy_variance",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu optymalizacji sfederowanej pod niejednorodnością danych, cel artykułu, teza i kryterium sukcesu, zakres i strukturа pracy.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Wyzwania uczenia sfederowanego: niejednorodność statystyczna (Dirichlet), odpadający klienci (stragglers), potrzeba stabilnej optymalizacji."
+          },
+          {
+            "title": "Cel, teza i zakres pracy",
+            "focus": "Formułacja tezy: adaptacyjny FedProx achieves lower accuracy variance and comparable mean accuracy vs FedAvg; kryterium sukcesu; ograniczenia eksperymentu (syntetyczne dane, logistyczna regresja)."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy w dziedzinie optymalizacji sfederowanej pod niejednorodnością: FedAvg, FedProx, adaptacyjne μ, metody z 2023–2026, luki badawcze.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Podstawowe metody uczenia sfederowanego",
+            "focus": "FedAvg i FedProx (li2018federated), dowody zbieżności, problem dryfu klientów, porównanie z SCAFFOLD i innymi."
+          },
+          {
+            "title": "Adaptacyjne i proksymalne warianty FedProx",
+            "focus": "FedPBS (abounassar2026fedpbs), selektywne μ, adaptive proximal (salvi2026adaptive), analiza limitów momentum (zaccone2025limits), nowsze metody (park2025ovalp, irshaid2026fedpcd)."
+          },
+          {
+            "title": "Niejednorodność danych — pomiar i symulacja",
+            "focus": "Podział Dirichleta (morafah2022rethinking), EMD (suleiman2024optimisation), problem stragglerów (luo2021tackling), wnioski dla projektu."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis obu algorytmów (FedAvg, adaptacyjny FedProx), symulacja federacji, generowanie danych, podział Dirichleta, odpadanie klientów, metryki i protokół eksperymentu.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model i algorytmy optymalizacji",
+            "focus": "Multinomial logistic regression, FedAvg (weighted averaging), FedProx (proximal term μ/2‖w−w_t‖²), mechanizm adaptacji μ: pomiar odchylenia, mnożnik γ/drop, progi i ograniczenia."
+          },
+          {
+            "title": "Symulacja środowiska federacyjnego",
+            "focus": "Generowanie syntetycznych danych, podział Dirichleta (α=0.1 i 1.0), selekcja klientów, symulacja stragglerów, agregacja, pętla komunikacyjna."
+          },
+          {
+            "title": "Metryki i protokół eksperymentu",
+            "focus": "Test accuracy per round, wariancja między powtórzeniami jako miara stabilności, liczba powtórzeń i ziaren, warunki eksperymentu, ograniczenia czasowe."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Przeprowadzenie eksperymentu, prezentacja wyników na wykresach i w tabelach, analiza porównawcza FedAvg vs stały FedProx vs adaptacyjny FedProx.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Przebieg eksperymentu i konfiguracja",
+            "focus": "Wartości parametrów, liczba rund, powtórzeń, poziomów niejednorodności, odpadanie klientów; weryfikacja powtarzalności."
+          },
+          {
+            "title": "Wyniki zbieżności i dokładności",
+            "focus": "Końcowa dokładność testowa per metoda i per poziom Dirichleta, wpływ niejednorodności danych, porównanie średnich dokładności między metodami."
+          },
+          {
+            "title": "Stabilność i wariantność między powtórzeniami",
+            "focus": "Wariancja dokładności między seedami per metoda, analiza odporności na stragglerów, dyskusja adaptacji μ vs stałe μ."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę, interpretacja wyników w kontekście literatury, ograniczenia, kierunki dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy adaptacyjny FedProx spełnia kryterium sukcesu (niższa wariancja, porównywalna średnia dokładność); porównanie z wynikami literatury."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia modelu i danych syntetycznych, skalowanie do większej liczby klientów, rozszerzenie o inne architektury, badanie adaptacji per klient."
+          }
+        ]
+      }
+    ]
+  }
+}

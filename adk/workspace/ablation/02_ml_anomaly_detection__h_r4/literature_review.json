@@ -1,0 +1,659 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Random Subspace Learning Approach to High-Dimensional Outliers Detection",
+   "year": "2015",
+   "key": "liu2015random",
+   "approach": "The paper addresses outlier detection in both high-dimensional low-sample-size (HDLSS) and low-dimensional high-sample-size (LDHSS) datasets, motivated by the computational intractability of the classical Minimum Covariance Determinant (MCD) algorithm when p approaches or exceeds n (O(p³) complexity for matrix inversion and determinant computation). The proposed method, called Random Subspace Learning (RSSL) for Outlier Detection, combines bootstrap sampling of observations (instance-bagging) with random selection of variable subsets (attribute-bagging), similar to the RSSL ensemble framework of Ho (1998). For each of B bootstrap resamples, d variables are randomly selected without replacement (d < p, and d < n), forming a low-dimensional subspace. The covariance matrix determinant is computed within each subspace. In the LDHSS case (p < n), the subsample with the smallest covariance determinant is selected, yielding robust location and scatter estimators, from which Mahalanobis distances are computed for all observations; observations exceeding the chi-squared quantile cutoff (at 5% or 10%) are flagged as outliers. In the HDLSS case (p ≥ n), instead of selecting only the single best subsample, a variable-selection voting procedure is used: the k bootstrap subsamples with smallest determinants are retained (k chosen empirically as roughly the first 30–80% of B), variable frequencies across those subspaces are counted, and the most frequently appearing variables (up to m dimen",
+   "evaluated_on": "Simulated data generated from ε-contaminated multivariate Gaussian distributions with AR-type covariance structure. Low-dimensional settings: p ∈ {30, 40, 50, 60, 70}, n = 1500. High-dimensional settings: p ∈ {1000, 2000, 3000, 4000, 5000}, n = 100. Contamination rates ε ∈ {0.05, 0.10, 0.15}, with two scatter contamination levels γ = 5 (easy) and γ = 2 (hard). Compared against PCOut and PCDist (PCA-based methods from the rrcovHD R package). Measure is average test error (AVE) using zero-one loss. R = 200 replications per combination of parameters per algorithm. No real-world datasets are used. No comparison with one-class SVM or other ML-based methods is presented experimentally.",
+   "findings": [
+    {
+     "statement": "The RSSL method achieves high outlier detection accuracy in both low- and high-dimensional settings, typically outperforming PCA-based methods PCOut and PCDist under the simulated contamination model.",
+     "quote": "the outliers are scattered widely and shifted far from normal, the RSSL with 1- equals 95% and 90% perform consistently very well, typically outperforming the competition"
+    },
+    {
+     "statement": "In high-dimensional settings with n=100 and p up to 5000, the method maintains consistent detection rates across all tested dimensionalities when contamination is far from the mean.",
+     "quote": "With 1- =95% chi-squared cut-off, when , =5, 96% to 98% of outliers can be detected constantly among all simulated high dimensions"
+    },
+    {
+     "statement": "The bootstrap-based subsampling naturally excludes most outliers, producing small covariance determinants for the majority of resamples, which supports the theoretical conjecture about robustness.",
+     "quote": "the overwhelming majority of samples lead to determinants that are small as evidenced by the heavy right skewness with concentration around zero"
+    },
+    {
+     "statement": "The method avoids the O(p³) computational bottleneck of full MCD by computing determinants only in low-dimensional random subspaces, making it feasible for dimensionalities where MCD and even regularized MCD are computationally untenable.",
+     "quote": "our method does not require the computationally expensive calculations of determinants and Mahalanobis distances at each step"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method relies entirely on simulated Gaussian data with a specific contamination model; no real-world or domain-specific datasets (e.g., physiological signals) are tested, leaving applicability to non-Gaussian or real telemetry data unverified.",
+     "quote": "We are currently seeking out interesting real life datasets on which to apply our method",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The method assumes multivariate Gaussianity of the clean data, which is a strong assumption unlikely to hold for many real signals such as physiological telemetry; the authors acknowledge this limitation but provide no extension.",
+     "quote": "We also plan to extend our method beyond settings where the underlying distribution is Gaussian",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The key hyperparameter k (the fraction of bootstrap samples retained before variable selection) is chosen empirically without a principled or data-driven selection procedure, introducing an arbitrary tuning step.",
+     "quote": "Here, we choose k to be the number of roughly the first 30% to 80% of B bootstrap samples",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The comparison is limited to two PCA-based methods (PCOut and PCDist); no comparison with other modern outlier detection methods such as isolation forests, one-class SVM (discussed in the paper but not experimentally evaluated), or ensemble methods is provided.",
+     "quote": "We compare our algorithm to existing PCA based algorithms PCOut and PCDist , both of which are available in R within the package called rrcovHD",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "title": "Adversarial Subspace Generation for Outlier Detection in High-Dimensional Data",
+   "year": "2025",
+   "key": "cribeiroramallo2025adversarial",
+   "approach": "The paper addresses outlier detection in high-dimensional data, where the Multiple Views (MV) effect means data is distributed across several lower-dimensional subspaces. The authors first introduce Myopic Subspace Theory (MST), a generalization of the earlier myopic distribution definition: instead of requiring point-wise density equality (hard to estimate), they formulate myopicity as equality in distribution of a random variable x and its random projection Ux, measured via Maximum Mean Discrepancy (MMD) in a Reproducing Kernel Hilbert Space (RKHS). Subspace selection is then cast as a stochastic optimization problem: find the random operator (lens operator) whose projected data matches the original distribution in MMD. They prove (Theorem 2, Corollary 3) that under compactness and myopicity, iterative optimization converges to a global optimum that is a lens operator. To solve this optimization, they propose V-GAN, a generative network that maps from a latent space to diagonal binary vectors (axis-parallel subspace indicators), trained with an MMD-GAN loss using a characteristic kernel (Gaussian with median heuristic, optionally with learned kernel via an autoencoder encoder-decoder). The generator has four hidden linear layers with increasing widths (d/8, d/4, d/2, d) and an upper-softmax output producing binary-like masks over features. They generate 500 samples of the lens operator to approximate its distribution, yielding a set of subspaces. For outlier detection, they",
+   "evaluated_on": "Synthetic 3D data (Example 1 population: two subspaces with probability F and 1-F, 10000 points, repeated 10 times) for verifying subspace recovery. 42 real-world normalized tabular datasets from a benchmark study (ODDD benchmark) for one-class classification, with 80/20 inlier train/test split. Baselines: full-space method and Feature Bagging (K tuned from 50–500). Competitors: HiCS, GMD, CLIQUE (subspace search); feature selection methods; embedding methods. Detectors: LOF, kNN, CBLOF, ECOD, COPOD. Metric: AUC (aggregated across subspaces). Repeated 10 times. Statistical tests: Kruskal-Wallis followed by Conover-Iman post-hoc. Scalability tested on uniform random data from d=10 to d=10^4 features, single CPU thread, measuring runtime in hours.",
+   "findings": [
+    {
+     "statement": "V-GAN outperforms all baselines and competitors in outlier detection on myopic datasets, with statistically significant improvements confirmed by the Conover-Iman test across multiple detectors.",
+     "quote": "V -GAN significantly outperforms all methods and is the best option for enhancing outlier detection performance under myopicity"
+    },
+    {
+     "statement": "On synthetic data where the true subspace structure is known, V-GAN is the only method that correctly recovers the true weights (probabilities) of each subspace, while HiCS and GMD degenerate to a single subspace.",
+     "quote": "V -GAN is the only method capable of properly extracting the true weight of each subspace"
+    },
+    {
+     "statement": "Even on non-myopic datasets (the worst-case scenario for the theory), V-GAN is never statistically worse than any baseline or competitor, making it a safe default choice.",
+     "quote": "V -GAN demonstrates a closer performance to its competitors on non-myopic datasets, as expected, but it is never statistically worse than any competitor"
+    },
+    {
+     "statement": "V-GAN scales dramatically better than existing subspace search methods, being orders of magnitude faster as feature dimensionality grows.",
+     "quote": "V -GAN is more scalable than all subspace search competitors: It is over 4, 30, and 8000 times faster than HiCS, GMD, and CLIQUE, respectively"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is restricted to tabular data with axis-parallel (diagonal binary) subspaces; the generality promised by the theory for arbitrary operators and data types is only validated in preliminary appendix experiments, not in the main results.",
+     "quote": "our most important future work is to assess whether MST can be useful with other datatypes, beyond the preliminary experiments in Section B.2",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The theoretical guarantees rely on the data being myopic, but the paper does not guarantee that real-world data satisfies this; the myopicity test is used post-hoc to split datasets, yet the method is still applied to all datasets regardless.",
+     "quote": "Non-myopicity represents the worst-case scenario for V -GAN, as its guarantees rely on this property",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The one-class classification experiments use only 42 datasets with no details on sample sizes or dimensionality ranges per dataset in the main text, and the number of repetitions (10) may be insufficient for stable statistical rankings given the stochastic nature of both subspace selection and some ",
+     "quote": "Repeat steps 2 to 4 10 times",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper uses the Conover-Iman post-hoc test on ranks across datasets, but the datasets are heterogeneous in nature and dimensionality, and grouping them into bins of 3–7 datasets per dimensionality category limits the granularity of the statistical comparison.",
+     "quote": "The bins contained 3, 7, 5, and 6 datasets, respectively",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    1
+   ]
+  },
+  {
+   "title": "Generative Subspace Adversarial Active Learning for Outlier Detection in Multiple Views of High-dimensional Data",
+   "year": "2024",
+   "key": "cribeiroramallo2024generative",
+   "approach": "The paper addresses outlier detection in high-dimensional tabular data suffering from three issues: the inlier assumption (IA), the curse of dimensionality (CD), and the Multiple Views (MV) problem, where anomalies are only visible in certain feature subspaces. The method, GSAAL, extends Generative Adversarial Active Learning (GAAL) by replacing the single discriminator with multiple discriminators (detectors), each trained on a random subspace of features (a diagonal binary projection of the data). A single generator operates in the full feature space and learns the inlier distribution. During training, each detector is optimized with binary cross-entropy against the generator's output within its assigned subspace. After the GAN converges, each detector is further trained via active learning (with the generator frozen) until its loss reaches the theoretical optimum, at which point it approximates the marginal inlier probability of its subspace. The final anomaly score is the average of all detector outputs across subspaces. Under a formal myopicity condition on the data distribution, this average also approximates the full-space inlier probability. The number of detectors k is set to 2d (twice the number of features) by default, but the authors show k=30 suffices. Subspaces are drawn uniformly at random from the set of all diagonal binary projections.",
+   "evaluated_on": "Datasets: 4 synthetic datasets (banana, spiral, star, and one more with correlated features plus 58 noise dimensions) and 22 real-world tabular datasets from a public benchmark (fewer than 10,000 points, more than 10 outliers, more than 15 features). Baselines: ABOD, kNN, LOF, IForest, SVDD, and MO-GAAL (a multi-objective GAAL variant). Metric: ROC AUC in a one-class classification setting (80/20 train-test split of inliers). Statistical tests: Kruskal-Wallis followed by Conover-Iman post hoc. The number of repetitions per dataset is not stated in the text.",
+   "findings": [
+    {
+     "statement": "GSAAL achieves the lowest median rank across all 22 real-world datasets in one-class classification outlier detection, outperforming a range of classical and subspace methods.",
+     "quote": "GSAAL achieves the lowest median rank. Although other subspace methods tend to perform better with irrelevant attributes , they did not outperform classical OD methods on average in our experiments"
+    },
+    {
+     "statement": "On synthetic data designed to exhibit the Multiple Views problem, GSAAL accurately recovers the underlying correlation structure in the relevant subspace, while classical methods fail to detect anomalies that are only visible in subspaces.",
+     "quote": "our model effectively detects correlations in the right subspace. For example, in the banana dataset, GSAAL accurately creates a banana-shaped boundary and outperforms other methods in distinguishing outliers from inliers in this subspace"
+    },
+    {
+     "statement": "GSAAL has linear inference time with respect to the number of training points and is independent of the number of features, making it particularly scalable for high-dimensional data, unlike distance-based competitors.",
+     "quote": "Both figures confirm our complexity derivations and show that GSAAL is particularly well-suited for large datasets"
+    },
+    {
+     "statement": "The number of detectors can be reduced from the default 2d to 30 without significant loss in performance, making the method practical for high-dimensional settings.",
+     "quote": "there is no large difference in either the AUC or the ranks. We also found that the results in Table 4 remain almost the same if one sets k=30"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method is a complex GAN-based architecture whose training requires careful tuning of learning rates and stopping criteria, which may limit reproducibility and practical adoption compared to simpler ensemble methods.",
+     "quote": "The joint training of generators and discriminators in GANs requires careful monitoring to determine the optimal stopping point, a task that becomes daunting for large ensembles",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report the number of repetitions or variance across runs, which is critical for GAN-based methods known to be sensitive to random initialization.",
+     "quote": "Split the dataset D into a training set D^ train containing 80% of the inliers from D, and a test set D^ test containing the remaining inliers and all outliers",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method is limited to tabular data and has not been tested on time-series or sequential physiological signals, which are the target domain of this thesis.",
+     "quote": "GSAAL is limited to tabular data, since the “multiple views” problem has only been observed for this data type",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Subspaces are selected uniformly at random without any search strategy, which the authors acknowledge may not be optimal and leaves room for improvement.",
+     "quote": "we randomly selected subspaces for training the detectors in GSAAL, i.e. we took a uniform distribution of u . This was already sufficient to demonstrate the highly competitive performance of our method",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "Robust Subspace Outlier Detection in High Dimensional Space",
+   "year": "2014",
+   "key": "bao2014robust",
+   "approach": "The paper addresses outlier detection in high-dimensional spaces, specifically targeting 'inner outliers' — anomalies hidden within normal clusters when data is projected into low-dimensional subspaces, which existing subspace methods miss. The proposed method, called k-NS (k-Nearest Sections), proceeds in four steps: (1) Each dimension's data range is divided into equi-width 'sections' (bins), forming a section-based data structure that records which section each point falls into per dimension (PointInfo) and the density of points per section per dimension (SectionInfo). (2) First projection: in each dimension independently, a Section Density Ratio (sdr) is computed for each point as its section's density divided by the average section density in that dimension — sparse sections yield low sdr values, flagging potential outliers. (3) Second projection: for every pair of dimensions (i, j), points sharing a section in dimension i are projected into dimension j; a k-Nearest Sections criterion measures how scattered these points become (via section-distance differences), and a projected sdr is computed from the ratio of the point's neighbor scatter to the section's average. (4) All sdr values from the first projection (m values) and second projection (m×(m−1) values) are combined into a single Statistical Information (SI) score per point with fixed inverse-m weights; points with the largest SI are flagged as outliers. The algorithm is implemented in R.",
+   "evaluated_on": "Eight synthetic datasets with 500–1000 points in 10 to 10000 dimensions, where normal points follow normal distributions in five clusters and ten outliers are placed in the center of the normal range; the Arcene dataset from UCI (900 instances, 10000 attributes, NIPS 2003 feature selection challenge). Compared with LOF and LOCI. Metrics are precision, recall, and F-measure computed by recovering one outlier at a time, plus user-time for efficiency. No repetitions or confidence intervals are reported. Parameters (k, scn) are tuned per dataset.",
+   "findings": [
+    {
+     "statement": "k-NS achieves perfect F-measure on most of the synthetic datasets when dimensionality is high (100–10000), detecting inner outliers that are placed centrally among normal data and invisible in any single low-dimensional projection.",
+     "quote": "k-NS achieves 100% precision with any recall all the time. LOF obviously reduces the precision from 100% to 43.48% with the increasing recall from 70% to 100%"
+    },
+    {
+     "statement": "In low dimensions (10), both k-NS and LOF perform poorly because the synthetic outliers are placed in the center of normal data, making them genuinely hard to detect; LOF actually outperforms k-NS in this setting.",
+     "quote": "the performance of k-NS is below LOF. The reason that performance is poor in both algorithms is that the outliers are placed in the center of normal data in our datasets, which prevents these outliers to be found in low dimensional space"
+    },
+    {
+     "statement": "LOF is faster than k-NS across all experiments because it avoids the dimension-loop computation that k-NS requires for both first and second projections.",
+     "quote": "LOF is faster in all experiments. The two algorithms take more time when the number of dimensions or the data size increase"
+    },
+    {
+     "statement": "On the real-world Arcene dataset, LOF alone outperforms k-NS in top-ranked outlier detection, but combining both methods improves detection recall substantially, suggesting k-NS can complement LOF rather than replace it.",
+     "quote": "the LOF is better than k-NS. However, the k-NS can help to increase the detection accuracy from 30% to 50% in 10 points, 70% to 90% in 20 points"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "Evaluation is conducted on only eight small synthetic datasets (500–1000 points) plus one real dataset, with no cross-validation, no repetitions, and no reporting of variance, making it impossible to assess the stability of the reported results.",
+     "quote": "We generate the eight synthetic datasets with points of 500-1000 and dimensions of 10-10000",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method reports the single best F-measure from all ten outlier retrievals per dataset rather than a mean or median, which inflates performance and hides inconsistency across outliers.",
+     "quote": "We pick up the highest F-measure from each dataset for demonstrating the experiment performance by LOF and k- NS",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Parameters for k-NS (k, number of sections) are tuned per dataset rather than using a fixed setting, which means the reported high performance depends on manual parameter selection and may not generalize.",
+     "quote": "The parameters are the best ones for the prepared datasets, and they are changed according to the data size and the number of dimensions",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The computational cost grows quadratically with dimensionality, which the authors acknowledge as a problem requiring future work such as parallelization, limiting practical applicability to very high-dimensional data.",
+     "quote": "Another issue is the expensive cost of the processing time in high dimensional space. Any solution to reduce the processing time needs to be investigated",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    1
+   ]
+  },
+  {
+   "title": "Local projections for high-dimensional outlier detection",
+   "year": "2017",
+   "key": "ortner2017local",
+   "approach": "The paper addresses outlier detection in high-dimensional data with possible noise variables, multi-group structure, and flat data structures (more variables than observations). For each observation in the dataset, it identifies its k-nearest neighbours and then robustly selects a trimmed subset of those neighbours (with trimming parameter α, typically 0.5) to form a 'core'. A projection space is defined by performing SVD on the centered and scaled core observations. Every observation in the dataset is then decomposed into two parts: its representation within the core space (projected via V_y from SVD) and its representation in the orthogonal complement of the core space. A Mahalanobis-type core distance (CD) measures the deviation of an observation from the center of the core within the projection space, while an orthogonal distance (OD) measures the Euclidean distance to the projection space itself. The core distance is interpreted as a quality-of-description measure, and the orthogonal distance as an outlyingness measure. The final outlyingness score (LocOut) is a weighted sum of orthogonal distances across all n local projections, where the weights are inversely proportional to core distances and normalized to sum to one per projection. The method produces a ranking of outlyingness but does not provide cut-off values for classifying observations as outliers.",
+   "evaluated_on": "Two simulation setups (multivariate normal and multivariate log-normal groups) with 50 informative variables, increasing numbers of noise variables up to 5000, three groups of 150/150/100 observations, 5% scatter outliers injected, and 100 repetitions per configuration. Three real-world datasets: olive oil (120 samples, 25 variables, 4 groups, 50 repetitions with 5 injected outliers), melon/fruit spectra (1095 observations, 256 variables, 3 groups, 150 repetitions with 7 injected outliers), and archaeological glass vessels (180 observations, 1920 variables minus 18 removed, with 50 repetitions of 5 injected outliers). Compared against LOF, RobPCA, PCOut, KNN, SOD, and COP (COP only in the olive oil experiment due to flat-data limitations). Primary metric: area under the ROC curve (AUC). Configuration parameters for each method were optimized per dataset.",
+   "findings": [
+    {
+     "statement": "Local projections outperform all compared methods (LOF, RobPCA, PCOut, KNN, SOD, COP) in detecting outliers across both simulation setups and all three real-world datasets, particularly as the number of noise variables increases.",
+     "quote": "We note that local projections (LocOut) outperform all other methods, while LOF, SOD, and KNN perform approximately at the same level"
+    },
+    {
+     "statement": "The method is notably robust to an increasing number of noise variables, with performance degrading more slowly than competing methods as dimensionality grows.",
+     "quote": "the performance of SOD drops quicker than other methods, while local projections are effected the least by an increasing number of noise variables"
+    },
+    {
+     "statement": "The method handles non-normal (log-normal) distributions well, whereas methods relying on normality assumptions such as RobPCA degrade significantly.",
+     "quote": "The most notable difference is the effect on RobPCA, which heavily depends on the violated assumption of normal distribution"
+    },
+    {
+     "statement": "The method can operate on flat data structures where the number of variables exceeds the number of observations, unlike COP which cannot.",
+     "quote": "The number of observations used for the knn estimation needs to be a lot larger than the number of variables"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method produces only a ranking of outlyingness without providing cut-off values for binary classification of outliers, which limits practical deployment where a decision threshold is needed.",
+     "quote": "We do not provide cut off values for classifying observations as outliers and non-outliers",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The computational cost scales poorly with the number of observations due to n separate SVD decompositions, making it potentially expensive for large datasets.",
+     "quote": "For all of the n cores, we perform an SVD decomposition leading to an effort of O(p^ 2 n^ 2 +n^ 4",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The method's core mechanism—orthogonal distance—is only informative when p > k; in lower-dimensional settings the orthogonal distance is always zero and the method provides no useful signal.",
+     "quote": "Whenever we analyze a space where p k holds, the full information of all observations will be located in the core space of each local projection",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Evaluation is conducted on only three real-world datasets of modest size, and outlier injection is synthetic rather than reflecting naturally occurring anomaly patterns in the application domains.",
+     "quote": "We sample 100 observations from the non-potasso-calic group 50 times and add 5 randomly selected potasso-calic observations as outliers",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "High-dimensional outlier detection using random projections",
+   "year": "2020",
+   "key": "navarroesteban2020highdimensio",
+   "approach": "The paper addresses multivariate outlier detection in Gaussian data, with particular focus on high-dimensional settings where the dimension d can exceed the sample size n, making covariance matrix estimation infeasible. The core idea is to project the d-dimensional data onto one-dimensional subspaces defined by random directions drawn uniformly from the unit hypersphere, thereby avoiding any need to estimate the covariance matrix. For each random projection, a standardized projection statistic is computed using either the sample mean and standard deviation or their robust counterparts (sample median and normalized MAD). A sequential decision rule with two thresholds a and b, determined via Monte Carlo simulation and depending on the dimension, sample size, and desired significance level, governs when enough projections have been taken to declare a point an outlier or non-outlier: if the standardized projection exceeds b the point is an outlier, if it falls below a it is non-outlier, and if it lies between a and b another random direction is drawn. The thresholds are calibrated so that a point at the Mahalanobis distance corresponding to the nominal level is declared an outlier with the specified probability, using the Johnson-Lindenstrauss and Cuesta-Albertos results on random projections to justify feasibility. To analyze all points in a sample, an iterative algorithm removes detected outliers and re-analyzes, and randomness is further reduced by repeating the procedure many",
+   "evaluated_on": "Simulated data from multivariate normal distributions with various covariance structures (identity, block-eigenvalue, equally-spaced eigenvalue, single large eigenvalue, and near-uniform eigenvalue matrices) at dimensions d = 50, 500, 1000 and sample sizes n = 50, 100, 500; comparisons with PCOut (PCA-based) and MDP (minimum diagonal product) methods; measures include type-I error proportion, detection power at various Mahalanobis distances, masking and swamping proportions over 1000–5000 replications, and outlier proportions on clean data. Two real datasets are used: Wine proton NMR spectra (n=40, d=397) and Octane near-infrared gasoline spectra (n=39, d=226), compared against Hubert et al., PCOut, and MDP methods.",
+   "findings": [
+    {
+     "statement": "The sequential random-projection method achieves type-I error rates close to the nominal significance level across a wide range of dimensions and sample sizes, though the test is slightly conservative for robust versions.",
+     "quote": "the percentiles 0.025 and 0.975 of the obtained proportions are 0.044 and 0.0562 and the price we pay to achieve robustness seems to be a slightly conservative test"
+    },
+    {
+     "statement": "The method is stable with respect to changes in dimension when applied to clean samples, outperforming MDP which is sensitive to whether the covariance matrix is diagonal and to dimension.",
+     "quote": "PCOut and RP are quite stable when the dimension varies, in spite of PCOut tends to declare more outliers when n=50"
+    },
+    {
+     "statement": "For covariance structures with a single very large eigenvalue among many small ones, the number of required random projections can be an order of magnitude higher than intended, indicating sensitivity to extreme eigenvalue disparity.",
+     "quote": "The values obtained for l _ 3 ^ 1 increase with the dimension and, when d=500,10^ 3 , they are an order of magnitude larger than intended"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The thresholds a and b must be computed by expensive Monte Carlo simulation, and the paper acknowledges that exact analytical computation has not been achieved, limiting practical deployment.",
+     "quote": "The explicit computation of a and b requires to find a solution of (9) satisfying that E ( L _ n X _ =C_ n ^ d ) equals to a pre-specified value. This problem has been impossible for us",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The proposal to reuse identity-matrix thresholds for arbitrary covariance matrices is supported only by empirical evidence and a limited set of tested matrices, with no general theoretical guarantee.",
+     "quote": "Proposition 9 leaves two open points: the level of the test obtained when using those constants with I_ d ; and some hints on the expected number of observations when n is low",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The comparison with competing methods is limited to only two alternatives (PCOut and MDP), and neither is evaluated against more modern or widely-used anomaly detection approaches.",
+     "quote": "Here we compare our method (denoted RP) with other ones proposed for high-dimensional data, such as the principal component outlier detection (PCOut), Filzmoser et al. , and the minimum diagonal product (MDP), Ro et al",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "title": "Local Subspace-Based Outlier Detection using Global Neighbourhoods",
+   "year": "2016",
+   "key": "stein2016local",
+   "approach": "The paper addresses outlier detection in high-dimensional data that is a mixture of multiple components, where existing local subspace methods can miss outliers because a data point's subspace neighbourhood may consist of members from a different mixture component, masking its true deviance. The authors formalise the problem as 'Subspace Outlier in Global Neighbourhood' (Problem 1): estimate the probability that a data point is an outlier within a feature subspace but relative to its neighbours in the complete, global feature space. The Gloss algorithm proceeds in four stages. First, if no subspaces are given, it performs a subspace search adapted from HiCS, testing each candidate feature against the entire global feature space rather than against other subspace features, using Monte Carlo sampling with the Kolmogorov-Smirnov test to measure conditional dependence (contrast). Second, for each data point it computes a global k-nearest-neighbour set in the full feature space. Third, for each data point and each candidate subspace, it computes a Probabilistic Global Local Outlier Factor (PGLOF) by projecting both the data point and its global neighbours onto the subspace and measuring the outlierness of the point relative to those projected neighbours, following the LoOP normalisation pipeline (standard distance → probabilistic set distance → PLOF → probability). Fourth, the overall outlier score for a data point is the maximum outlier probability across all considered subspaces",
+   "evaluated_on": "Four experimental settings: (1) synthetic data generated from a mixture of normal distributions with implanted subspace outliers, varying dimensionality from 10 to 400 and varying numbers of clusters (2, 3, 5) and per-dimension range; 1000 data points, 50 outliers; 18 parameter settings per dimensionality. (2) Twelve UCI benchmark datasets with artificially implanted outliers (10% of data points, subspace values replaced from a different class), evaluated over ten runs. (3) The same twelve UCI datasets with the minority class treated as outliers (conventional evaluation), ten runs. (4) A proprietary BMW steel-coil dataset with 2204 data points and 1200 dimensions grouped into 100 twelve-dimensional subspaces, evaluated qualitatively against a domain expert. Methods compared: Gloss, HiCS, LOF, LoOP, Local LoOP. Metrics: AUC-ROC, runtime in seconds. For the case study, rankings were compared by a domain expert in a blind evaluation. The neighbourhood size k is set to 20 throughout; Euclidean distance is used. The paper does not report confidence intervals or variance across runs for the synthetic experiments.",
+   "findings": [
+    {
+     "statement": "Gloss maintains high detection accuracy as dimensionality increases, while competing methods degrade significantly, achieving substantially higher AUC at high dimensions.",
+     "quote": "Gloss, on the other hand, is able to detect most outliers even when the dimensionality increases all the way up to 400"
+    },
+    {
+     "statement": "Purely local subspace analysis without global neighbourhoods fails almost completely to identify hidden outliers in mixture data, scoring near chance-level AUC across all dimensionalities.",
+     "quote": "the purely local subspace analysis done by Local LoOP completely fails to identify the ‘hidden’ outliers"
+    },
+    {
+     "statement": "On UCI benchmark datasets with implanted outliers in mixture-structured data, Gloss outperforms all competitors on average, though the absolute AUC values are moderate on several datasets.",
+     "quote": "Gloss clearly outperforms its competitors for most datasets when it comes to AUC and is about as fast as HiCS"
+    },
+    {
+     "statement": "On the conventional outlier detection task (minority class as outliers), Gloss performs comparably to state-of-the-art methods, confirming it does not sacrifice standard detection ability.",
+     "quote": "The results show that Gloss performs pretty much on par with the state-of-the-art, demonstrating that our proposed method is capable of detecting ‘regular’ outliers"
+    },
+    {
+     "statement": "In a real-world industrial case study at BMW, Gloss identified relevant outliers that existing methods missed, and a domain expert in a blind evaluation ranked the top Gloss-identified outlier as the most anomalous coil.",
+     "quote": "It is striking that the top four coils selected by the domain expert were all selected by Gloss"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The synthetic experiments average AUC over 18 parameter settings per dimensionality but do not report variance or confidence intervals, making it unclear how stable the results are across individual parameter configurations.",
+     "quote": "Table I presents the obtained AUC scores and runtimes averaged over all 18 runs per dimensionality",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The subspace search component inherits an exponential complexity in the number of dimensions from HiCS, and the paper caps the number of candidate subspaces at 100, which may exclude relevant subspaces in very high-dimensional problems.",
+     "quote": "Runtime is exponential in the number of dimensions, but this can be reduced by limiting the maximum number of subspaces",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The real-world case study evaluation relies on a single domain expert's blind ranking of 20 coils without inter-rater agreement measures or statistical testing, which is a weak validation for a method with high practical stakes.",
+     "quote": "a domain expert of BMW was shown two top-10 outlier coil rankings",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    1
+   ]
+  },
+  {
+   "title": "DSTAN-Med: Dual-Channel Spatiotemporal Attention with Physiological Plausibility Filtering for False Data Injection Attack Detection in IoT-Based Medical Devices",
+   "year": "2026",
+   "key": "hasan2026dstanmed",
+   "approach": "The paper addresses detection of False Data Injection (FDI) attacks on multivariate IoMT physiological sensor streams (bedside monitors and wearables) where an adversary corrupts one or more sensor channels in transit. The proposed method, DSTAN-Med, is a supervised binary classifier operating on sliding windows of length 15 over six sensor channels. A learned class token is concatenated along the channel axis, then the augmented tensor passes through seven stacked blocks, each containing a Dual-Channel Attention Mechanism (DAM) followed by a residual 1D-CNN block. The DAM routes the input through two independent self-attention pathways: Sensor-Wise Attention (SWA) operating across the channel axis to capture inter-sensor spatial dependencies, and Time-Wise Attention (TWA) operating across the time axis to capture temporal dependencies; their outputs are additively fused with a residual skip and layer normalisation. The CNN block applies two 1D convolutional layers (kernel size 3, dropout 0.2) with residual connection to extract local temporal texture. The class token from the final block is classified by a linear head; at inference only, a zero-parameter Physiological Plausibility Filter (PPF) suppresses positive predictions when the raw sensor readings fall within established clinical plausibility bounds and rate-of-change limits. Training uses weighted binary cross-entropy to handle the ~5% injection-rate class imbalance, Adam optimiser, and early stopping on validation F1",
+   "evaluated_on": "Three publicly available physiological datasets: PhysioNet/CinC 2012 (3,643 retained patient records, tabular ICU vital signs at irregular sampling), MIMIC-III Waveform Database (22,317 records, continuous ICU waveforms downsampled to 25 Hz), and WESAD (15 healthy participants, multi-modal wearable biosensors resampled to 25 Hz). All use the same synthetic FDI injection protocol with 70:15:15 patient/subject-level splits. Compared against four baselines: Isolation Forest, One-Class SVM (RBF kernel), LSTM-Autoencoder, and TranAD (adversarial Transformer). Metrics: Sensitivity (primary), Precision, F1 Score, Accuracy, and AUC-ROC. Each configuration repeated five times with different random seeds, reported as mean ± standard deviation. Statistical significance via McNemar's test at α=0.01 with Holm–Bonferroni correction.",
+   "findings": [
+    {
+     "statement": "DSTAN-Med consistently outperforms all baselines across three structurally different IoMT datasets, with the largest sensitivity gains at the lowest (most clinically challenging) severity level, and the advantage is statistically significant.",
+     "quote": "DSTAN-Med achieves mean L1 sensitivity gains of +7.1 pp (Instant), +8.1 pp (Drift), +7.0 pp (Constant), and +7.2 pp (Bias) over TranAD, with all improvements significant at p<0.01"
+    },
+    {
+     "statement": "The dual-channel attention design is synergistic: removing either SWA or TWA degrades performance substantially, and the full DAM outperforms both individual channels, confirming that spatial and temporal FDI signatures are complementary.",
+     "quote": "Comparing SWA-only with TWA-only (76.7 vs. 79.4 pp Sensitivity) shows that temporal modelling is slightly more informative than spatial modelling for this dataset"
+    },
+    {
+     "statement": "The Physiological Plausibility Filter improves precision consistently across all three datasets without meaningful sensitivity cost, suppressing false positives rather than genuine attacks.",
+     "quote": "a +3.8 pp gain in Precision and +2.0 pp gain in F1 at negligible Sensitivity cost (+0.2 pp) and zero AUC-ROC cost"
+    },
+    {
+     "statement": "Residual connections are the most critical single architectural component; their removal produces the largest degradation in both sensitivity and F1 across the ablation study.",
+     "quote": "The removal of residual connections (No Skip) produces the largest single-component degradation (-14.0 pp Sensitivity, -10.7 pp F1"
+    },
+    {
+     "statement": "The sensitivity advantage over TranAD is consistent across all three datasets spanning bedside ICU, continuous waveform monitoring, and wearable biosensors, suggesting the architecture captures generalisable FDI detection principles.",
+     "quote": "DSTAN-Med’s sensitivity advantage over TranAD is 7.7 pp on PhysioNet-2012 (tabular ICU vitals), 8.3 pp on MIMIC-III Waveform (continuous ICU waveforms), and 7.4 pp on WESAD (wearable biosensors"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method requires supervised training on labelled attack examples produced by synthetic injection, limiting applicability when attack morphologies differ from the four modelled types.",
+     "quote": "An attacker deploying a novel morphology outside the four modelled types — for example, a multi-channel coordinated injection that maintains cross-sensor plausibility while distorting higher-order statistics — would not be represented in the training distribution",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The injection protocol only corrupts one sensor channel at a time, so coordinated multi-channel attacks that a sophisticated adversary could mount are not evaluated, weakening the security claims.",
+     "quote": "Algorithm 1 injects at most one IoMT sensor channel at a time, reflecting a threat model of compromised individual sensor nodes",
+     "said_by": "authors"
+    },
+    {
+     "statement": "WESAD contains only 15 participants, which is a very small sample for drawing generalisable conclusions about wearable IoMT detection performance; the subject-level split further reduces the effective training set size.",
+     "quote": "two wearable IoMT devices worn simultaneously by 15 healthy participants",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not report confidence intervals or standard deviations for the sensitivity gains over TranAD, making it difficult to assess whether the reported percentage-point differences are robust to the random seed variability mentioned in the experimental setup.",
+     "quote": "Each experimental configuration is repeated five times with different random seeds; results are reported as mean ± standard deviation across the five runs",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    1,
+    3
+   ]
+  },
+  {
+   "title": "A Neuro-Symbolic Temporal Reasoning Framework for Multivariate Healthcare Time-Series Data",
+   "year": "2026",
+   "key": "leger2026neurosymboli",
+   "approach": "The paper addresses anomaly detection and characterization in multivariate healthcare time series (ICU physiological data). The framework has four layers. (1) Neural detection: a BiLSTM autoencoder reconstructs sliding windows of F physiological channels (heart rate, blood pressure, respiratory rate, SpO2), each accompanied by a binary observation mask distinguishing real from imputed values; the anomaly score is the mean squared reconstruction error over originally observed positions only. (2) Patient-specific thresholding: for each patient, the median and scaled MAD of previously accepted scores are computed, combined with a globally calibrated multiplier derived from a validation-set quantile (P99), and blended via a shrinkage weight that depends on the accumulated patient history length. (3) Symbolic and temporal reasoning: eleven atomic physiological rules (SR01–SR11) and seven higher-order patterns (SP01–SP07) are applied to originally observed values; consecutive candidate windows at six-hour stride form episodes, and a window qualifies as a medical-event candidate when it belongs to a persistent episode (≥2 consecutive candidate windows) and has confirmed atomic-rule support in at least two distinct features. (4) Cross-layer explanation: Integrated Gradients attributes the reconstruction score to physiological features; top-K feature alignment measures agreement between IG ranks and symbolic rule support, producing auditable explanation reports.",
+   "evaluated_on": "13,353 subject-held-out ICU windows from MIMIC-IV v3.1; no comparison with other anomaly detection methods; measures include selection counts, cross-layer alignment percentages, and a controlled intervention study on 4,668 specified physiological interventions across 389 held-out anchors with 389 matched controls; no stated number of repetitions or confidence intervals.",
+   "findings": [
+    {
+     "statement": "Patient-specific thresholds substantially reduce the number of flagged anomaly windows compared to a single global threshold, while preserving most shared decisions.",
+     "quote": "Patient-specific thresholds, applied to the same frozen BiLSTM scores, selected 134: 113 decisions were shared, 43 were global-only, and 21 were personalized-only"
+    },
+    {
+     "statement": "Neural feature attributions from Integrated Gradients align with independently derived symbolic physiological evidence at a very high rate.",
+     "quote": "Integrated Gradients (IG) and independently computed symbolic evidence aligned on the highest-ranked physiological feature for 129/134 candidates"
+    },
+    {
+     "statement": "In controlled experiments, most injected physiological interventions increased reconstruction error but very few crossed the conservative threshold, revealing a large gap between neural sensitivity and threshold-based detection.",
+     "quote": "Reconstruction error rose in 93.57% of interventions, but global and personalized thresholds selected only 1.59% and 1.56%, respectively"
+    },
+    {
+     "statement": "Among the few interventions that were selected by the personalized threshold, the symbolic rules always agreed with the injected abnormality specification.",
+     "quote": "Among 73 personalized-selected intervention scenarios, atomic and temporal rule evaluations matched their specifications in all cases and 67 had higher-order pattern support"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The threshold-based sensitivity in controlled experiments is extremely low, meaning the framework detects only a tiny fraction of known anomalies end-to-end.",
+     "quote": "The low threshold-based sensitivity observed in the controlled evaluation also warrants further investigation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Symbolic qualification and characterization share the same atomic-rule evidence as the neural candidates, so their agreement is not an independent validation of detection quality.",
+     "quote": "Symbolic qualification and SP01–SP07 characterization share atomic evidence and thus do not constitute independent clinical validation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No comparison with simpler or alternative anomaly detection baselines is provided; the evaluation only reports internal framework behavior without reference methods.",
+     "quote": "Because comprehensive clinician-reviewed event labels were unavailable, the primary evaluation examined computational behavior and XAI-NSAI cross-layer consistency rather than clinical diagnostic accuracy",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation relies on a single dataset without cross-dataset or external validation, limiting the generality of the reported findings.",
+     "quote": "We evaluated the frozen neuro-symbolic pipeline on 13,353 subject-held-out MIMIC-IV v3.1 ICU windows using the settings in Table II",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Agentic Anomaly Detection with ORCA-Style Dynamic Inductive Bias Adaptation in Multimodal Wearable Time Series Data",
+   "year": "2026",
+   "key": "roy2026agentic",
+   "approach": "The paper addresses contextual anomaly detection in multivariate physiological time series from Wireless Body Area Networks (WBANs), focusing on the problem that no single temporal receptive field (context window length k) is optimal across heterogeneous and nonstationary physiological regimes. The proposed ORCA framework consists of three components: (i) a minimal gated recurrent unit (MinGRU) that eliminates the reset gate and recurrent affine transformations to reduce computational cost while preserving gated temporal memory, (ii) a constant-normalization attention mechanism (replacing softmax) with relative positional bias whose effective support is truncated to a receptive field k, and (iii) a lightweight supervisory agent that operates at inference time using simple statistical probes (variance and autocorrelation across channels) to dynamically select k from a discrete set {1, 3, 5}. The agent requires no trainable parameters and works by extracting low-dimensional feature vectors capturing signal volatility and temporal structure, then mapping them to the appropriate receptive field. Sliding windows of length L=15 are processed with stride 1; the anomaly label is assigned to the final timestep of each window. An optional post-hoc Temporal Fusion Transformer provides interpretability and short-horizon forecasting, fully decoupled from the detection pipeline.",
+   "evaluated_on": "Two datasets: (1) a custom multivariate WBAN dataset with synchronized heart rate, pulse rate, SpO2, temperature, and inertial measurements (size not specified), and (2) MIMIC-IV clinical time series as an out-of-distribution benchmark. Baselines are identical architectures with fixed receptive fields k ∈ {1, 3, 5}, plus lightweight recurrent models without attention and attention models with fixed horizons. Metrics are AUROC and AUPRC at the window level, plus inference latency and parameter count. Ablation variants include no-agent (fixed k=3), random k, volatility-only agent, and correlation-only agent. Number of experimental repetitions is not reported.",
+   "findings": [
+    {
+     "statement": "The adaptive ORCA model achieves near-saturated detection performance on both datasets, matching or slightly exceeding the best fixed-context baselines without requiring dataset-specific tuning of the temporal horizon.",
+     "quote": "Across a custom WBAN dataset, ORCA achieves performance comparable to the strongest fixed-context baselines (AUROC = 0.99) while eliminating the need to tune temporal horizons in advance"
+    },
+    {
+     "statement": "No single fixed receptive field performs uniformly well across all datasets and signal regimes; smaller k values suit abrupt changes while larger k values capture slowly evolving patterns, motivating adaptive selection.",
+     "quote": "Results indicate that no single fixed receptive field dominates across datasets or regimes. Smaller values of k perform well under abrupt signal changes, while larger values benefit slowly evolving patterns"
+    },
+    {
+     "statement": "The supervisory agent dynamically expands the temporal receptive field around anomaly events and contracts it during stable periods, demonstrating structured and interpretable adaptation driven by lightweight statistical probes rather than learned policies.",
+     "quote": "As the onset of the anomaly is approached, the controller systematically increases the temporal receptive field, enabling the model to integrate longer-range historical context"
+    },
+    {
+     "statement": "The constant-normalization attention mechanism and dynamic receptive field restriction reduce parameter count substantially compared to full Transformers while maintaining linear attention complexity suitable for edge deployment.",
+     "quote": "ORCA reduces parameter count by over 6× compared to a full Transformer, while maintaining linear attention complexity and suitability for on-device inference"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "Detection metrics are near-saturated across all methods including trivial baselines, making it difficult to distinguish the practical benefit of agentic adaptation from random or fixed-context selection in terms of detection accuracy.",
+     "quote": "all variants achieve strong performance, reflecting the high separability of contextual anomalies in these settings",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The ablation study shows that replacing the agent with a random policy produces nearly identical detection metrics, undermining the claim that the supervisory agent's specific design contributes to detection performance beyond eliminating manual tuning.",
+     "quote": "replacing the agent with a random policy or restricting it to a single statistical cue (volatility or correlation alone) fails to produce systematic gains",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The custom WBAN dataset's size, composition, and anomaly injection methodology are not described in sufficient detail to assess reproducibility or the difficulty of the detection task.",
+     "quote": "We construct a multivariate WBAN dataset collected from wearable sensors capturing physiological and motion-related signals",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The supervisory agent relies on deterministic heuristic decision boundaries from simple statistical probes, which may not generalize to more complex regime transitions or subtler anomaly patterns.",
+     "quote": "the supervisory agent relies on deterministic, heuristic decision boundaries derived from lightweight statistical probes",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    1
+   ]
+  },
+  {
+   "title": "Finding Inner Outliers in High Dimensional Space",
+   "year": "2014",
+   "key": "bao2014finding",
+   "approach": "The paper addresses the problem of detecting 'inner outliers' in high-dimensional space — points that are hidden within the normal distribution in all individual dimensions and thus evade standard subspace or distance-based detection methods. The proposed PCD (Projected Cell Density) algorithm operates in three steps. First, each dimension is divided into a fixed number of equal-width cells (cn); for each point, a CellVal is computed as the ratio of its cell's density to the average cell density across non-empty cells, giving an initial weight per dimension. Second, the points within each cell of one dimension are projected to every other dimension; in the projected dimension, a 'cell-cluster' is identified (contiguous cells containing those points), and a CellValp is computed as the ratio of the point's cell-cluster density to the average across all projected points from the same cell — this captures whether a point remains clustered or deviates when viewed in a new subspace. Third, all weights (m from the first projection plus m(m−1) from the second) are averaged, and the reciprocal is taken as the Statistical Information (SI) score; the top-K points by SI are declared outliers. The algorithm requires specifying the number of outliers K and the cell count cn (suggested to be roughly the square root of the number of points). The pseudo-code includes a loop over 5 random rearrangements of dimension order for the second projection step.",
+   "evaluated_on": "Synthetic datasets only. A 2-D toy dataset with 43 points (40 normal, 3 inner outliers) and eight high-dimensional datasets ranging from 10 to 10,000 dimensions with 500 or 1000 points, where normal points follow a Gaussian mixture (five equally weighted Gaussians with means 20–80, variances 5–20) and outliers are uniformly distributed within the same range. Compared against LOF (MinPts=10) and, initially, LOCI (which performed so poorly it was dropped from high-dimensional experiments). Metrics: precision, recall, and F-measure. Processing time is also reported. No mention of number of repetitions or random seeds; each result appears to be a single run.",
+   "findings": [
+    {
+     "statement": "PCD achieves near-perfect or perfect outlier detection in high-dimensional synthetic datasets (100 dimensions and above), whereas LOF's performance degrades sharply as dimensionality increases.",
+     "quote": "When the dimension increases to 500, LOF hardly finds the outliers. In contrast, our proposed algorithm performs well when dimension increases very high"
+    },
+    {
+     "statement": "The two-step projection approach successfully detects 'inner outliers' that are hidden within normal points in all low-dimensional subspaces, a case where existing subspace methods fail.",
+     "quote": "our proposed PCD shows the perfect result even in this high dimensional space"
+    },
+    {
+     "statement": "LOCI is ineffective for detecting inner outliers in high-dimensional space, performing below 25% on the best dataset and failing on others.",
+     "quote": "LOCI experiment results are poor in almost all experiments. The best result with LOCI is in the case of 100 points and 1000-dimension dataset, where the precision and recall are 20% and 25%, respectively"
+    },
+    {
+     "statement": "PCD is slower than LOF because of its multi-dimensional projection computation, and both algorithms slow further as points and dimensions grow.",
+     "quote": "the LOF algorithm is faster than our algorithm, because it only considers the distance between points regardless number of the dimensions; while our proposal considers the both number of dimension and number of points"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments use only synthetic data with artificially constructed inner outliers; no real-world or physiological datasets are tested, limiting generalizability.",
+     "quote": "it is difficult to define which points are exact outliers and how the noise data affect the result in the real datasets, especially in the case of more than 100 dimensional dataset. Therefore, we decided to generate a series of data to evaluate our proposal",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper compares PCD only against LOF (and the weak LOCI) in high-dimensional experiments, omitting other relevant subspace methods such as ABOD, HiCOI, or SUBOUT that are discussed in the related work.",
+     "quote": "we only select LOF algorithm to compare with our proposed PCD in this section",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The computational cost scales as O(m²) weights per point (m from the first projection plus m(m−1) from the second), which the paper acknowledges may be prohibitive for large-scale deployment without parallelization.",
+     "quote": "One of the crucial issues is the processing time of the large cycle calculation because the calculations in the projected dimension are independent each other",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The equal weighting of the two projection steps is acknowledged as suboptimal, with no principled method proposed for setting it.",
+     "quote": "We apply the equal weight to these two steps. However, the optimal weighting values to these attributes needs to be clarified as one of our future works",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    1
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Komitet losowych podprzestrzeni oparty na determinancie kowariancji (bootstrap + odległośc Mahalanobisa) w porównaniu ze statycznym detektorem Z dla wielokanałowej telemetrii fizjologicznej",
+   "builds_on": "liu2015random",
+   "gap": "Liu2015random wykazał skuteczność metody RSSL opartej na determinancie kowariancji w losowych podprzestrzeniach, ale wyłącznie na danych symulowanych o rozkładzie gaussowskim z zanieczyszczeniami ε-contaminated (autorzy sami przyznają: 'We are currently seeking out interesting real life datasets on ",
+   "proposal": "Reimplementacja algorytmu RSSL z Liu2015random na danych syntetycznych symulujących wielokanałową telemetrię fizjologiczną (np. EKG, SpO2, RR, temperatura — 4–6 kanałów), gdzie dane normalne generowane są z rozkładu zmieszanego (mix gaussian+log-normal lub gamma) z korelacjami międzykanałowymi, a an",
+   "hypothesis": "Komitet RSSL osiągnie wyższy F1 niż detektor wartości Z, szczególnie przy anomalich korelacyjnych (zmiana współzależności między kanałami), gdzie jednowymiarowy detektor Z nie wykrywa anomalii, ponieważ każdy kanał osobno mieści się w normie. Przy prostych skokach amplitudy oba detektory mogą osiąga",
+   "metric": "F1-score (precision i recall przy znanym położeniu anomalii)"
+  },
+  {
+   "title": "Wykorzystanie losowych rzutów jednowymiarowych (rzutów sekwencyjnych) jako alternatywnego komitetu detektorów podprzestrzeniowych do detekcji anomalii w telemetrii wielokanałowej",
+   "builds_on": "navarroesteban2020highdimensio",
+   "gap": "NavarroEsteban2020HighDIMENSIO zaproponował sekwencyjną metodę detekcji outlierów za pomocą losowych rzutów na proste jednowymiarowe z losowych kierunków na hypersferze, z sekwencyjnym mechanizmem decyzyjnym (progi a, b) i wersją odporną (median + MAD zamiast średniej + odchylenia). Metoda została p",
+   "proposal": "Zaimplementowanie metody losowych rzutów (Random Projection, RP) z NavarroEsteban2020HighDIMENSIO na danych wielokanałowych telemetrii fizjologicznej (4–6 kanałów, okna czasowe lub pojedyncze próbki). Dla każdego punktu danych generujemy M losowych kierunków (wertykalnych na sferze jednostkowej w wy",
+   "hypothesis": "Metoda losowych rzutów (RP) surpassuje detektor Z w wykrywaniu anomalii wielokanałowych (współwystępujących na kilku kanałach jednocześnie), dzięki czemu potrafi zintegrować informację z wielu kanałów w jednym wyniku skalarным. Przy anomaliach jednokanałowych oba detektory mogą osiągać zbliżone wyni",
+   "metric": "AUC-ROC (na poziomie punktów danych z anomalią vs. bez anomalii)"
+  },
+  {
+   "title": "Wpływ liczby podprzestrzeni (B) i rozmiaru podzbioru kanałów (d) na skuteczność i stabilność komitetu RSSL — badanie czułości na parametry",
+   "builds_on": "liu2015random",
+   "gap": "Liu2015random wybiera hiperparametr k (frakcja zachowanych bootstrap subsamples) empirycznie bez żadnej procedury data-driven ('we choose k to be the number of roughly the first 30% to 80% of B bootstrap samples'), a CribEiroRamallo2024Generative losuje podprzestrzeni jednostajnie bez strategii wysz",
+   "proposal": "Eksperyment badający czułość algorytmu RSSL na trzy parametry: (1) B — liczba bootstrap subsamples (zakres: 50, 100, 200, 500), (2) d — rozmiar podprzestrzeni (ilość kanałów w podzbiorze: 2, 3, ..., p), (3) α — frakcja zachowanych podprzestrzeni po odrzuceniu outlierów determinанtowych (20%, 30%, 50",
+   "hypothesis": "Istnieje nieoptymalny zakres parametrów (średnie B, d bliskie połowie p, α=30–50%), w którym RSSL osiąga najlepsze wyniki, a wyniki są stabilne (niski rozrzut między powtórzeniami). Bardzo małe B (< 50) prowadzi do niestabilności, a bardzo duże d (bliskie p) zmniejsza odporność.",
+   "metric": "F1-score z odchyleniem standardowym między powtórzeniami"
+  }
+ ],
+ "direction": {
+  "title": "Komitet losowych podprzestrzeni oparty na determinancie kowariancji (bootstrap + odległośc Mahalanobisa) w porównaniu ze statycznym detektorem Z dla wielokanałowej telemetrii fizjologicznej",
+  "builds_on": "liu2015random",
+  "gap": "Liu2015random wykazał skuteczność metody RSSL opartej na determinancie kowariancji w losowych podprzestrzeniach, ale wyłącznie na danych symulowanych o rozkładzie gaussowskim z zanieczyszczeniami ε-contaminated (autorzy sami przyznają: 'We are currently seeking out interesting real life datasets on ",
+  "proposal": "Reimplementacja algorytmu RSSL z Liu2015random na danych syntetycznych symulujących wielokanałową telemetrię fizjologiczną (np. EKG, SpO2, RR, temperatura — 4–6 kanałów), gdzie dane normalne generowane są z rozkładu zmieszanego (mix gaussian+log-normal lub gamma) z korelacjami międzykanałowymi, a an",
+  "hypothesis": "Komitet RSSL osiągnie wyższy F1 niż detektor wartości Z, szczególnie przy anomalich korelacyjnych (zmiana współzależności między kanałami), gdzie jednowymiarowy detektor Z nie wykrywa anomalii, ponieważ każdy kanał osobno mieści się w normie. Przy prostych skokach amplitudy oba detektory mogą osiąga",
+  "metric": "F1-score (precision i recall przy znanym położeniu anomalii)"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "liu2015random",
+    "ortner2017local"
+   ],
+   "statement": "Liu2015Random twierdzi, że bootstrap subsampling naturally excludes most outliers, co daje małe determinанty i jest kluczowe dla odporności. Ortner2017Local uses kNN-based core selection (trimmed subset of nearest neighbours) jako mechanizm odporności i pokazuje, że LocOut surpassuje RobPCA i inne m",
+   "why": "Obie metody adresują problem w ten sam sposób (robust local estimation), ale Liu opiera się na gaussian assumption dla bootstrap covariance, a Ortner na geometrycznej strukturze lokalnych projection space. Na danych nie-gaussowskich (jak fizjologia) LocOut powinien być lepszy (ortner directly show R"
+  },
+  {
+   "papers": [
+    "roy2026agentic",
+    "hasan2026dstanmed"
+   ],
+   "statement": "Roy2026Agentic twierdzi, że adaptive receptive field selection (dynamic k) jest kluczowe dla detekcji anomalii w heterogenicznych rejimach sygnałów fizjologicznych, eliminując potrzebę strojenia horizon. Hasan2026DSTANMed nie używa żadnej adaptacji okna czasowego (stałe okno L=15) i mimo to osiąga s",
+   "why": "Różnica może wynikać z charakteru anomalii: ORCA adresuje contextual anomalies (zależne od temporal regime), podczas gdy DSTAN-Med focusuje na FDI attacks (strukturalne zmiany w sygnałach). Adaptacja okna czasowego jest przydatna dla jednych typów anomalii, niekoniecznie dla innych. Obie prace testo"
+  }
+ ]
+}
