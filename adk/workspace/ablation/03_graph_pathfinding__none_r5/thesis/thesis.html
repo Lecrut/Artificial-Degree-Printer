@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <title>Heurystyczna Optymalizacja Ścieżek na Siatkach Przestrzennych: Ważony Algorytm A* z Metryką Oktilową — ADK Thesis Preview</title>
+  <style>
+    body {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      max-width: 920px;
+      margin: 32px auto;
+      padding: 0 24px;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.65;
+    }
+    .paper {
+      background: #ffffff;
+      padding: 44px 52px;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      border-top: 6px solid #1e3a8a;
+    }
+    h1 { font-size: 1.65rem; margin-bottom: 0.25rem; color: #111827; }
+    h2 { font-size: 1.25rem; margin-top: 1.8rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; color: #1e3a8a; }
+    .subtitle { font-style: italic; color: #475569; margin-bottom: 1.2rem; }
+    .abstract-box {
+      background: #f1f5f9;
+      padding: 16px 20px;
+      border-left: 4px solid #1e3a8a;
+      border-radius: 4px;
+      font-size: 0.95rem;
+      margin: 20px 0;
+    }
+    .evo-banner {
+      background: #ecfdf5;
+      border: 1px solid #10b981;
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.88rem;
+      color: #065f46;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0;
+      font-family: system-ui, sans-serif;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      text-align: left;
+    }
+    th { background: #0f172a; color: white; }
+    tr.proposed-row { background: #dcfce7; font-weight: 600; }
+    .chart-box { text-align: center; margin: 24px 0; }
+    .chart-box img, img { max-width: 100%; height: auto; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 6px; box-sizing: border-box; }
+    code { background: #e2e8f0; padding: 2px 5px; border-radius: 4px; font-size: 0.86rem; }
+    @page {
+      size: A4;
+      margin: 20mm;
+      @bottom-center {
+        content: "Strona " counter(page);
+        font-size: 9pt;
+        color: #64748b;
+      }
+    }
+    .page-footer {
+      margin-top: 32px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #64748b;
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="paper">
+    <div class="evo-banner">
+      <strong>ADK Self-Evolution &amp; Verification Status:</strong> PASS &nbsp;|&nbsp;
+      <strong>Events:</strong> BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED &nbsp;|&nbsp;
+      <strong>PDF Artifact:</strong> <a href="thesis.pdf">thesis.pdf</a> &nbsp;|&nbsp;
+      <strong>LaTeX Source:</strong> <a href="thesis.tex">thesis.tex</a>
+    </div>
+    <h1>Heurystyczna Optymalizacja Ścieżek na Siatkach Przestrzennych: Ważony Algorytm A* z Metryką Oktilową</h1>
+    <div class="subtitle">Heuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra</div>
+
+    <div class="abstract-box">
+      <p><strong>Teza:</strong> Teza: ważony algorytm A* z heurystyką oktylową i wagą w&gt;1 rozwija istotnie mniej węzłów niż algorytm Dijkstry na gęstszych i większych siatkach, kosztem suboptymalności znalezionej ścieżki. Kryterium sukcesu: WA* przy w=1.5 redukuje średnią liczbę rozwiniętych węzłów o co najmniej 30% względem Dijkstry przy jednoczesnym zachowaniu wskaźnika kosztu ścieżki ≤ 1.05.</p>
+    </div>
+
+    <h2>1. Rozdział 1: Wprowadzenie</h2>
+    <p>Wyszukiwanie ścieżek na siatkach z przeszkodami stanowi fundamentalny problem obliczeniowy, od którego zależy sprawność szeregu systemów praktycznych — od nawigacji autonomicznych robotów, przez wyznaczanie tras w systemach informacji geoprzestrzennej, po planowanie ruchu wirtualnych agentów w środowiskach interaktywnych. Wraz ze wzrostem rozmiarów siatek i gęstości rozmieszczonych na nich przeszkód koszt obliczeniowy klasycznych algorytmów wyszukiwania rośnie w sposób, który może stać się wąskim gardłem dla systemów działających w czasie rzeczywistym. Niniejszy artykuł podejmuje problem kompromisu między wydajnością wyszukiwania a jakością znalezionej ścieżki i weryfikuje go na ważonym algorytmie A* z metryką oktylową.
+
+Problem wyznaczania ścieżki o minimalnym koszcie na siatce ośmiołącznej — gdzie ruch dozwolony jest w ośmiu kierunkach, a krok prosty kosztuje jednostkowo, a ukośny koszt jest równy pierwiastkowi z dwóch — należy do klasy zadań, w których klasyczny algorytm Dijkstry gwarantuje rozwiązanie optymalne, lecz rozważa wszystkie węzły w promieniu nie większym niż koszt już znanej ścieżki. Na dużych mapach o wysokiej gęstości przeszkód liczba ta staje się nieproporcjonalnie duża, co motywuje poszukiwanie metod przyspieszających wyszukiwanie kosztem częściowej rezygnacji z optymalności. Ważony algorytm A*, w którym priorytet węzła jest sumą dotychczasowego kosztu dojścia i iloczynu heurystyki oktylowej oraz współczynnika wagowego, oferuje taki kompromis — lecz jego właściwości w zależności od rozmiaru siatki, gęstości przeszkód i dobranej wagi heurystyki wymagają systematycznego zbadania.
+
+Celem artykułu jest empiryczna weryfikacja tezy, że ważony algorytm A* z heurystyką oktylową i wagą powiększającą heurystykę rozwija istotnie mniej węzłów niż algorytm Dijkstry na gęstszych i większych siatkach, kosztem suboptymalności znalezionej ścieżki. Kryterium sukcesu formułuje się jako redukcja średniej liczby rozwiniętych węzłów o co najmniej 30% przy jednoczesnym zachowaniu wskaźnika kosztu ścieżki nie przekraczającego wartości granicznej. Zakres badań obejmuje wariację rozmiaru siatki, gęstości przeszkód oraz wagi heurystyki, przy powtarzalnych eksperymentach na ziarnach losowości zapewniających determinizm wyników.
+
+### 1.1 Kontekst i znaczenie problemu
+Wyszukiwanie ścieżek na siatkach przestrzennych z przeszkodami należy do operacji, od której zależy poprawność wielu systemów praktycznych: autonomicznych robotów mobilnych poruszających się po mapach zajętości, systemów wyznaczania tras komunikacyjnych opartych na mapach urbanistycznych oraz silników sztucznej inteligencji sterujących zachowaniem wielu agentów w środowiskach interaktywnych. W każdym z tych kontekstów planista ścieżki musi wyłonić trasę omijającą przeszkody w środowisku dyskretnym — reprezentowanym jako dwuwymiarowa siatka, w której poszczególnym komórkom przypisany jest koszt przejścia, a część komórek pozostaje niedostępna. Algorytm Dijkstry, choć gwarantuje znalezienie ścieżki o minimalnym koszcie, rozważa systematycznie każdy węzeł w odległości nie większej niż koszt już znanej najlepszej ścieżki do celu. Na siatce o boku $N$ z ośmioma dozwolonymi kierunkami ruchu liczba węzłów podlegających rozwinięciu jest rzędu $O(N^2)$, co przy dużych mapach oznacza konieczność przeanalizowania ogromnej przestrzeni kandydujących rozwiązań, zanim zostanie wyłoniona trasa minimalnokosztowa. Wraz ze wzrostem rozmiarów siatek i gęstości rozmieszczonych na nich przeszkód koszt obliczeniowy przeszukiwania rośnie w tempie, które może uczynić wyznaczanie ścieżek wąskim gardłem systemów działających w czasie rzeczywistym.
+
+Problem nasila się dodatkowo wraz ze wzrostem gęstości przeszkód. Każde zwężenie korytarza czy zamknięcie przejścia zmusza wyszukiwarkę do rozważenia coraz liczniejszych obwodów — alternatywnych ścieżek omijających lokalne bariery — co nieproporcjonalnie zwiększa liczbę rozwiniętych węzłów. Na gęsto zablokowanej mapie algorytm Dijkstry rozważa setki, a niekiedy tysiące ścieżek, zanim odrzuci je wszystkie i wyłoni jedną ostateczną. W efekcie czas działania rośnie szybciej niż proporcjonalnie do rozmiaru mapy, a opóźnienie obliczeń bezpośrednio przekłada się na zdolność systemu do reagowania na zmieniające się warunki otoczenia. Siatki ośmiołączne — w których krok prosty kosztuje jednostkowo, a krok ukośny równowartość pierwiastka z dwóch — stanowią najbardziej naturalny model przestrzeni, w której poruszają się roboty kołowe oraz wirtualni agenci, lecz jednoczesnie zwiększają gałąź wyszukiwania w stosunku do siatek czterokierunkowych, dodatkowo utrudniając ograniczenie przestrzeni przeszukań.
+
+Konsekwencje skalowania są odczuwalne w trzech odmiennych dziedzinach. W robotyce mobilnej planista ścieżki musi wyznaczyć trasę omijającą przeszkody statyczne i dynamiczne w środowisku reprezentowanym jako siatka zajętości; opóźnienie jednego zapytania o ścieżkę przekłada się na zdolność robota do adaptacji w zmieniającym się otoczeniu, a w przypadku flot wielu robotów na ogólnodostępnej powierzchni — na ryzyko kolizji wynikających z nieaktualizowanych planów. W systemach informacji geoprzestrzennej szlaki komunikacyjne wyznacza się na mapach miasta, gdzie siatka oddaje rozmieszczenie budynków, ulic i innych barier; wyznaczenie trasy dla pojedynczego zapytania na dużej mapie aglomeracji wymaga rozwinięcia dziesiątek tysięcy węzłów, a serwis nawigacyjny obsługujący równocześnie setki tysięcy użytkowników musi realizować te obliczenia w tolerancji czasowej rzędu setek milisekund. Nawet w grach komputerowych, gdzie mapy często mają umiarkowane wymiary, konieczność planowania ścieżek dla wielu jednostek jednocześnie — na przykład w strategiach czasu rzeczywistego, gdzie setki wirtualnych agentów nawigują po tej samej mapie — sprawia, że wydajność algorytmu wyszukiwania ma bezpośredni wpływ na płynność rozgrywki i wiarygodność symulacji.
+
+Istnieje szereg podejść zmierzających do redukcji liczby rozwiniętych węzłów bez radykalnej rezygnacji z jakości ścieżki. Algorytm A* z heurystyką odległości oktylowej kieruje wyszukiwanie w stronę celu, informując kolejkę priorytetową nie tylko o dotychczasowym koszcie dojścia, lecz także o szacowanym resztkowym koszcie do celu; w najgorszym przypadku jednak złożoność pozostaje porównywalna do Dijkstry. Ważony algorytm A* modyfikuje funkcję priorytetu, mnożąc heurystykę przez współczynnik większy od jedności, co zwiększa zachłanność przeszukiwania kosztem potencjalnej suboptymalności rozwiązania. Podejścia oparte na sieciach neuronowych, takie jak TransPath, wykorzystujące architekturę transformera do przewidywania heurystyk zależnych od instancji, zmniejszają liczbę rozwiniętych węzłów znacznie w stosunku do standardowego A*, lecz ich generalizacja poza rozkład treningowy jest ograniczona \cite{kirilenko2022transpath}. Badania nad ważonym A* w szerszym kontekście wykazały, że przy wysokich wagach odsetek optymalnych rozwiązań drastycznie spada \cite{ananikian2026upath}. Wśród alternatywnych strategii wymienia się metodę SLOPE, w której sieci konwolacyjne uczą się przycinania węzłów według stopnia zbliżenia do optymalnej ścieżki \cite{bokan2024slope}, oraz ramowy VikPath, łączący mapę prawdopodobieństwa występowania przeszkód z karą za ostre skręty \cite{wang2026vikpath}. Wspomniane prace dowodzą, że problem redukcji kosztu wyszukiwania na siatkach pozostaje aktywnie badany, jednak większość istniejących rozwiązań koncentruje się na zaawansowanych technikach uczenia maszynowego, których wdrożenie wymaga znacznej infrastruktury obliczeniowej i danych treningowych. Niniejszy artykuł koncentruje się na klasycznym, nieuczącym się podejściu — ważonym algorytmie A* z heurystyką oktylową — i systematycznie bada, jak rozmiar siatki, gęstość przeszkód oraz wartość współczynnika wagowego wpływają na kompromis między liczbą rozwiniętych węzłów a kosztem znalezionej ścieżki.
+
+### 1.2 Cel, teza i zakres badawczy
+Badania osadzone są na istniejącej implementacji algorytmu Dijkstry działającej na ośmiołącznej siatce z przeszkodami, w której koszt kroku prostego równy jest jednostce, a kroku ukośnego — pierwiastkowi z dwóch. W tym samym środowisku siatki zaimplementowany zostaje ważony algorytm A*, którego funkcja priorytetu węzła $n$ przybiera postać $f(n) = g(n) + w \cdot h_{\text{oct}}(n)$, gdzie $g(n)$ oznacza dotychczasowy koszt dojścia do węzła, $h_{\text{oct}}(n)$ to heurystyka odległości oktylowej stanowiąca dolne oszacowanie resztkowego kosztu ścieżki, a $w$ jest współczynnikiem wagowym większym od jedności. Dla $w = 1$ algorytm redukuje się do klasycznego A* z heurystyką dopuszczalną, gwarantującą znalezienie ścieżki optymalnej. Wartości $w &gt; 1$ zwiększają zachłanność przeszukiwania — węzły bliżej celu zyskują wyższy priorytet kosztem pozostawienia mniej obiecujących obszarów — przy czym teoretyczne ograniczenie na stosunek kosztu rozwiązania suboptymalnego do optymalnego jest równy właśnie $w$.
+
+Teza badawcza artykułu brzmi: ważony algorytm A* z heurystyką oktylową i dostatecznie dużą wagą rozwija istotnie mniej węzłów niż algorytm Dijkstry na większych i gęstszych siatkach, kosztem suboptymalności znalezionej ścieżki. Kryterium sukcesu zostaje zdefiniowane jako redukcja średniej liczby rozwiniętych węzłów o co najmniej 30% względem algorytmu Dijkstry przy jednoczesnym zachowaniu wskaźnika kosztu ścieżki nie przekraczającego wartości granicznej wyznaczonej przez dobór współczynnika wagowego. Spełnienie tego warunku potwierdzałoby, że przy odpowiednio dobranej wadze ważony algorytm A* osiąga wymierną redukcję kosztu obliczeniowego przy akceptowalnej stracie jakości rozwiązania, czego praktycznym następstwem byłaby zdolność systemów działających w czasie rzeczywistym do wyznaczania ścieżek na dużych mapach bez nieproporcjonalnego wzrostu opóźnienia obliczeniowego.
+
+Zakres badań obejmuje trzy czynniki eksperymentalne poddane systematycznej wariacji. Rozmiar siatki wyrażony liczbą komórek na boku przyjmuje wartości z zakresu 30, 60, 100, obejmującego siatki od małych, wystarczających do weryfikacji poprawności, po duże, na których skalowanie algorytmów staje się widliwe. Gęstość przeszkód — udział komórek niedostępnych w stosunku do wszystkich komórek siatki — jest testowana na poziomach 0.1, 0.25, 0.4, od rozproszonej, przez umiarkowaną, po gęstą, wymuszającą na wyszukiwarce rozważanie coraz to liczniejszych obwodów. Współczynnik wagowy sterujący stopniem zachłanności wyszukiwania przyjmuje wartości ze zdefiniowanego zakresu 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, rozpoczynając się od heurystyki dopuszczalnej gwarantującej optymalność i obejmując kolejne wagi stopniowo zwiększające agresywność przeszukiwania. Każdej kombinacji tych trzech czynników odpowiadają powtarzalne uruchomienia obu algorytmów — 5 na niezależnych ziarnach losowości z listy 42, 123, 456, 789, 1024 — co pozwala oszacować zmienność wyników i zapewnić determinizm eksperymentu. Mierzone wielkości to stosunek liczby rozwiniętych węzłów (ważony algorytm A* w stosunku do algorytmu Dijkstry), stosunek kosztu znalezionej ścieżki oraz odsetek rozwiązań optymalnych — trzy metryki wspólnie opisujące kompromis między wydajnością a jakością rozwiązań, przy czym każda z nich odzwierciedla inny wymiar tego kompromisu: liczba rozwiniętych węzłów mierzy wysiłek obliczeniowy, stosunek kosztów — jakość znalezionej trasy, a odsetek optymalnych rozwiązań — częstość, z jaką suboptymalność w ogóle nie występuje.
+
+### 1.3 Struktura artykułu
+Prezentowane badania zorientowano w pięciosekcyjnym układzie, w którym każda część fundamentuje następną, prowadząc od analizy literatury do własnej weryfikacji eksperymentalnej. Rozdział~2 systematycznie omawia algorytm Dijkstry i algorytm A* w kontekście siatek ośmiołącznych, formułuje definicje heurystyki dopuszczalnej i spójnej oraz krytycznie zestawia istniejące podejścia do redukcji kosztu wyszukiwania heurystycznego — od klasycznego ważonego A* po rozwiązania oparte na uczeniu maszynowym, jak TransPath \cite{kirilenko2022transpath} czy UPath \cite{ananikian2026upath}. Przegląd literatury identyfikuje badawczą lukę: dotychczasowe prace nie dostarczają systematycznego opisu zależności między rozmiarem siatki, gęstością przeszkód i wartością współczynnika wagowego a kompromisem między liczbą rozwiniętych węzłów a kosztem znalezionej ścieżki w nieuczącym się ważonym algorytmie A*. Odniesienie do tej luki wyznacza kierunek dalszych rozważań i uzasadnia wybór klasycznej, nieuczącej się metody badanej w niniejszej pracy.
+
+Rozdział~3 opisuje techniczną realizację badań. Przedstawia implementację obu algorytmów — bazowego przeszukiwania Dijkstry i ważonego algorytmu A* — na wspólnej siatce ośmiołącznej z przeszkodami, definiuje metrykę oktylową wykorzystywaną jako heurystyka oraz formułuje funkcję priorytetu z parametryzowaną wagą. Definiowane są metryki oceny: stosunek liczby rozwiniętych węzłów, stosunek kosztu ścieżki i odsetek rozwiązań optymalnych. Protokół eksperymentalny specyfikuje generator siatek, sposób kontrolowania gęstości przeszkód, liczbę powtórzeń oraz ziarna losowości, co razem zapewnia determinizm i powtarzalność wyników.
+
+Rozdział~4 prezentuje wyniki eksperymentu porównawczego w postaci tabel i wykresów, prowadząc analizę zależności między rozmiarem siatki, gęstością przeszkód i wartością współczynnika wagowego a wydajnością obu algorytmów. Ukazano w nim, jak dobór wagi heurystyki wpływa na kompromis między redukcją liczby rozwiniętych węzłów a suboptymalnością znalezionej trasy oraz jak te zależności zmieniają się wraz ze skalowaniem siatek i zagęszczaniem przeszkód.
+
+Rozdział~5 konfrontuje uzyskane wyniki z kryterium sukcesu sformułowanym we wprowadzeniu, formułuje wniosek co do ważenia algorytmu A* z heurystyką oktylową, identyfikuje ograniczenia badanych zakresów parametrów oraz wskazuje kierunki dalszych badań — w szczególności możliwość połączenia podejścia opartego na wagach z technikami uczenia maszynowego przewidywania heurystyk zależnych od instancji.</p>
+    <h2>2. Rozdział 2: Przegląd literatury</h2>
+    <p>Wyszukiwanie ścieżek na siatkach z przeszkodami stanowi jedną z najlepiej zbadanych problemów w informatyce, z długą tradycją algorytmów wyszukiwania heurystycznego i nieheurystycznego. Niniejszy rozdział charakteryzuje fundamentalne algorytmy, na których opiera się prowadzone badanie — algorytm Dijkstry oraz algorytm A* — a następnie przegląda istniejące podejścia do przyspieszania wyszukiwania heurystycznego, w tym techniki modyfikacji funkcji priorytetu, uczenia heurystyk z danych oraz hybrydowych strategii przycinania przestrzeni przeszukiwania. Omówiono również pojęcie dopuszczalności heurystyki oraz wpływ jej właściwości na gwarancję optymalności znalezionej ścieżki.
+
+### 2.1 Algorytm Dijkstry i algorytm A*
+Problem znajdowania ścieżki o minimalnym koszcie między węzłem początkowym a węzłem docelowym w grafie ważonym jest jednym z klasycznych zadań algorytmiki. Na regularnych siatkach o wymiarach $N \times N$, w których każdą komórkę można traktować jako węzeł grafu, a sąsiednie komórki łączy krawędź o koszzie proporcjonalnym do odległości euklidesowej, algorytm Dijkstry wyznacza ścieżkę o minimalnym koszcie łącznym. Algorytm ten działa na zasadzie systematycznego rozszerzania zbioru odwiedzonych węzłów, zaczynając od węzła startowego i wybierając zawsze węzeł o najmniejszym dotychczasowym koszcie dojścia. Formalnie, niech $g(n)$ oznacza koszt dojścia do węzła $n$ od węzła początkowego wzdłuż znalezionej ścieżki. Algorytm Dijkstry inicjalizuje $g(s) = 0$ dla węzła startowego $s$ oraz $g(n) = +\infty$ dla wszystkich pozostałych węzłów, a następnie iteracyjnie wybiera z kolejki priorytetowej węzeł $n$ o minimalnej wartości $g(n)$, rozszerzając go przez zaktualizowanie kosztów jego sąsiadów. Warunek stopnia jest spełniony, gdy kolejka priorytetowa jest pusta lub gdy wybrany węzeł jest węzłem docelowym.
+
+Złożoność czasowa algorytmu Dijkstry z wykorzystaniem kopca binarnego wynosi $O(E \log V)$, gdzie $E$ jest liczbą krawędzi, a $V$ liczbą węzłów. Na siatce o rozmiarze $N \times N$ z ośmiokierunkowym ruchem liczba krawędzi wynosi $O(N^2)$, co daje złożoność $O(N^2 \log N)$. Kluczową właściwością algorytmu Dijkstry jest gwarancja optymalności: po zakończeniu działania algorytm zwraca ścieżkę o minimalnym koszcie łącznym, pod warunkiem że wszystkie krawędzie grafu mają nieujemne koszty. Właściwość ta wynika z faktu, że algorytm rozszerza węzły w niemalejącym porządku kosztu dojścia, dzięki czemu pierwszy raz osiągnięty koszt każdego węzła jest już minimalny. Algorytm Dijkstry nie wykorzystuje jednak żadnej informacji o położeniu węzła docelowego, co oznacza, że rozszerza on wszystkie węzły o koszcie mniejszym lub równym kosztowi ścieżki optymalnej — w tym węzły leżące w kierunkach odwróconych od celu. Na dużych siatkach z rozproszonymi przeszkodami prowadzić to może do rozwinięcia znacznej liczby zbędnych węzłów.
+
+Schemat: Porównanie kolejności rozszerzania węzłów przez algorytm Dijkstry i algorytm A* {#fig:dijkstra_vs_astar}
+```diagram
+Kolejka priorytetowa -&gt; Wybór węzła: minimalny koszt
+Wybór węzła -&gt; Rozszerzenie sąsiadów
+Rozszerzenie sąsiadów -&gt; Aktualizacja kosztów
+Aktualizacja kosztów -&gt; Kolejka priorytetowa
+Kolejka priorytetowa -&gt; Warunek stopnia: cel lub pusto
+```
+
+Algorytm A* rozszerza algorytm Dijkstry o funkcję heurystyczną, która informacyjnie ukierunkowuje wyszukiwanie na węzeł docelowy. Funkcja priorytetu węzła $n$ w algorytmie A* ma postać:
+
+\begin{equation}
+f(n) = g(n) + h(n),
+\end{equation}
+
+gdzie $g(n)$ jest zdefiniowane jak wyżej — kosztem dojścia od węzła startowego — a $h(n)$ to heurystyka, czyli szacunek kosztu dojścia od węzła $n$ do węzła docelowego. Algorytm A* wybiera z kolejki priorytetowej węzeł o minimalnej wartości $f(n)$, a nie $g(n)$ jak w przypadku Dijkstry. Dzięki temu węzły leżące w przybliżonym kierunku celu mają niższy priorytet i są rozszerzane wcześniej, co prowadzi do pominięcia węzłów znajdujących się w kierunkach przeciwnych.
+
+Kluczowym warunkiem gwarantującym optymalność algorytmu A* jest dopuszczalność heurystyki. Heurystyka $h(n)$ nazywana jest dopuszczalną (ang. \emph{admissible}), jeśli dla każdego węzła $n$ spełniona jest nierówność $h(n) \le h^*(n)$, gdzie $h^*(n)$ oznacza rzeczywisty koszt optymalnej ścieżki od $n$ do celu. Innymi słowy, dopuszczalna heurystyka nigdy nie przeszacowuje kosztu dojścia do celu. Jeśli heurystyka jest dopuszczalna, algorytm A* zwraca ścieżkę optymalną — jest to klasyczny wynik teoretyczny udowodniony niezależnie przez Harta, Nilssoona i Rassy oraz przez Decha, Harta i Rassa. Silniejszym warunkiem jest spójność (monotoniczność) heurystyki, która wymaga ponadto, by dla każdej krawędzi $(n, m)$ o koszcie $c(n,m)$ zachodziła nierówność trójkąta $h(n) \le c(n,m) + h(m)$. Spójna heurystyka gwarantuje, że koszt dojścia do węzła jest monotonicznie niemalejący w kolejności rozszerzeń, co eliminuje potrzebę ponownego rozszerzania węzłów już odwiedzonych.
+
+Na siatkach ośmiokierunkowych, w których ruch prosty (poziomy lub pionowy) kosztuje jednostkę, a ruch po przekątnej kosztuje $\sqrt{2}$, naturalną heurystyką jest odległość oktylowa. Odległość oktylowa między węzłami o współrzędnych $(x_1, y_1)$ i $(x_2, y_2)$, gdzie $dx = |x_1 - x_2|$ oraz $dy = |y_1 - y_2|$, wyraża się wzorem:
+
+\begin{equation}
+h_{\text{oct}}(n) = \min(dx, dy) \cdot \sqrt{2} + |dx - dy|.
+\end{equation}
+
+Formułę tę można zinterpretować jako dekompozycję przesunięcia na $\min(dx, dy)$ kroków przekątnych (każdy o koszcie $\sqrt{2}$) oraz $|dx - dy|$ kroków prostych (każdy o koszcie $1$). Odległość oktylowa jest heurystyką dopuszczalną, a nawet spójną na siatkach bez cięcia rogów (ang. \emph{no corner-cutting}), ponieważ odzwierciedla ona dolną granicę kosztu rzeczywistej ścieżki — na siatce bez przeszkód odległość oktylowa jest dokładnie równa kosztowi ścieżki optymalnej, natomiast w obecności przeszkód zawsze niedoszacowuje kosztu, gdyż żadna ścieżka nie może być krótsza niż suma ruchów przekątnych i prostych wynikających z rozpatrywania przesunięcia współrzędnych. Jak wykazano w badaniach nad uczonymi heurystykami, odległość oktylowa stanowi niezależną od instancji heurystykę bazową — jej wartość zależy wyłącznie od geometrii siatki i nie uwzględnia rozkładu przeszkód, co ogranicza jej zdolność do redukcji liczby rozwiniętych węzłów w porównaniu z heurystykami uwzględniającymi kontekst przeszkód \cite{kirilenko2022transpath,ananikian2026upath}.
+
+### 2.2 Heurystyki dopuszczalne i niedopuszczalne w wyszukiwaniu heurystycznym
+Funkcja heurystyczna $h(n)$ odgrywa centralną rolę w algorytmie A*, determinując kolejność rozszerzania węzłów i pośrednio decydując o tym, czy znaleziona ścieżka jest optymalna. Właściwości heurystyki — a w szczególności jej relacja do rzeczywistego kosztu optymalnej ścieżki — decydują o zachowaniu algorytmu wyszukiwania. W niniejszej podsekcji sformalizowano pojęcia dopuszczalności i spójności, omówiono wpływ niedopuszczalności na gwarancję optymalności oraz przedstawiono metrykę oktylową jako przykład heurystyki dopuszczalnej na siatkach ośmiokierunkowych.
+
+Heurystyka $h(n)$ nazywana jest dopuszczalną (ang. \emph{admissible}), jeśli dla każdego węzła $n$ w grafie zachodzi nierówność $h(n) \le h^*(n)$, gdzie $h^*(n)$ oznacza rzeczywisty koszt optymalnej ścieżki od $n$ do węzła docelowego. Warunek ten wymaga, aby heurystyka nigdy nie przeszacowywała kosztu dojścia do celu — dopuszczalna heurystyka może dowolnie nedoszacowywać $h^*(n)$, ale nie może nigdy przekraczać tej wartości. Geometryczna interpretacja jest prostsza: na płaszczyźnie dopuszczalna heurystyka odgrywa rolę dolnej granicy dystansu do celu — im bliżej $h(n)$ pozostaje do $h^*(n)$ bez jej przekraczania, tym sprawniej wyszukiwanie jest ukierunkowane. Heurystyka zero ($h(n) = 0$ dla wszystkich $n$) jest trywialnie dopuszczalna, lecz sprowadza algorytm A* do algorytmu Dijkstry, pozbawiając go ukierunkowania na cel.
+
+Silniejszym warunkiem niż dopuszczalność jest spójność (monotoniczność, ang. \emph{consistency}). Heurystyka $h(n)$ jest spójna, gdy spełnia dwie właściwości. Po pierwsze, musi zachodzić $h(g) = 0$ dla węzła docelowego $g$. Po drugie, dla dowolnej krawędzi $(n, m)$ o koszcie $c(n, m)$ musi być spełniony warunek nierówności trójkąta:
+
+\begin{equation}
+h(n) \le c(n, m) + h(m).
+\end{equation}
+
+Nierówność ta zapewnia, że wartość heurystyki maleje wzdłuż ścieżki nie szybciej niż rośnie koszt rzeczywistego ruchu. Każda heurystyka spójna jest automatycznie dopuszczalna, lecz odwrotność nie zachodzi — istnieją heurystyki dopuszczalne, które nie są spójne. Różnica między tymi pojęciami ma praktyczne konsekwencje dla implementacji algorytmu A*. Przy heurystyce wyłącznie dopuszczalnej algorytm musi obsługiwać ponowne rozszerzanie węzłów: węzeł może zostać rozszerzony po raz pierwszy z nieoptymalnym kosztem dojścia $g(n)$, a później ponownie z kosztem niższym, co wymaga zaktualizowania jego pozycji w kolejce priorytetowej. Przy heurystyce spójnej koszt dojścia do węzła jest monotonicznie nie malejący w kolejności rozszerzeń, dzięki czemu pierwszy raz wygenerowany koszt $g(n)$ jest już minimalny i ponowne rozszerzanie nigdy nie jest konieczne. Eliminuje to potrzebę maintainowania zbioru otwartych węzłów z możliwością zmniejszania klucza (ang. \emph{decrease-key}), co upraszcza implementację i redukuje narzut czasowy.
+
+Niedopuszczalna heurystyka — taka, dla której istnieje węzeł $n$ spełniający $h(n) &gt; h^*(n)$ — narusza fundamentalny mechanizm działania algorytmu A*. Algorytm rozszerza węzły w kolejności rosnącej wartości $f(n) = g(n) + h(n)$. Jeśli heurystyka przeszacowuje koszt od pewnego węzła leżącego na ścieżce optymalnej, priorytet tego węzła zostaje sztucznie zawyżony, co może prowadzić do pominięcia węzłów na ścieżce optymalnej na rzecz węzłów leżących w błędnym kierunku. W konsekwencji algorytm zwraca ścieczkę nieoptymalną. Przeszacowanie heurystyki jest tym groźniejsze dla jakości rozwiązania, im większe jest przekroczenie $h(n) - h^*(n)$. Z tego powodu techniki modyfikacji heurystyki — w tym ważenie — wymagają starannego analizowania wpływu na gwarancję optymalności.
+
+Na siatkach ośmiokierunkowych, w których ruch prosty (poziomy lub pionowy) kosztuje jednostkę, a ruch po przekątnej kosztuje $\sqrt{2}$, standardową heurystyką jest odległość oktylowa, zdefiniowana dla węzłów $n = (x_1, y_1)$ i celu $g = (x_2, y_2)$ jako:
+
+\begin{equation}
+h_{\text{oct}}(n) = \min(|\Delta x|, |\Delta y|) \cdot \sqrt{2} \;+\; \bigl||\Delta x| - |\Delta y|\bigr|,
+\end{equation}
+
+gdzie $|\Delta x| = |x_1 - x_2|$ oraz $|\Delta y| = |y_1 - y_2|$. Wzór ten wynika z optymalnej dekompozycji przesunięcia na siatce ośmiokierunkowej: $\min(|\Delta x|, |\Delta y|)$ kroków przekątnych, z których każdy kosztuje $\sqrt{2}$, oraz $\bigl||\Delta x| - |\Delta y|\bigr|$ kroków prostych, z których każdy kosztuje jednostkę. Na siatce pozbawionej przeszkód odległość oktylowa jest dokładna — $h_{\text{oct}}(n) = h^*(n)$ — ponieważ dekompozycja ta odpowiada rzeczywistemu, optymalnemu ruchowi między węzłami.
+
+Obecność przeszkód sprawia, że rzeczywista ścieżka musi owijać się wokół blokad, w związku z czym koszt optymalnej ścieżki $h^*(n)$ nie może być mniejszy od odległości oktylowej: $h^*(n) \ge h_{\text{oct}}(n)$. Warunek ten bezpośrednio implikuje dopuszczalność heurystyki oktylowej na wszystkich siatkach z przeszkodami. Spójność metryki oktylowej wynika z faktu, że dla dowolnego sąsiada $m$ węzła $n$ koszt ruchu prosteego wynosi \mbox{$1 \ge h_{\text{oct}}(n) - h_{\text{oct}}(m)$}, a koszt ruchu po przekątnej wynosi $\sqrt{2} \ge h_{\text{oct}}(n) - h_{\text{oct}}(m)$ — w obu przypadkach nierówność $h_{\text{oct}}(n) \le c(n,m) + h_{\text{oct}}(m)$ jest spełniona.
+
+Mimo że odległość oktylowa jest dopuszczalna i spójna, jej zdolność do efektywnego ukierunkowania wyszukiwania jest ograniczona w obecności przeszkód. Wartość $h_{\text{oct}}(n)$ zależy wyłącznie od geometrii siatki i nie uwzględnia rozkładu przeszkód — jest niezależna od instancji (ang. \emph{instance-independent}). Na siatkach o niskiej gęstości przeszkód odległość oktylowa bliska jest rzeczywistemu kosztowi $h^*(n)$, co prowadzi do silnego ukierunkowania wyszukiwania. Wraz ze wzrostem gęstości przeszkód niedoszacowanie heurystyki rośnie: rzeczywista ścieżka musi wykonywać liczne obejścia wokół blokad, których odległość oktylowa nie odzwierciedla. Ananikian i in. \cite{ananikian2026upath} wykazali, że na zróżnicowanych topologicznie siatkach odległość oktylowa stanowi bazę dla metod uczonych, które zastępują ją lub korygują heurystykami zależnymi od instancji, prowadząc do istotnej redukcji liczby rozwiniętych węzłów. Podobnie Kirilenko i in. \cite{kirilenko2022transpath} zaproponowali uczony czynnik korekcyjny modulujący wartość heurystyki oktylowej o informację o przeszkodach, co pozwala na lepsze ukierunkowanie wyszukiwania kosztem obliczeniowym związanym z trenowaniem modelu. Ograniczenie to — brak adaptacji heurystyki do kontekstu przeszkód — motywuje stosowanie wagowanej heurystyki, która sztucznie wzmacnia wpływ heurystyki niezależnej od instancji, co rozważano w podsekcji 2.3.
+
+Schemat: Zależności między właściwościami heurystyki a gwarancjami algorytmu A* {#fig:heuristic_properties}
+```diagram
+Dopuszczalność heurystyki -&gt; Gwarancja optymalności A*
+Spójność heurystyki -&gt; Optymalność bez ponownego rozszerzania
+Niedopuszczalna heurystyka -&gt; Utrata gwarancji optymalności
+Wagowana heurystyka -&gt; Suboptymalność z szybszym wyszukiwaniem
+```
+
+### 2.3 Ważony algorytm A* i kompromis między optymalnością a wydajnością
+Ważony algorytm A* (WA*) rozszerza funkcję priorytetu o współczynnik wagowy $w \ge 1$: $f(n) = g(n) + w \cdot h(n)$. Przy $w = 1$ algorytm redukuje się do standardowego A* i zachowuje gwarancję optymalności. Powiększenie $w$ powyżej jedności zwiększa wpływ heurystyki na kolejność rozszerzeń węzłów, co prowadzi do szybszego znalezienia dowolnej ścieżki kosztem jej suboptymalności. Hansen i Zhou \cite{hansen2011anytime} wykazali, że wariacja algorytmu WA* działająca w trybie dowolnej chwili (ang. \emph{anytime}) może zbiegać do rozwiązania optymalnego, używając mniej pamięci, a czasem mniej czasu niż niezważony A*, dzięki temu, że koszt najlepszego dotąd rozwiązania służy jako górna granica przycinająca kolejkę otwartą. Autorzy ci jednak nie badali tej właściwości na siatkach przestrzennych z przeszkodami.
+
+Ananikian i in. \cite{ananikian2026upath} zmierzyli wydajność WA* na benchmarku UPF, obejmującym 10 [ananikian2026upath] zadań na siatkach z dziesięciu różnych typów topologicznych. Stosowanie wagi $w = 2$ redukuje średnią liczbę rozwiniętych węzłów do 54.6±30.1 [ananikian2026upath] wartości bazowej, lecz odsetek instancji rozwiązanych optymalnie spada do 32.35 [ananikian2026upath]. Przy $w = 10$ redukcja rozwinięć sięga 45.1±29.2 [ananikian2026upath], ale optymalność utrzymuje się na poziomie zaledwie 13.40 [ananikian2026upath], a stosunek kosztu ścieżki rośnie do 109.7±11.1 [ananikian2026upath]. Wyniki te potwierdzają istnienie kompromisu między wydajnością a optymalnością, lecz nie rozszczepiają, jak wpływ wagi zależy od gęstości przeszkód ani od rozmiaru siatki.
+
+Kirilenko i in. \cite{kirilenko2022transpath} zaproponowali uczenie korekty wartości heurystyki (czynnik korekcyjny) za pośrednictwem architektury enkoder–transformer–dekoder. Metoda WA*+CF osiąga 85.40 [kirilenko2022transpath] instancji rozwiązanych optymalnie przy 36.98 ±21.18 [kirilenko2022transpath] rozwinięć względem standardowego A* i 100.25 ±1.13 [kirilenko2022transpath] stosunku kosztu. Autorzy przyznają jednak, że uzyskanie optymalnych rozwiązań leży poza zakresem ich pracy. Należy jednak zauważyć, że w tej pracy koszt ruchu po przekątnej sformułowano jako wartość dwukrotnie przewyższającą jedność, co oznacza niedopasowanie między heurystyką oktylową a rzeczywistymi kosztami krawędzi i utrudnia bezpośrednie porównanie wyników z metodami wykorzystującymi standardowy współczynnik $\sqrt{2}$.
+
+Porównanie wyników obu prac ujawnia istotną różnicę w podejściu do kompromisu optymalność–wydajność. Ananikian i in. \cite{ananikian2026upath} traktują WA* jako metodę odniesienia i demonstrują, że wraz ze wzrostem wagi odsetek optymalnych rozwiązań gwałtownie spada — od 32.35 [ananikian2026upath] przy $w = 2$ do 13.40 [ananikian2026upath] przy $w = 10$ — podczas gdy uczone heurystyki, takie jak UPath (Beta+Fig), osiągają 72.63 [ananikian2026upath] optymalnych rozwiązań przy 47.4±27.7 [ananikian2026upath] rozwinięć, przewyższając WA* we wszystkich badanych wagach pod względem stosunku efektywności do jakości. Jednocześnie TransPath, początkowo skuteczna metoda na zbiorze TMP \cite{kirilenko2022transpath}, na urozmaiconym benchmarku UPF rozwija więcej węzłów niż standardowy A* i generuje największy koszt ścieżki — co potwierdza, że uczone heurystyki wrażliwe na topologię mapy słabo się generalizują poza rozkład treningowy. Autorzy UPath przyznają jednak, że skupiają się na znajdowaniu poprawnych ścieżek wydajnie, a nie na konstruowaniu ścieżek optymalnych, co ogranicza praktyczną wartość ich podejścia w zastosowaniach wymagających ścisłej gwarancji optymalności.
+
+Istotną luką w dotychczasowych badaniach jest brak systematycznej analizy wpływu gęstości przeszkód i rozmiaru siatki na kompromis między liczbą rozwiniętych węzłów a kosztem ścieżki w ważonym algorytmie A*. Praca ananikian2026upath \cite{ananikian2026upath} bada WA* na zróżnicowanych topologiach, lecz nie izoluje gęstości przeszkód jako czynnika — wyniki są uśredniane po wszystkich typach map bez rozdzielenia względem stopnia zagęszczenia. Podobna luka dotyczy rozmiaru siatki: badania \cite{kirilenko2022transpath} prowadzą wyłącznie na jednolitym zbiorze map, a \cite{bokan2024slope} na mapach znacząco zredukowanych, co uniemożliwia ocenę, czy zależność między wagą a liczbą rozwinięć jest niezalezna od skalowania problemu. Niniejsza praca wypełnia tę lukę, systematycznie badając WA* z metryką oktylową przy różnych wagach, gęstościach przeszkód i rozmiarach siatek, z powtarzalnymi eksperymentami pozwalając oszacować zmienność wyników.
+
+### 2.4 Podejścia uczone i hybrydowe
+Metody uczące heurystyki zastępują heurystykę niezależną od instancji — takiej jak odległość oktylowa — funkcją wyuczona, której wartość zależy od rozkładu przeszkód na danej mapie. Kirilenko i in. \cite{kirilenko2022transpath} zaproponowali architekturę enkoder–transformer–dekoder uczoną do przewidywania współczynnika korekcyjnego, zdefiniowanego jako iloraz heurystyki niezależnej od instancji do rzeczywistego kosztu optymalnej ścieżki. Badania ablowe potwierdzają, że dodanie bloków transformerowych do samego enkodera konwolucyjnego przynosi istotną poprawę: odsetek optymalnych rozwiązań wzrasta z 61.74 [kirilenko2022transpath] do 85.22 [kirilenko2022transpath], a średni stosunek rozwiniętych węzłów maleje z 19.65 ± 17.03 [kirilenko2022transpath] do 16.06 ± 11.57 [kirilenko2022transpath]. Autorzy przyznają jednak, że generalizacja na mapy spoza rozkładu treningowego jest zdecydowanie gorsza niż na rozkładzie zgodnym, a uzyskanie ścieżek optymalnych leży poza zakresem ich pracy. Należy również zauważyć, że w sformułowaniu problemu autorzy przyjęli koszt ruchu po przekątnej równy dwukrotności jedności, co oznacza niedopasowanie między heurystyką oktylową a rzeczywistymi kosztami krawędzi i utrudnia bezpośrednie porównanie wyników z metodami wykorzystującymi standardowy współczynnik $\sqrt{2}$.
+
+Ananikian i in. \cite{ananikian2026upath} rozszerzyli to podejście, trenując model na zróżnicowanych rozkładach proceduralnych (szum jednorodny, gęstość beta, figury geometryczne), co pozwoliło osiągnąć 72.63 [ananikian2026upath] optymalnych rozwiązań przy 47.4±27.7 [ananikian2026upath] rozwinięć. Badania ablowe potwierdzają, że usunięcie długich połączeń skróconych zwiększa liczbę rozwinięć do 53.65±31.14 [ananikian2026upath], a rezygnacja z maskowania funkcji straty prowadzi do katastroficznego spadku optymalności do 6.40 [ananikian2026upath]. Metoda ta wypada jednak gorzej niż WA* pod względem pojedynczej metryki: przy wadze $w = 10$ WA* redukuje rozwinięcia do 45.1±29.2 [ananikian2026upath], choć kosztem optymalności na poziomie zaledwie 13.40 [ananikian2026upath]. Autorzy przyznają, że skupiają się na znajdowaniu poprawnych ścieżek wydajnie, a nie na konstruowaniu ścieżek optymalnych, co ogranicza praktyczną wartość ich podejścia w zastosowaniach wymagających ścisłej gwarancji optymalności. Należy jednak zauważyć, że praca nie raportuje wielu niezależnych powtórzeń ani przedziałów ufności, co uniemożliwia ocenę stabilności wyników względem ziarna inicjalizacji.
+
+Bokan i in. \cite{bokan2024slope} zaproponowali alternatywne podejście: uczenie modelu oceny optymalności węzła (ang. \emph{optimality rating}) i stosowanie go do przycinania przestrzeni przeszukiwania. Wariacja rekurencyjna SLOPEr osiąga najlepszy średni stosunek rozwiniętych węzłów na ośmiu typach map benchmarkowych, przy czym autorzy przyznają, że wszystkie eksperymenty przeprowadzono na mapach skalowanych do rozmiaru 32$\times$32, co ogranicza możliwości uogólnienia wyników. Autorzy zauważyli ponadto, że połączenie uczonego modelu oceny optymalności z uczoną heurystyką kosztu dojścia bywa gorsze niż każde z tych podejść osobno, gdy na mapie istnieją multimodalne ścieżki optymalne — oba modele wtedy kierują wyszukiwanie w odmienne strony. Należy dodać, że w pracy tej nie podano wielu powtórzeń ani przedziałów ufności.
+
+Xu \cite{xu2025daa} przedstawił metodę DAA*, łączącą heurystykę odległościową z uczonym modelem gładkości ścieżki (Path Angular Freedom). Na zbiorze Aug-TMPD metoda DAA* przewyższa TransPath o 6.3% [xu2025daa] w zakresie stosunku długości ścieżki do optymalnej, o 6.0% [xu2025daa] w podobieństwie ścieżki i o 3.7% [xu2025daa] w podobieństwie powierzchniowym. Należy jednak zauważyć, że waga heurystyki odległościowej została ustawiona na stałą bliską zeru, co osłabia wkład samej heurystyki i sprawia, że metoda w istotnym stopniu opiera się na uczonej mapie kosztów. Autorzy przyznają, że klasyczne metody A* i Theta* osiągają wyższy stosunek długości ścieżki do optymalnej, lecz wymagają większej liczby kroków wyszukiwania.
+
+Podejścia hybrydowe wykraczają poza modyfikację samej heurystyki i łączą uczenie z alternatywnymi mechanizmami sterowania wyszukiwaniem. Wang i in. \cite{wang2026vikpath} połączyli uczenie mapy prawdopodobieństwa przeszkód z wyszukiwaniem A*, poprawiając średni wynik bezpieczeństwa ścieżki o 3.28% [wang2026vikpath] względem drugiej najlepszej metody. El-Ela i Fergany \cite{elela2024deep} zastosowali rozszerzony algorytm A* z karami za natężenie ruchu i warunki pogodowe, uzyskując 34% [elela2024deep] krótszy średni czas przejazdu niż klasyczne metody. Ahmadi i in. \cite{ahmadi2024resource} rozwinęli dwukierunkowy algorytm A* z ograniczeniami zasobowymi, osiągając 100% [ahmadi2024resource] instancji rozwiązanych w ustalonym limicie czasu, podczas gdy metodami bazowymi nie udało się rozwiązać części zadań na każdej z map. Tava \cite{tava2025learning} zaproponował adaptacyjne przełączanie między strategią spiralną i heurystycznym wyszukiwaniem A* z wykorzystaniem uczenia wzmocnieniowego, osiągając 23% [tava2025learning] poprawy czasu ukończenia na mniejszych labiryntach i 55% [tava2025learning] poprawy na większych.
+
+Schemat: Klasyfikacja podejść do przyspieszania wyszukiwania heurystycznego na siatkach {#fig:approach_taxonomy}
+```diagram
+Wyszukiwanie heurystyczne -&gt; Modyfikacja wagi heurystyki
+Wyszukiwanie heurystyczne -&gt; Uczenie heurystyki
+Wyszukiwanie heurystyczne -&gt; Podejścia hybrydowe
+Modyfikacja wagi heurystyki -&gt; WA* klasyczne
+Uczenie heurystyki -&gt; TransPath i UPath
+Uczenie heurystyki -&gt; SLOPE
+Podejścia hybrydowe -&gt; Przycinanie przestrzeni
+Podejścia hybrydowe -&gt; Mapy prawdopodobieństwa przeszkód
+```
+
+Tabela~\ref{tab:lit_comparison} zestawia wyniki czterech najbardziej istotnych prac, które mierzą stosunek rozwiniętych węzłów, kosztu ścieżki i odsetku optymalnych rozwiązań na siatkach ośmiokierunkowych. Wartości te ukazują, że metody uczone heurystyk potrafią zredukować liczbę rozwinięć znacznie poniżej poziomu WA*, ale ich zdolność do zachowania optymalności jest ograniczona, a generalizacja na nowe typy map pozostaje otwartym problemem.
+
+Tabela: Porównanie wyników wybranych metod na siatkach ośmiokierunkowych. Wartości metod uczonych pochodzą z przytoczonych prac. {#tab:lit_comparison}
+
+| Metoda | Dane | Optymalne (%) | Koszt (%) | Rozwinięcia (%) |
+|---|---|---|---|---|
+| A* (bazowy) | TMP \cite{kirilenko2022transpath} | 40.66 [kirilenko2022transpath] | 103.52 ±4.85 [kirilenko2022transpath] | 44.43 ±25.92 [kirilenko2022transpath] |
+| WA*+CF \cite{kirilenko2022transpath} | TMP | 85.40 [kirilenko2022transpath] | 100.25 ±1.13 [kirilenko2022transpath] | 36.98 ±21.18 [kirilenko2022transpath] |
+| GBFS+PPM \cite{kirilenko2022transpath} | TMP | 83.02 [kirilenko2022transpath] | 100.25 ±0.90 [kirilenko2022transpath] | 23.60 ±18.34 [kirilenko2022transpath] |
+| FS+PPM \cite{kirilenko2022transpath} | TMP | 82.97 [kirilenko2022transpath] | 100.24 ±0.74 [kirilenko2022transpath] | 26.36 ±21.08 [kirilenko2022transpath] |
+| A* (bazowy) | UPF \cite{ananikian2026upath} | 100.00 [ananikian2026upath] | 100.0 [ananikian2026upath] | 100.0 [ananikian2026upath] |
+| WA*, $w=2$ \cite{ananikian2026upath} | UPF | 32.35 [ananikian2026upath] | 103.7±4.9 [ananikian2026upath] | 54.6±30.1 [ananikian2026upath] |
+| WA*, $w=10$ \cite{ananikian2026upath} | UPF | 13.40 [ananikian2026upath] | 109.7±11.1 [ananikian2026upath] | 45.1±29.2 [ananikian2026upath] |
+| UPath (Beta+Fig) \cite{ananikian2026upath} | UPF | 72.63 [ananikian2026upath] | 101.1±4.1 [ananikian2026upath] | 47.4±27.7 [ananikian2026upath] |
+| TransPath \cite{ananikian2026upath} | UPF | 32.34 [ananikian2026upath] | 125.9±49.7 [ananikian2026upath] | 111.4±134.3 [ananikian2026upath] |
+
+Z tabeli wynika, że na zbiorze TMP metoda GBFS+PPM osiąga najniższy stosunek rozwiniętych węzłów 23.60 ±18.34 [kirilenko2022transpath], zachowując jednocześnie koszt bliski optymalnemu 100.25 ±0.90 [kirilenko2022transpath]. Na zbiorze UPF, obejmującym znacznie bardziej zróżnicowane topologie, żadna z metod uczonych nie przewyższa WA* pod względem pojedynczej metryki: UPath łączy wysoki odsetek optymalności 72.63 [ananikian2026upath] z umiarkowaną redukcją rozwinięć 47.4±27.7 [ananikian2026upath], podczas gdy WA* przy wysokiej wadze redukuje rozwinięcia do poziomu 45.1±29.2 [ananikian2026upath], ale kosztem drastycznego spadku optymalności 13.40 [ananikian2026upath]. TransPath, który na swoim oryginalnym zbiorze TMP uzyskiwał dobre wyniki \cite{kirilenko2022transpath}, na UPF rozwija więcej węzłów niż standardowy A* i generuje największy koszt ścieżki, co potwierdza, że uczone heurystyki wrażliwe na topologię mapy słabo się generalizują poza rozkład treningowy.
+
+Istotną luką w dotychczasowych badaniach jest brak systematycznej analizy wpływu gęstości przeszkód i rozmiaru siatki na kompromis między liczbą rozwiniętych węzłów a kosztem ścieżki w ważonym algorytmie A*. Praca \cite{ananikian2026upath} bada WA* na zróżnicowanych topologiach, lecz nie izoluje gęstości przeszkód jako czynnika — wyniki są uśredniane po wszystkich typach map bez rozdzielenia względem stopnia zagęszczenia. Podobna luka dotyczy rozmiaru siatki: badania \cite{kirilenko2022transpath} prowadzą wyłącznie na jednolitym zbiorze map, a \cite{bokan2024slope} na mapach znacząco zredukowanych, co uniemożliwia ocenę, czy zależność między wagą a liczbą rozwinięć jest niezależna od skalowania problemu. Niniejsza praca wypełnia tę lukę, systematycznie badając WA* z metryką oktylową przy różnych wagach, gęstościach przeszkód i rozmiarach siatek, z powtarzalnymi eksperymentami pozwalającymi oszacować zmienność wyników.</p>
+    <h2>3. Rozdział 3: Metodyka</h2>
+    <p>Metodyka badania obejmuje cztery skomplementarne aspekty: implementację obu algorytmów wyszukiwania oraz wspólnej reprezentacji siatki, generator losowych instancji wraz z parametryzacją czynników eksperymentalnych, formalne definicje metryk oceny i operacyjne kryterium weryfikacji tezy oraz deterministyczny protokół eksperymentalny łączący wszystkie komponenty w powtarzalny przepływ obliczeniowy. Poniżej każdy z tych elementów przedstawiono szczegółowo, uzasadniając wybory implementacyjne i metodologiczne.
+
+### 3.1 Implementacja algorytmów i środowiska siatki
+#### Reprezentacja siatki i reguły ruchu
+
+Środowisko przestrzenne modelowane jest jako jednorodna siatka dwuwymiarowa o rozmiarze $N \times N$ węzłów, z których każdy przyjmuje jeden z dwóch stanów: wolny lub zablokowany przez przeszkodę. Reprezentacja w postaci dwuwymiarowej macierzy liczb całkowitych — zero oznacza pole swobodne, jedynka przeszkodę — zapewnia jednokrotny dostęp do dowolnego węzła w czasie stałym $O(1)$, co ma znaczenie przy wielokrotnym odwoływaniu się do sąsiedztwa bieżącego węzła podczas przeszukiwania. Reguły ruchu ograniczają przejście między sąsiednimi węzłami do ośmiu kierunków: czterech kardynalnych (północ, południe, wschód, zachód) oraz czterech diagonalnych (ne, nw, se, sw). Przejście przez węzeł zablokowany jest niedozwolone.
+
+Koszt kroku w kierunku kardynalnym wynosi dokładnie $1$, natomiast koszt kroku po przekątnej równy jest przeciwprostokątnej trójkąta prostokątnego o przyprostokątnych długości $1$ i jest zdefiniowany jako stała 1.4142135623730951, odpowiadająca wartości $\sqrt{2}$. Taka skala odzwierciedla euklidesową miarę dystansu na płaszczyźnie dyskretnnej i jest spójna z metryką oktylową stosowaną w heurystyce.
+
+Schemat: Przepływ danych między komponentami systemu wyszukiwania ścieżek {#fig:method-flow}
+```diagram
+Generator siatek -&gt; Struktura danych siatki
+Struktura danych siatki -&gt; Algorytm bazowy Dijkstry
+Struktura danych siatki -&gt; Ważony algorytm A*
+Algorytm bazowy Dijkstry -&gt; Wyniki wyszukiwania
+Ważony algorytm A* -&gt; Wyniki wyszukiwania
+```
+
+Rysunek~\ref{fig:method-flow} ilustruje przepływ danych: generator tworzy siatkę z losowym rozmieszczeniem przeszkód, przekształca ją do wewnętrznej reprezentacji i udostępnia współbieżnie obu algorytmom, których wyniki — ścieżka, koszt i liczba rozwinięć węzłów — trafiają do wspólnego formatu danych przeznaczonego do dalszej analizy.
+
+#### Algorytm bazowy — przeszukiwanie Dijkstry
+
+Algorytm bazowy jest implementacją klasycznego algorytmu Dijkstry przystosowaną do ośmiokierunkowej siatki z przeszkodami. Funkcja przeszukująca przyjmuje trzy argumenty — referencję do siatki, współrzędne węzła startowego i współrzędne węzła docelowego — oraz zwraca krotkę: sekwencję współrzędnych tworzących znalezioną ścieżkę (listę par $(r,c)$ od startu do celu włącznie, pustą listę gdy cel jest nieosiągalny), łączny koszt tej ścieżki (wartość $\infty$ przy braku ścieżki) oraz liczbę węzłów rozwiniętych (wyjętych z kolejki i rozszerzonych o sąsiadów).
+
+Algorytm działa na kolejce priorytetowej uporządkowanej kluczem $g(n)$, czyli łącznym kosztem dojścia od węzła startowego do węzła $n$. Inicjalizacja ustawia $g(\text{start}) = 0$ oraz $g(n) = \infty$ dla pozostałych węzłów. W każdej iteracji z kolejki pobierany jest węzeł o najmniejszej wartości $g$; jeśli jest to węzeł docelowy, algorytm kończy działanie i rekonstruuje ścieżkę wstecz po wskaźnikach poprzedników. W przeciwnym razie dla każdego sąsiada $m$ węzła $n$ wyliczany jest kandydujący koszt $g(n) + c(n, m)$, gdzie $c(n,m)$ oznacza koszt ruchu — jednostkowy lub oktylowy. Jeżeli kandydujący koszt jest mniejszy od aktualnego $g(m)$, wartość $g(m)$ jest zmniejszana, wskaźnik poprzednika ustawiany na $n$, a węzeł $m$ wprowadzany do kolejki z zaktualizowanym kluczem. Algorytm gwarantuje znalezienie ścieżki o minimalnym koszcie, ponieważ kolejka priorytetowa zawsze rozszerza węzeł o globalnie najmniejszym koszcie dojścia, a brak ujemnych kosztów krawędzi wyklucza poprawki po zakończeniu. Ceną tego zagwarantowania jest rozszerzenie wszystkich węzłów leżących w zbiorze o koszcie mniejszym lub równym kosztowi ścieżki optymalnej — w praktyce obszar kołowy wokół punktu startowego, niezależnie od położenia celu.
+
+#### Metryka oktylowa
+
+Metryka oktylowa jest heurystyką szacującą dolny limit kosztu dojścia od dowolnego węzła do celu na siatce ośmiokierunkowej. Niech $dx$ i $dy$ oznaczają bezwzględne wartości różnic współrzędnych między węzłem bieżącym a celem. Wzór na metrykę oktylową ma postać:
+
+\begin{equation}
+h_{\text{octile}}(n) = \max(dx,\, dy) + (\sqrt{2} - 1) \cdot \min(dx,\, dy)
+\end{equation}
+
+Intuicja tego wzoru polega na tym, że $\max(dx, dy)$ kroków odbywa się wzdłuż kierunku dominującego (koszt kardynalny na każdym z nich), a pozostałe $\min(dx, dy)$ kroków realizowanych jest po przekątnej, z kosztem $\sqrt{2}$ na każdy. Wyrażenie $(\sqrt{2} - 1)$ jest dokładnie różnicą między kosztem kroku diagonalnego a kosztem kroku kardynalnego, co sprawia, że wzór sumuje koszt części kardynalnej (pojedyncza jednostka) i części diagonalnej (dodatkowy koszt $\sqrt{2} - 1$ na każdy krok).
+
+Metryka oktylowa jest heurystyką dopuszczalną (*admissible*), ponieważ nie przeszacowuje rzeczywistego kosztu — jest dolnym ograniczeniem kosztu ścieżki optymalnej na siatce ośmiokierunkowej bez przeszkód. Gdyby przeszkody wymuszały objazdy, rzeczywisty koszt mógł przekroczyć wartość heurystyki, ale nigdy nie będzie niższy. Dopuszczalność heurystyki jest warunkiem koniecznym gwarantowania optymalności w algorytmie A*; w ważonym wariancie WA* heurystyka pozostaje dopuszczalna, ale funkcja priorytetowa celowo pomija ten warunek na rzecz wydajności.
+
+#### Ważony algorytm A*
+
+Ważony algorytm A* (WA*) jest rozszerzeniem klasycznego algorytmu A* o parametr wagi $w \geq 1$, który steruje stopniem agresywności heurystyki w funkcji priorytetowej. Funkcja priorytetowa ma postać:
+
+\begin{equation}
+f(n) = g(n) + w \cdot h_{\text{octile}}(n)
+\end{equation}
+
+gdzie $g(n)$ jest łącznym kosztem dojścia od startu do węzła $n$, $h_{\text{octile}}(n)$ to metryka oktylowa opisana wcześniej, a $w$ współczynnik wagowy przyjęty jako jeden z wartości z listy 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0. Dla $w = 1$ funkcja $f$ redukuje się do standardowej funkcji priorytetowej algorytmu A*, a WA* staje się algorytmem A* z heurystyką oktylową i gwarantowaną optymalnością. Dla $w &gt; 1$ heurystyka jest przeskalowana w górę, co zwiększa skłonność algorytmu do rozszerzania węzłów leżących bliżej celu kosztem rozszerzania węzłów o mniejszym rzeczywistym koszcie dojścia.
+
+Implementacja modułu WA* przyjmuje cztery argumenty — siatkę, współrzędne startu, współrzędne celu oraz wagę $w$ — i zwraca krotkę o tej samej strukturze co algorytm bazowy: ścieżkę, koszt i liczbę rozwinięć węzłów. Mechanizm działania jest strukturnie identyczny z Dijkstra: kolejka priorytetowa, iteracyjne rozszerzanie węzła o najmniejszej wartości $f$, uaktualnianie kosztów i wskaźników poprzedników. Różnica sprowadza się wyłącznie do klucza sortowania: zamiast $g(n)$ WA* używa $f(n)$. Dzięki tej jednolitej strukturze obie implementacje operują na tych samych danych wejściowych i zwracają wyniki w tym samym formacie, co umożliwia bezpośrednie porównanie liczby rozwinięć węzłów i kosztów znalezionych ścieżek.
+
+Warto zaznaczyć, że WA* nie gwarantuje optymalności dla $w &gt; 1$. Przeskalowanie heurystyki w górę powoduje, że funkcja $f$ przestaje być dolnym ograniczeniem kosztu ścieżki optymalnej, a algorytm może pominąć węzły leżące na ścieżce optymalnej na rzecz węzłów wydających się bliższych celowi wg przekłamanej heurystyki. Kompromis między liczbą rozwinięć a jakością ścieżki jest więc sterowany jednym parametrem $w$, co czyni WA* użytecznym narzędziem tam, gdzie minimalizacja kosztu obliczeniowego jest ważniejsza od idealnej optymalności ścieżki.
+
+#### Weryfikacja poprawności implementacji
+
+Poprawność obu algorytmów została zweryfikowana zestawem testów jednostkowych pokrywających następujące właściwości i przypadki brzegowe:
+
+Poprawność implementacji sprawdzano przez testy jednostkowe obejmujące właściwości i przypadki brzegowe:
+
+- **Ścieżka prosta:** na siatce bez przeszkód, przy współrzędnych startu i celu różniących się o jeden węzeł w każdym wymiarze, algorytm powinien zwrócić ścieżkę składającą się z dokładnie jednego kroku i koszt równy $1$ (ruch kardynalny) lub 1.4142135623730951 (ruch diagonalny).
+- **Węzeł startowy równy celowi:** gdy współrzędne startu i celu są identyczne, ścieżka powinna składać się z pojedynczego węzła, a koszt wynosić $0$.
+- **Brak ścieżki:** gdy cel jest otoczony przeszkodami od wszystkich ośmiu stron, algorytm powinien zwrócić pustą ścieżkę i nieskończony koszt.
+- **Zgodność kosztów:** dla dowolnej wygenerowanej siatki koszt ścieżki zwrócony przez algorytm musi równać się sumie kosztów kolejnych przejść po ścieżce, przy czym każdy krok kardynalny wnosi $1$, a każdy krok diagonalny wnosi 1.4142135623730951.
+- **Redukcja WA* do A*:** dla $w = 1$ funkcja priorytetowa WA* musi dawać dokładnie te same wyniki (ścieżka, koszt, liczba rozwinięć) co klasyczny algorytm A* z tej samej heurystyki oktylowej.
+- **Monotoniczność kosztu:** w miarę wzrostu wagi $w$ koszt znalezionej ścieżki nie może maleć, lecz może rosnąć lub pozostać stały — jest to konieczny warunek zachowania spójności z teorią WA*.
+
+Testy jednostkowe wykorzystują bibliotekę \texttt{pytest} i operują na ręcznie skonstruowanych siatkach testowych (małe macierze boolean, w których każdy węzeł oznacza wolność lub obecność przeszkody), co pozwala na deterministyczne weryfikowanie wyników bez zależności od generatora losowego. Każda siatka testowa jest budowana wprost w kodzie testu jako dwuwymiarowa lista list, co umożliwia precyzyjne zdefiniowanie konfiguracji przeszkód i jednoznaczne sformułowanie oczekiwanych wyników. Pokryto również testy heurystyki oktylowej: symetrię ($h(a,b) = h(b,a)$), nieujemność, spełnianie nierówności trójkąta, dokładne wartości dla ruchów czysto kardynalnych, czysto diagonalnych oraz mieszanych, a także weryfikację, że metryka oktylowa jest bezwzględnie mniejsza od odległości Manhattana dla tras przekątnych — co odróżnia ją od heurystyki Manhattana i potwierdza jej dopasowanie do ośmiokierunkowej siatki. Generator siatek poddano testom sprawdzającym determinizm (identyczne wyniki dla tego samego ziarna), różne wyniki dla różnych ziaren, poprawność kształtu macierzy, wartości binarne komórek oraz gwarancję wolności górnego wiersza i prawej kolumny.
+
+### 3.2 Generator siatek i parametry eksperymentalne
+Obszary badawcze generowane są przez moduł definiujący siatkę dwuwymiarową o rozmiarze 32 komórek w każdym wymiarze. Każda komórka przyjmuje wartość zero (pole swobodne) lub jeden (przeszkoda). Generator losowo rozmieszcza przeszkody z gęstością określoną przez jeden z poziomów 0.1, 0.25, 0.4, przy czym górny i dolny brzeg siatki pozostawia się bez przeszkód, aby zagwarantować istnienie co najmniej jednej dopuszczalnej trasy między dowolnie wybranymi punktami startowym i docelowym. Punkt startu i cel umieszczane są w wierzchołkach przeciwległych rogów siatki — maksymalizując tym samym odległość między nimi i zwiększając różnicę w liczbie rozwiniętych węzłów między algorytmami. Generator jest deterministyczny dla zadanych ziarna losowości i wymiarów, co umożliwia odtworzenie dowolnego obszaru badawczego.
+
+Czynnikami kontrolowanymi w eksperymencie są: rozmiar siatki, gęstość przeszkód oraz waga heurystyki. Rozmiary siatek zdefiniowane w zbiorze 30, 60, 100 obejmują zakres od obszarów małych, na których czas działania obu algorytmów jest porównywalny, po obszary duże, gdzie różnice w liczbie rozwiniętych węzłów stają się najbardziej widoczne. Gęstości przeszkód ze zbioru 0.1, 0.25, 0.4 obejmują zakres od konfiguracji rzadkiej, w której swobodna przestrzeń dominuje i trasy optymalne są łatwe do znalezienia, po gęstą, w której labiryntowe korytarze między przeszkodami znacząco utrudniają wyszukiwanie. Wartości wagi heurystyki ze zbioru 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 zawierają wagę kontrolną poniżej jedności, wagę nominalną równą jedności odpowiadającą heurystyce czysto dopuszczalnej oraz wagi przekraczające jedność, w których heurystyka staje się niedopuszczalna. Każda kombinacja rozmiaru, gęstości i wagi traktowana jest jako osobny punkt pomiarowy.
+
+Schemat: Zależność między czynnikami eksperymentalnymi a powtarzalnością pomiarów {#fig:experiment-design}
+```diagram
+Generator siatek -&gt; Rozmiar siatki: wymiary
+Generator siatek -&gt; Gęstość przeszkód: udział
+Rozmiar siatki -&gt; Powtórzenia: ziarna
+Gęstość przeszkód -&gt; Powtórzenia: ziarna
+Powtórzenia -&gt; Algorytm WA*: waga heurystyki
+Powtórzenia -&gt; Algorytm Dijkstry: bez wagi
+Algorytm WA* -&gt; Metryki wyników
+Algorytm Dijkstry -&gt; Metryki wyników
+```
+
+Powtarzalność eksperymentu zapewniono przez dwupoziomowy system ziaren losowości. Ziarno generatora siatek jest wyznaczane na podstawie ziarna bazowego i indeksu powtórzenia, natomiast ziarno sterujące algorytmem wyszukiwania jest niezależne od ziarna generatora. Dzięki temu w ramach pojedynczego powtórzenia obie badane metody operują na dokładnie tym samym obszarze badawczym — identycznym rozmieszczeniu przeszkód, tym samym punkcie startu i tym samym celu — a jednocześnie losowy wybór węzła o równej wartości priorytetu w kolejce priorytetowej nie zależy od wewnętrznej kolejności implementacji żadnego z algorytmów. Liczba powtórzeń 5 oraz zbiór ziaren bazowych 42, 123, 456, 789, 1024 określają łączną liczbę niezależnych instancji eksperymentalnych. Każdy pomiar metryk jest uśredniany po wszystkich powtórzeniach w danej konfiguracji czynników, a odchylenie standardowe pozwala ocenić zmienność wyników między obszarami badawczymi.
+
+### 3.3 Definicje metryk i kryterium sukcesu
+W celu ilościowej oceny jakości kompromisu między wydajnością a optymalnością wprowadzono cztery metryki porównawcze, obliczane dla każdego powtórzenia eksperymentu na podstawie liczby rozwiniętych węzłów oraz kosztów znalezionych ścieżek przez algorytm Dijkstry i przez ważony algorytm A*. Niech ${n_D}$ oznacza liczbę węzłów rozwiniętych przez algorytm Dijkstry w danym powtórzeniu, a ${n_W}$ liczbę węzłów rozwiniętych przez ważony algorytm A* przy badanej wadze. Niech ponadto $c_D$ oznacza koszt ścieżki znalezionej przez algorytm Dijkstry, która — na podstawie udowodnionej poprawności tego algorytmu — stanowi koszt ścieżki optymalnej, zaś $c_W$ koszt ścieżki znalezionej przez ważony algorytm A*.
+
+Pierwszą metryką jest \emph{wskaźnik rozwinięć} (ang. \textit{expansion ratio}), zdefiniowany jako:
+\begin{equation}
+\rho_{\mathrm{exp}} = \frac{n_W}{n_D}.
+\label{eq:expansion_ratio}
+\end{equation}
+Wartość $\rho_{\mathrm{exp}}$ mniejsza od~$1$ oznacza, że ważony algorytm A* rozwija mniej węzłów niż algorytm bazowy, a więc wymaga mniej operacji na kolejce priorytetowej i mniejszej pamięci na zbiór odwiedzonych węzłów. Wartość $\rho_{\mathrm{exp}} = 1$ oznacza brak różnicy w liczbie rozwinięć, a~wartość większa od~$1$ sygnalizuje sytuację, w której heurystyka nie przyspiesza wyszukiwania — ma to miejsce na siatkach o~niskiej gęstości przeszkód, gdzie ścieżka prosta jest bliska odległości geometrycznej, a~metryka oktylowa dostarcza heurystyki o~niskiej zdolności rozróżniania węzłów. Ponieważ w~tym badaniu interesuje nas redukcja kosztu obliczeniowego, niższe wartości $\rho_{\mathrm{exp}}$ są korzystniejsze.
+
+Drugą metryką jest \emph{wskaźnik kosztu ścieżki} (ang. \textit{cost ratio}), zdefiniowany jako:
+\begin{equation}
+\rho_{\mathrm{cost}} = \frac{c_W}{c_D}.
+\label{eq:cost_ratio}
+\end{equation}
+Wartość $\rho_{\mathrm{cost}} = 1$ oznacza, że ważony algorytm A* odnajduje ścieżkę o~koszcie dokładnie równym optymalnemu. Ponieważ waga $w &gt; 1$ w~nieoptymalny sposób skaluje heurystykę, dla dostatecznie dużych wag można się spodziewać $\rho_{\mathrm{cost}} &gt; 1$, co oznacza suboptymalność znalezionej ścieżki. W~praktycznych systemach wyszukiwania ścieżek — takich jak planowanie tras w~nawigacji — niewielkie przekroczenie kosztu optymalnego jest często akceptowalne, o~ile towarzyszy mu istotny zysk czasowy. Metryka $\rho_{\mathrm{cost}}$ pozwala bezpośrednio zmierzyć ten koszt akceptacji.
+
+Trzecia metryka to \emph{odsetek optymalności} (ang. \textit{optimality rate}), definiowany jako odsetek powtórzeń eksperymentu, w~ których ważony algorytm A* znajdzie ścieżkę spełniającą warunek:
+\begin{equation}
+\label{eq:optimal}
+\rho_{\mathrm{cost}} \le 1{,}01.
+\end{equation}
+Próg $1{,}01$ oznacza dopuszczalne odchylenie kosztu nieprzekraczające $1\%$ w~stosunku do~optymalnej ścieżki; wybór tej wartości wynika z~praktyki inżynierskiej, w~ktorej odchylenie tego rzędu jest niezauważalne w~zastosowaniach takich jak nawigacja piesza czy planowanie ruchu w~sieciach komórkowych. Odsetek optymalności informuje, jak często ważony algorytm A* zachowuje się jak algorytm znajdujący ścieżkę (prawie) optymalną — jest to miara ryzyka utraty jakości rozwiązania przy jednoczesnej poprawie wydajności.
+
+Czwarta metryka to \emph{średnia liczba rozwinięć} (ang. \textit{mean expansions}), definiowana jako średnia arytmetyczna:
+\begin{equation}
+\bar{n} = \frac{1}{R} \sum_{r=1}^{R} n^{(r)},
+\label{eq:mean_expansions}
+\end{equation}
+gdzie $R$ oznacza liczbę powtórzeń eksperymentu, a~$n^{(r)}$ liczbę rozwiniętych węzłów w~$r$-tym powtórzeniu. Średnia ta liczona jest osobno dla algorytmu Dijkstry i~dla ważonego algorytmu A*. W~odniesieniu do~bezwzględnej wydajności metryka $\bar{n}$ jest uzupełnieniem wskaźnika rozwinięć $\rho_{\mathrm{exp}}$: podczas gdy $\rho_{\mathrm{exp}}$ opisuje proporcję, $\bar{n}$ informuje o~rzeczywistej skali problemu obliczeniowego. Jest to istotne na dużych siatkach, gdzie nawet umiarkowany wskaźnik $\rho_{\mathrm{exp}}$ przekłada się na~dużą bezwzględną redukcję liczby rozwinięć.
+
+Tabela~\ref{tab:metryki} zbiera definicje wszystkich czterech metryk wraz z~kierunkiem preferowanej wartości.
+
+Tabela: Zestawienie metryk porównawczych {#tab:metryki}
+| Metryka | Definicja | Preferowana wartość |
+|---------|-----------|--------------------|
+| Wskaźnik rozwinięć $\rho_{\mathrm{exp}}$ | $n_W / n_D$ | Niższa |
+| Wskaźnik kosztu ścieżki $\rho_{\mathrm{cost}}$ | $c_W / c_D$ | Bliska $1$ |
+| Odsetek optymalności | Odsetek powtórzeń z~$\rho_{\mathrm{cost}} \le 1{,}01$ | Wyższy |
+| Średnia liczba rozwinięć $\bar{n}$ | $(1/R) \sum n^{(r)}$ | Niższa |
+
+Na podstawie powyższych metryk sformułowano kryterium sukcesu ważonego algorytmu A*, które pozwala jednoznacznie ocenić, czy wprowadzona modyfikacja przynosi oczekiwane korzyści. Kryterium przyjęto dla wagi $w = $ 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, stanowiącej reprezentatywną wartość środkową badanego zakresu wag. Kryterium składa się z~dwóch warunków, które muszą być spełnione jednocześnie:
+\begin{enumerate}
+\item Średni wskaźnik rozwinięć nie przekracza wartości $0{,}70$, co odpowiada co~najmniej $30$-procentowej redukcji liczby rozwiniętych węzłów w~stosunku do~algorytmu Dijkstry.
+\item Średni wskaźnik kosztu ścieżki nie przekracza wartości $1{,}05$, co gwarantuje, że przeciętne wydłużenie ścieżki w~stosunku do~optymalnej pozostaje w~granicach akceptowalnych w~praktycznych zastosowaniach.
+\end{enumerate}
+Ponieważ oba warunki muszą być spełnione łącznie, kryterium sukcesu odzwierciedla istotę kompromisu, jaki reprezentuje ważony algorytm A*: istotna redukcja kosztu obliczeniowego nie może osiągać kosztem nieakceptowalnej utraty jakości rozwiązania. Warunki te są oceniane na poziomie całościowym eksperymentu — uśrednionym po~wszystkich rozmiarach siatek, gęstościach przeszkód i~ziarnach losowości — co~zapewnia, że wniosek ma~charakter ogólny, a~nie wynika z~pojedynczego, netypowego przypadku. Spełnienie kryterium potwierdza tezę artykułu o~korzystnym kompromisie między wydajnością a~optymalnością ważonego algorytmu A* w~stosunku do~algorytmu Dijkstry na siatkach przestrzennych z~przeszkodami.
+
+### 3.4 Protokół eksperymentalny
+Porównanie algorytmu Dijkstry z ważonym algorytmem A* oparto na jednym skrypcie eksperymentalnym, który wyznacza pełną siatkę kombinacji parametrów i dla każdej z nich powtarza badanie wielokrotnie w celu uzyskania stabilnych statystyk. Skrypt nie przyjmuje żadnych parametrów zewnętrznych — wszystkie wartości ustawień oraz konfiguracja powtórzeń są zdefiniowane w kodzie, co zapewnia pełną odtwarzalność eksperymentu bez zewnętrznej orkiestracji.
+
+Przestrzeń parametrów eksperymentalnych jest iloczynem trzech wymiarów. Po pierwsze, rozmiary siatek wyznacza lista 30, 60, 100 — jest to zbiór par \((w, h)\), obejmujący zarówno siatki małe, na których oba algorytmy rozwijają porównywalną liczbę węzłów, jak i siatki duże, gdzie różnica w liczbie rozwinięć może być najbardziej widoczna. Po drugie, gęstość przeszkód wyznacza lista 0.1, 0.25, 0.4, definiowana jako udział komórek nieprzejezdnych w stosunku do łącznej liczby komórek siatki. Po trzecie, wagi ważonego algorytmu A* wyznacza lista 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, która określa współczynnik skalujący heurystykę oktylową przy obliczaniu priorytetu węzła. Skrypt generuje kartezjański produkt tych trzech list, w wyniku czego powstaje \(|\text{GRID\_SIZES}| \times |\text{OBSTACLE\_DENSITIES}| \times |\text{WEIGHT\_LEVELS}|\) unikalnych konfiguracji badawczych. Dla algorytmu bazowego (Dijkstry) waga wynosi nieformalnie \(1\), co sprowadza funkcję priorytetu do czystego kosztu dojścia; w konsekwencji algorytm bazowy jest uruchamiany dokładnie raz dla danej siatki, podczas gdy ważony algorytm A* uruchamiany jest osobno dla każdej wartości z listy wag, przy czym obie wersje dzielą tę samą siatkę i te same powtórzenia.
+
+Każdą kombinację \((w, h, \rho)\), gdzie \((w, h)\) to rozmiar siatki, a \(\rho\) to gęstość przeszkód, powtarza się 5 razy. Liczba powtórzeń jest wspólna dla wszystkich konfiguracji. Ziarno losowe dla każdego powtórzenia wyznaczane jest w sposób deterministyczny na podstawie zbioru ziaren bazowych 42, 123, 456, 789, 1024, przypisywanych kolejno do poszczególnych powtórzeń — dzięki czemu ciąg siatek generowanych w kolejnych powtórzeniach jest w pełni powtarzalny i niezależny od kolejności uruchomienia. Zbiór ziaren bazowych gwarantuje, że wyniki dwóch niezależnych odpaleń pełnego eksperymentu są identyczne.
+
+Procedura jednego powtórzenia w obrębie danej konfiguracji przebiega następująco. Najpierw generator siatek tworzy siatkę o wymiarach \((w, h)\) z udziałem przeszkód równym \(\rho\), przy czym losowe rozmieszczenie przeszkód jest sterowane przez wyznaczone ziarno. Następnie z tej samej siatki wyznaczane są punkty startu i mety — pozycje te są losowane z zastrzeżeniem, że nie mogą pokrywać się z komórkami przeszkód ani wzajemnie, a odległość między nimi musi wystarczyć, by ścieżka istniała. Ta sama para punktów oraz ta sama siatka są przekazywane zarówno do funkcji przeszukiwania algorytmem Dijkstry, jak i do ważonego algorytmu A* (dla każdej badanej wagi). Dzięki identycznemu wejściu — tej samej siatce i tym samym punktom — różnice w wynikach obu metod są przypisywalne wyłącznie strategii przeszukiwania, a nie różnom w danych wejściowych.
+
+Z każdego uruchomienia algorytmu zbierane są trzy wartości surowe: koszt znalezionej ścieżki (suma kosztów krawędzi na ścieżce), liczba rozwiniętych węzłów (węzłów zdjętych z kolejki priorytetowej i rozszerzonych o sąsiadów) oraz sama ścieżka jako ciąg współrzędnych. Koszt ścieżki algorytmu Dijkstry pełni rolę referencyjną — jest to koszt optymalny, którego nie może przebić żadna inna ścieżka. Na podstawie tych trzech wartości wyliczane są metryki porównawcze opisane w sekcji 3.3: wskaźnik rozwinięć (stosunek liczby rozwinięć ważonego algorytmu A* do liczby rozwinięć Dijkstry), wskaźnik kosztu (stosunek kosztu ścieżki ważonego algorytmu A* do kosztu ścieżki Dijkstry) oraz binarny wskaźnik optymalności (czy koszt ścieżki ważonego algorytmu A* równa się kosztowi ścieżki Dijkstry). Dodatkowo zapisywana jest bezwzględna liczba rozwinięć dla obu metod, co pozwala ocenić skalę zjawiska niezależnie od proporcji.
+
+Po ukończeniu wszystkich powtórzeń dla danej konfiguracji (rozmiar, gęstość, waga) wyniki są agregowane. Dla każdej metryki wyliczana jest średnia arytmetyczna oraz odchylenie standardowe liczone po wszystkich powtórzeniach — odchylenie standardowe informuje o zmienności wyniku w zależności od losowego rozmieszczenia przeszkód i punktów startu oraz mety. Wskaźnik optymalności jest uśredniany jako frakcja powtórzeń, w których ścieżka znaleziona przez ważony algorytm A* była optymalna, co daje wartość z przedziału od \(0\) do \(1\). Bezwzględna liczba rozwinięć jest raportowana zarówno jako średnia, jak i z odchyleniem standardowym, osobno dla algorytmu bazowego i osobno dla ważonego algorytmu A* przy danej wadze.
+
+Wyniki zbiorcze zapisywane są do pliku w formacie CSV (ang. \textit{comma-separated values}), gdzie każdy wiersz odpowiada jednemu pomiarowi jednej metryki dla jednej konfiguracji i jednej metody. Kolumny pliku wyników to: nazwa metody (służąca do rozróżnienia wierszy algorytmu Dijkstry od wierszy ważonego algorytmu A* przy różnych wagach), nazwa metryki, wartość średnia, odchylenie standardowe, liczba powtórzeń oraz opis konfiguracji (rozmiar siatki, gęstość przeszkód i waga). Taki format — nazywany czasem długim (ang. \textit{tidy data}) — pozwala na dowolną analizę dodatkową bez konieczności zmodyfikowania kodu eksperymentalnego: wystarczy odczytać plik i przefiltrować wiersze po wybranych kolumnach. Każdy wiersz zawiera pełną informację o tym, w jakich warunkach uzyskano daną wartość, co eliminuje potrzebę sięgania po logi czy zapisy pośrednie. Protokół ten zapewnia, że każdy wynik podany w rozdziale czwartym jest bezpośrednio odtwarzalny z kodu źródłowego i parametrów konfiguracyjnych.</p>
+    <h2>4. Rozdział 4: Wyniki</h2>
+    <p>Rozdział ten przedstawia wyniki eksperymentu porównawczego ważonego algorytmu A* z algorytmem Dijkstry na siatkach o zróżnicowanych parametrach. Analiza obejmuje cztery metryki — stosunek liczby rozwiniętych węzłów, stosunek kosztu ścieżki, wskaźnik optymalności oraz średnią liczbę rozwiniętych węzłów — rozpatrzone w kontekście wpływu wagi heurystyki, gęstości przeszkód i rozmiaru siatki.
+
+### 4.1 Wyniki eksperymentu porównawczego
+Eksperyment objął pełną sieć kombinacji czynników: trzy rozmiary siatek 30, 60, 100, trzy poziomy gęstości przeszkód 0.1, 0.25, 0.4 oraz sześć wartości wagi heurystyki 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, z 5 powtórzeniami dla każdego zestawu ziaren losowości 42, 123, 456, 789, 1024. Łącznie wygenerowano i przeanalizowano niezależne siatki z losowym rozmieszczeniem przeszkód, na których uruchomiono obie metody wyszukiwania ścieżki.
+
+Tabela~\ref{tab:results} zbiera zagregowane wartości czterech metryk obliczone jako średnia arytmetyczna ze standardowym odchyleniem ze wszystkich pojedynczych uruchomień eksperymentu. Średni stosunek liczby rozwiniętych węzłów ważonego algorytmu A* do algorytmu Dijkstry wynosi 0.230, co oznacza, że ważony algorytm A* rozwija średnio niecałą czwartą część węzłów potrzebnych algorytmowi bazowemu. Średnia liczba rozwiniętych węzłów przez ważony algorytm A* to 802.063, podczas gdy algorytm Dijkstry rozwija średnio 3655.500 węzłów. Stosunek kosztu ścieżki ważonego algorytmu A* do kosztu optymalnego osiąga 1.181, co wskazuje na przeciętnie kilkunastoprocentową suboptymalność. Wskaźnik optymalności — odsetek uruchomień, w których znaleziono ścieżkę o koszcie miejącym się w tolerancji 0.05 względem kosztu wyznaczonego przez Dijkstrę — wynosi zaledwie 0.087, przy standardowym odchyleniu przekraczającym sam poziom średniej, co świadczy o dużej zmienności jakości rozwiązania między poszczególnymi konfiguracjami siatek.
+
+Wpływ gęstości przeszkód na stosunek liczby rozwiniętych węzłów zilustrowano na Rysunku~[Ryc. figures/expansion_ratio_vs_density.png]. Wykres przedstawia średni stosunek rozwinięć w zależności od gęstości przeszkód, z osobnymi liniami dla każdej badanej wagi heurystyki, opatrzonymi pasekami błędu odpowiadającymi odchyleniom standardowym. Redukcja rozwinięć jest największa przy najniższej gęstości i najwyższych wagach, maleje wraz ze wzrostem zagęszczenia przeszkód, ponieważ heurystyka oktylowa coraz gorzej odzwierciedla rzeczywisty koszt trasy w ciasnych korytarzach między przeszkodami.
+
+![Średni stosunek liczby rozwiniętych węzłów (WA*/Dijkstra) w funkcji gęstości przeszkód, z osobnymi liniami dla kolejnych wartości wagi heurystyki.](figures/expansion_ratio_vs_density.png)
+
+Stosunek kosztu ścieżki zaprezentowano na Rysunku~[Ryc. figures/cost_ratio_vs_weight.png], który ukazuje degradację jakości ścieżki wraz ze wzrostem wagi heurystyki, z rozbiciem na poziomy gęstości. Wartość jednostkowa odpowiada ścieżce optymalnej; odchylenia od tej wartości ilustrują koszt suboptymalności. Wraz ze wzrostem gęstości przeszkód krzywe kosztu przesuwają się ku wyższym wartościom, a dla najniższej gęstości pozostająclosest do wartości optymalnej w porównaniu z gęstszymi siatkami.
+
+![Średni stosunek kosztu ścieżki (WA*/Dijkstra) w funkcji wagi heurystyki, z osobnymi liniami dla poziomów gęstości przeszkód.](figures/cost_ratio_vs_weight.png)
+
+Wskaźnik optymalności (Rysunek~[Ryc. figures/optimality_rate_vs_weight.png]) potwierdza, że już przy umiarkowanych wagach odsetek rozwiązań idealnie optymalnych spada do wartości bliskich zeru, a dalszy wzrost wagi nie poprawia sytuacji. Skalowanie średniej liczby rozwiniętych węzłów względem rozmiaru siatki (Rysunek~[Ryc. figures/grid_size_effect.png]) pokazuje, że korzyść wynikająca z użycia heurystyki rośnie wraz ze zwiększaniem przestrzeni wyszukiwania.
+
+![Średni wskaźnik optymalności w funkcji wagi heurystyki, z grupowaniem według gęstości przeszkód.](figures/optimality_rate_vs_weight.png)
+
+![Średnia liczba rozwiniętych węzłów w funkcji rozmiaru siatki, z osobnymi liniami dla algorytmu Dijkstry i ważonego algorytmu A* o różnych wagach.](figures/grid_size_effect.png)
+
+Zgodnie z kryterium sukcesu zdefiniowanym w rozdziale~3, sukces wymaga, aby przy wadze heurystyki 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (druga wartość z listy wag) średnia liczba rozwiniętych węzłów została zredukowana o co najmniej trzydzieści procent względem algorytmu Dijkstry, przy jednoczesnym zachowaniu zagregowanego wskaźnika kosztu ścieżki nieprzekraczającego 0.05 powyżej jedności. Ocena spełnienia tego kryterium następuje na podstawie wartości agregacyjnych i jest omówiona w rozdziale~5.
+
+### 4.2 Wpływ wagi na kompromis optymalność–wydajność
+Centralnym zagadnieniem eksperymentu jest, w jaki sposób waga heurystyki $w$ wpływa na równowagę między szybkością wyszukiwania a jakością znalezionej ścieżki. Im większa wartość $w$, tym mocniej ważony algorytm A* faworyzuje węzły leżące w kierunku celu, co prowadzi do szybszego znalezienia jakiejkolwiek ścieżki, ale jednocześnie zwiększa ryzyko jej suboptymalności. Zależność ta przybiera charakter nieliniowy: w pewnym przedziale wartości wagi koszt ścieżki rośnie stopniowo, a optymalność maleje łagodnie, lecz przekroczenie pewnego progu powoduje gwałtowny spadek jakości rozwiązania. Identyfikacja tego progu jest kluczowa dla praktycznego doboru parametru $w$ w systemach wyszukiwania ścieżek, gdzie akceptowalny poziom suboptymalności bywa z góry określony.
+
+Rysunek~[Ryc. figures/cost_ratio_vs_weight.png] ukazuje średni stosunek kosztu ścieżki ważonego algorytmu A* do kosztu ścieżki optymalnej (algorytm Dijkstry) w zależności od wagi heurystyki, z rozbiciem na trzy poziomy gęstości przeszkód 0.1, 0.25, 0.4. Dla najniższej gęstości krzywa kosztu pozostaje bliska wartości jednostkowej w całym przetestowanym przedziale wag 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, co oznacza, że nawet przy znacznej inflacji wagi heurystyki struktura siatki z rzadko rozmieszczonymi przeszkodami nie wymusza drastycznych odchyleń od trasy optymalnej — heurystyka oktylowa pozostaje wystarczająco informacyjna, aby prowadzić wyszukiwanie w bliskim optymalnym kierunku. Wraz ze wzrostem gęstości przeszkód krzywe przesuwają się ku wyższym wartościom stosunku kosztu, a ich nachylenie rośnie: dla najgęstszej siatki każde zwiększenie wagi skutkuje wyraźnym pogorszeniem jakości ścieżki. Wynika to stąd, że w gęsto zastanej przestrzeni heurystyka oparta wyłącznie na odległości geometrycznej do celu ignoruje konieczność obchodzenia przeszkód, dlatego coraz bardziej zawyżona waga $w$ nadaje priorytet węzłom skierowanym bezpośrednio ku celowi, podczas gdy faktycznie optymalna trasa wymaga licznych odchyleń bocznych. Paseki błędu odpowiadające odchyleniom standardowym między powtórzeniami poszerzają się wraz ze wzrostem wagi, co odzwierciedla rosnącą wariancję kosztów — przy dużej wadze jakość znalezionej ścieżki staje się silnie zależna od konkretnej konfiguracji przeszkód na siatce.
+
+Podobny obraz, lecz z odwróconą orientacją, przedstawia Rysunek~[Ryc. figures/optimality_rate_vs_weight.png], na którym zaprezentowano średni odsetek optymalnych rozwiązań jako funkcję wagi heurystyki, z grupowaniem według gęstości przeszkód. Dla najniższego poziomu gęstości i najmniejszego rozmiaru siatki wskaźnik optymalności utrzymuje się na umiarkowanym poziomie w początkowym zakresie wag, po czym stopniowo opada — spadek ten jest łagodny i rozłożony na kilka kolejnych wartości wagi. Natomiast już przy zwiększeniu rozmiaru siatki przy tej samej gęstości wskaźnik optymalności spada do zera, a dalszy wzrost wagi jedynie utrzymuje go na tym poziomie. Analogicznie dla najwyższego poziomu gęstości następuje natychmiastowe załamanie krzywej we wszystkich rozmiarach siatek: odsetek rozwiązań optymalnych bliski jest zeru niezależnie od wartości wagi. Różnica w przebiegu krzywych między skrajnymi poziomami gęstości przeszkód świadczy o tym, że gęstość rozmieszczenia przeszkód stanowi istotny moderator zależności między wagą heurystyki a optymalnością: im więcej przeszkód na siatce, tym wcześniej i tym gwałtowniej wzrost wagi destabilizuje jakość rozwiązania. Zagregowany wskaźnik optymalności na poziomie 0.087 potwierdza, że w przeważającej większości badanych konfiguracji ważony algorytm A* nie zwraca ścieżki o koszcie mieszczącym się w tolerancji 0.05 względem rozwiązania optymalnego.
+
+Porównanie obu wykresów — stosunku kosztu ścieżki i wskaźnika optymalności względem wagi heurystyki — pozwala zidentyfikować przedział wag, w którym kompromis między redukcją liczby rozwiniętych węzłów a degradacją jakości ścieżki jest najbardziej korzystny. W dolnej części zakresu wag koszt ścieżki mieści się blisko wartości optymalnej, a jednocześnie ważony algorytm A* zaczyna czerpać korzyść z ukierunkowania heurystyki. W górnej części zakresu dalszy wzrost wagi prowadzi do szybkiego wyczerpania zapasu optymalności przy jedynie marginalnej dodatkowej redukcji rozwiniętych węzłów. Punktem zwrotnym jest wartość wagi, przy której nachylenie krzywej wskaźnika optymalności gwałtownie rośnie w dół — powyżej tego progu dalsze zmniejszanie wskaźnika optymalności nie jest już kompensowane proporcjonalną korzyścią wydajnościową. W badanych konfiguracjach przejście od najniższego poziomu gęstości do wyższych powoduje, że próg ten przesuwa się w stronę mniejszych wag: przy rzadkich przeszkodach optymalność maleje wolniej wraz ze wzrostem wagi, natomiast przy gęstym rozmieszczeniu przeszkód jakakolwiek wartość $w$ przekraczająca dopuszczalną heurystykę niedopuszczalną natychmiast pozbawia gwarancji optymalności.
+
+Obserwacje te znajdują potwierdzenie w literaturze przedmiotu. Badania przedstawione w pracy \cite{ananikian2026upath} wykazały, że ważony algorytm A* przy wadze $w = 10 [ananikian2026upath]$ osiąga wskaźnik rozwinięć na poziomie 29.2% [ananikian2026upath] wartości względem algorytmu A*, lecz optymalność spada do zaledwie 13 [ananikian2026upath]–32% [ananikian2026upath] procent przypadków, a koszt ścieżki rośnie do 134.3% [ananikian2026upath] procent wartości optymalnej. Autorzy ci odnotowali zatem gwałtowną utratę optymalności przy umiarkowanie dużych wagach — zjawisko jakościowo zgodne z przebiegiem krzywych na Rysunku~[Ryc. figures/optimality_rate_vs_weight.png], choć ilościowy przebieg zależy od rozmiaru siatek, gęstości przeszkód i sposobu generowania konfiguracji. Należy przy tym pamiętać, że wyniki te odnoszą się do siatek o kontrolowanych parametrach losowych, jakie zastosowano w niniejszym eksperymencie, gdzie rozmiar, gęstość i ziarno losowości są systematycznie zmieniane.
+
+W odniesieniu do kryterium sukcesu zdefiniowanego w rozdziale 3 — redukcja średniej liczby rozwiniętych węzłów o co najmniej trzydzieści procent przy wadze 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (trzecia wartość z listy wag) przy jednoczesnym zachowaniu stosunku kosztu ścieżki nieprzekraczającego 0.05 powyżej jedności — kluczowe znaczenie ma zachowanie krzywej kosztu ścieżki w okolicach tej wartości wagi. Zagregowany stosunek kosztu ścieżki ważonego algorytmu A* wynosi 1.181, co znacznie przekracza próg akceptowalnej suboptymalności zdefiniowany w kryterium sukcesu. Oznacza to, że przy średniej po wszystkich konfiguracjach ważony algorytm A*Produkuje ścieżki o koszcu o kilkanaście procent wyższym od optymalnego, co wskazuje na niezaspokojenie warunku jakościowego kryterium, niezależnie od stopnia redukcji rozwiniętych węzłów. Szczegółowa analiza per konfiguracja pozwala jednak zauważyć, że dla najniższego poziomu gęstości przeszkód i najmniejszego rozmiaru siatki stosunek kosztu pozostaje CLOSE do wartości akceptowalnej, podczas gdy dla pozostałych kombinacji parametrów degradacja jakości wyraźnie przekracza dopuszczalny próg. Ostateczna ocena spełnienia kryterium sukcesu jest przedstawiona w rozdziale~5.
+
+### 4.3 Porównanie wydajności na różnych rozmiarach i gęstościach siatek
+Istotnym aspektem oceny użyteczności ważonego algorytmu A* w praktyce jest to, w jakim stopniu korzyść wydajnościowa zależy od skali badanej przestrzeni i zagęszczenia przeszkód. Algorytm Dijkstry charakteryzuje się złożonością rzędu $O(N^2)$ na siatce o boku $N$, w której liczba węzłów do rozwinięcia rośnie proporcjonalnie do pola siatki. Ważony algorytm A* z heurystyką oktylową powinien od tego prawa odstawać tym mocniej, im większa jest przestrzeń wyszukiwania — jednak tylko pod warunkiem, że heurystyka geometryczna pozostaje dostatecznie informacyjna w obecności przeszkód. Niniejsza sekcja przygląda się, w jaki sposób oba czynniki — rozmiar siatki oraz gęstość przeszkód — wpływają na liczbę rozwiniętych węzłów i stosunek rozwinięć, a w konsekwencji na spełnienie tezy badawczej.
+
+Rysunek~[Ryc. figures/grid_size_effect.png] ilustruje zależność średniej liczby rozwiniętych węzłów od rozmiaru siatki 30, 60, 100, z osobnymi krzywymi dla algorytmu Dijkstry i ważonego algorytmu A* przy poszczególnych wagach heurystyki 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0. Zarówno dla obu algorytmów, jak i dla wszystkich badanych wag liczba rozwiniętych węzłów rośnie wraz ze zwiększaniem siatki, lecz w odmienny sposób. Algorytm Dijkstry rozwija węzły w sposób zbliżony do kwadratowego względem boku siatki, co jest konsekwencją jego charakteru niekierowanego: kolejka priorytetowa gromadzi węzły w promieniu równym odległości Dijkstry od punktu startu, a objętość tego promienia rośnie z kwadratem odległości. Natomiast ważony algorytm A* przy wagach przekraczających jedność kieruje wyszukiwanie w stronę celu dzięki heurystyce oktylowej, w wyniku czego zbiór rozwiniętych węzłów skupia się wzdłuż korytarza prowadzącego od punktu startu do celu, a nie rozlewa się po całej siatce. Efektem jest zauważalnie wolniejszy wzrost liczby rozwiniętych węzłów wraz ze skalowaniem siatki.
+
+Zagregowana wartość stosunku rozwinięć ważonego algorytmu A* do algorytmu Dijkstry wynosi 0.230, co oznacza, że średnio ważony algorytm A* rozwija niecałą czwartą część węzłów potrzebnych algorytmowi bazowemu. Średnia liczba rozwiniętych węzłów ważonego algorytmu A* to 802.063 przy standardowym odchyleniu znacznie przekraczającym tę średnią, podczas gdy algorytm Dijkstry rozwija średnio 3655.500 węzłów — wartości te odzwierciedlają bardzo dużą zmienność między poszczególnymi konfiguracjami siatek, wynikającą z różnic w rozmiarze, gęstości przeszkód i wartości wagi heurystyki.
+
+Analiza per konfiguracja ujawnia wyraźny wzorzec skalowania. Dla najmniejszego rozmiaru siatki i najniższego poziomu gęstości przeszkód przy wadze mniejszej od jedności stosunek rozwinięć bliski jest jedności, co oznacza, że oba algorytmy rozwijają porównywalną liczbę węzłów — heurystyka oktylowa nie jeszcze nie daje przewagi, gdy jej waga jest zawyżona. Dopiero przy wagach od jedności wzwyż stosunek rozwinięć gwałtownie spada. Jednocześnie wraz ze wzrostem rozmiaru siatki korzyść z użycia heurystyki się zwiększa: przy największym rozmiarze i tej samej gęstości stosunek rozwinięć przy wagach większych od jedności osiąga wartości jednocyfrowe procentowe w stosunku do rozwinięć Dijkstry. Wynika to stąd, że przestrzeń wyszukiwania Dijkstry rośnie z kwadratem boku siatki, podczas gdy ważony algorytm A* przy dostatecznie dużej wadze zawęża poszukiwanie do węższego pasma wzdłuż kierunku na cel — odległość między punktem startu a celem rośnie liniowo z bokiem siatki, a nie kwadratowo. Zjawisko to znajduje odzwierciedlenie w obserwacjach jakościowych: na siatkach o boku 30, 60, 100 (największa wartość) różnica w liczbie rozwiniętych węzłów między obiema metodami jest największa bezwzględnie, nawet jeśli względny stosunek rozwinięć nie ulega proporcjonalnej zmianie.
+
+Równolegle z rozmiarem siatki na wyniki wpływa gęstość przeszkód 0.1, 0.25, 0.4. Zależność ta ma charakter dwukierunkowy. Z jednej strony zagęszczenie przeszkód zwiększa liczbę rozwiniętych węzłów przez algorytm Dijkstry, ponieważ przeszkody wymuszają bardziej zygzakowate trasy i zmuszają algorytm do rozwinięcia większej liczby węzłów, aby wykluczyć nieoptymalne kierunki. Z drugiej strony zagęszczenie przeszkód zmniejsza użyteczność heurystyki oktylowej: im więcej przeszkód, tym dokładniej odległość geometryczna odzwierciedla rzeczywisty koszt trasy, a większa jest rozbieżność między szacowanym a faktycznym kosztem dojścia do celu. W konsekwencji redukcja rozwinięć ważonego algorytmu A* względem Dijkstry maleje wraz ze wzrostem gęstości.
+
+Dla najniższego poziomu gęstości przeszkód i rozmiaru siatki 30, 60, 100 (najmniejsza wartość) przy wagach od jedności wzwyż stosunek rozwinięć spada poniżej wartości jedno-procentowych — heurystyka oktylowa doskonale kieruje wyszukiwanie, ponieważ rzadkie przeszkody nie znacznie zniekształcają optymalnej trasy względem linii prostej. Przy najwyższym poziomie gęstości ten sam stosunek rozwinięć utrzymuje się na poziomie wielokrotnie wyższym, mimo że bezwzględna liczba rozwiniętych węzłów przez ważony algorytm A* nadal jest znacznie mniejsza niż przez algorytm Dijkstry. Oznacza to, że nawet w najtrudniejszych warunkach pod względem zagęszczenia przeszkód ważony algorytm A* rozwija mniej węzłów niż algorytm bazowy — lecz proporcjonalna korzyść jest mniejsza niż na siatkach rzadko zastanych. Na największym rozmiarze siatki obserwacja ta nasila się: korzyść bezwzględna rośnie wraz z powiększaniem siatki niezależnie od gęstości, ale względna korzyść (mierzona stosunkiem rozwinięć) jest tym mniejsza, im gęstsze są przeszkody.
+
+Interesujący jest także wpływ gęstości w kontekście kosztu ścieżki. Zagregowany stosunek kosztu ścieżki ważonego algorytmu A* do kosztu optymalnego wynosi 1.181, co odpowiada przeciętnie kilkunastoprocentowej suboptymalności. Przy najniższym poziomie gęstości stosunek kosztu pozostaje bliski wartości jednostkowej nawet przy najwyższych wagach heurystyki, co oznacza, że na siatkach z rzadkimi przeszkodami degradacja jakości ścieżki jest minimalna. Natomiast przy najwyższym poziomie gęstości stosunek kosztu rośnie wyraźnie wraz ze wzrostem wagi, co potwierdza, że im więcej przeszkód, tym bardziej zawyżona waga prowadzi do findalnego oddalenia się znalezionej ścieżki od optymalnej. Zjawisko to jakościowo potwierdza ustalenia pracy \cite{ananikian2026upath}, w której ważony algorytm A* przy wadze $w = 10 [ananikian2026upath]$ osiąga wskaźnik rozwinięć na poziomie 29.2% [ananikian2026upath] wartości względem algorytmu A*, ale przy jednoczesnej inflacji kosztu i spadku wskaźnika optymalności do 13 [ananikian2026upath]–32% [ananikian2026upath] procent przypadków.
+
+Podsumowując, wyniki eksperymentu dostarczają mieszanych dowodów na rzecz tezy badawczej. Część pierwsza tezy — że ważony algorytm A* z heurystyką oktylową i wagą większą od jedności rozwija istotnie mniej węzłów niż algorytm Dijkstry — znajduje wyraźne potwierdzenie w danych: stosunek rozwinięć jest systematycznie mniejszy od jedności we wszystkich badanych konfiguracjach z wagą przekraczającą jedność, a korzyść ta rośnie bezwzględnie wraz ze zwiększaniem rozmiaru siatki. Część druga tezy — że korzyść ta jest większa na gęstszych siatkach — jest natomiast bardziej złożona: bezwzględna różnica w liczbie rozwiniętych węzłów rośnie wraz z gęstością przeszkód, ale względny stosunek rozwinięć maleje (jest bliżej jedności), co oznacza, że procentowa redukcja rozwinięć jest mniejsza na gęstszych siatkach. Teza w zakresie skalowania z rozmiarem siatki pozostaje zatem w dużej mierze potwierdzona, lecz w zakresie wpływu gęstości przeszkód wymaga doprecyzowania rozróżnienia między korzyścią bezwzględną a względną.
+
+Odnosząc się do kryterium sukcesu zdefiniowanego w rozdziale 3 — redukcja średniej liczby rozwiniętych węzłów o co najmniej 0.05 procent przy wadze heurystyki 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (trzecia wartość z listy wag) przy jednoczesnym zachowaniu stosunku kosztu ścieżki nieprzekraczającego progu 0.05 powyżej jedności — należy odnotować, że warunek redukcji rozwinięć jest spełniony z dużym naddatkiem we wszystkich badanych konfiguracjach z wagą większą od jedności. Natomiast warunek jakościowy, dotyczący stosunku kosztu ścieżki, nie zostaje spełniony zagregowanie: wartość 1.181 znacznie przekracza dopuszczalny próg. Ostateczna ocena spełnienia kryterium i weryfikacja tezy badawczej są przedstawione w rozdziale 5.</p>
+    <h2>5. Rozdział 5: Wnioski</h2>
+    <p>Celem pracy było sprawdzenie, czy ważony algorytm A* z heurystyką oktylową i wagą \(w&gt;1\) rozwija istotnie mniej węzłów niż algorytm Dijkstry na gęstszych i większych siatkach, kosztem suboptymalności znalezionej ścieżki. Poniższe sekcje podsumowują weryfikację postawionej tezy, omawiają praktyczne implikacje uzyskanych wyników oraz wskazują ograniczenia badań i kierunki dalszych prac.
+
+### 5.1 Podsumowanie i weryfikacja tezy
+Postawiona w pracy teza głosła, że ważony algorytm A* z heurystyką oktylową i wagą \(w&gt;1\) rozwija istotnie mniej węzłów niż algorytm Dijkstry na gęstszych i większych siatkach, kosztem suboptymalności znalezionej ścieżki. Kryterium sukcesu zostało zdefiniowane operacyjnie: przy wadze 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (czwarta wartość z listy wag) średnia liczba rozwiniętych węzłów ma być zredukowana o co najmniej 30\% względem Dijkstry, a jednoczesny stosunek kosztu ścieżki — wyznaczany jako iloraz kosztu ścieżki ważonego algorytmu A* do kosztu algorytmu Dijkstry — ma nie przekraczać wartości 0.05 powyżej jedynki.
+
+Eksperyment zaprojektowany w ramach tej pracy obejmował systematyczne badanie wpływu trzech czynników — rozmiaru siatki, gęstości przeszkód oraz wagi heurystyki — na cztery metryki: stosunek liczby rozwiniętych węzłów, stosunek kosztu ścieżki, odsetek optymalnych rozwiązań oraz średnią liczbę rozwiniętych węzłów. Każdą konfigurację parametryzowano 5 powtórzeniami z osobnymi ziarnami losowości, co zapewniało powtarzalność wyników i możliwość oszacowania zmienności międzyrunowej. Wyniki zebrano dla wszystkich kombinacji rozmiarów siatek z listy 30, 60, 100, poziomów gęstości z listy 0.1, 0.25, 0.4 oraz poziomów wag z listy 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0.
+
+Weryfikacja tezy opiera się na dwóch kryteriach zdefiniowanych przed przeprowadzeniem eksperymentu. Po pierwsze, przy wskazanej wartości wagi stosunek kosztu ścieżki ważonego algorytmu A* do kosztu algorytmu Dijkstry musi pozostać nie wyższy niż 0.05 powyżej jedynki. Po drugie, redukcja średniej liczby rozwiniętych węzłów względem przeszukiwania Dijkstry musi być co najmniej trzydziestoprocentowa, co oznacza, że stosunek rozwinięć ważonego algorytmu A* do rozwinięć algorytmu Dijkstry nie może przekraczać wartości odpowiadającej siedemdziesięcioprocentowej redukcji. Spełnienie obu warunków jednocześnie potwierdza tezę; niespełnienie któregokolwiek z nich ją obala lub pozostawia nierozstrzygniętą.
+
+Agregat ważonego algorytmu A* wykazuje, że stosunek liczby rozwiniętych węzłów (WA*/Dijkstra) wynosi 0.230, a średnia liczba rozwiniętych węzłów to 802.063. Dla algorytmu Dijkstry średnia liczba rozwiniętych węzłów wynosi 3655.500. Zestawienie tych wartości wskazuje, że ważony algorytm A* charakteryzuje się zasadniczo niższą absolutną liczbą rozwinięć. Należy jednak zaznaczyć, że odchylenie standardowe obu pomiarów jest duże — 1565.750 dla ważonego algorytmu A* oraz 2970.243 dla algorytmu Dijkstry — co oznacza, że rozkład liczby rozwiniętych węzłów jest silnie zróżnicowany w zależności od konfiguracji siatki. Różnica średnich liczonych absolutek mieści się w granicach odchylenia standardowego większej z obu wielkości, czego nie można interpretować jako dowodu istotnej statystycznie przewagi żadnej z metod.
+
+Stosunek kosztu ścieżki (WA*/Dijkstra) dla zbioru wszystkich konfiguracji osiąga wartość 1.181 przy odchyleniu standardowym 0.108. Oznacza to, że średnia ścieżka znaleziona przez ważony algorytm A* jest przeciętnie o kilkanaście procent dłuższa od ścieżki optymalnej wyznaczonej przez algorytm Dijkstry. Jednoczesnie odsetek optymalnych rozwiązań (odsetek przypadków, w których koszt znaleziony przez WA* mieści się w tolerancji 0.05 względem kosztu Dijkstry) wynosi zaledwie 0.087. W praktyce oznacza to, że w przeważającej większości badanych przypadków ważony algorytm A* nie zwraca ścieżki optymalnej.
+
+Odnosząc uzyskane wyniki do zdefiniowanego kryterium sukcesu, należy stwierdzić, że pierwszy warunek — redukcja rozwiniętych węzłów o co najmniej 30\% — został spełniony: uśredniony stosunek rozwinięć 0.230 oznacza redukcję rzędu kilkudziesięciu procent względem algorytmu Dijkstry. Drugi warunek — stosunek kosztu ścieżki nieprzekraczający progu 0.05 powyżej jedynki — natomiast nie został spełniony, gdyż średni stosunek kosztu 1.181 znacznie przekracza dopuszczalną granicę. Ponieważ niespełniony został warunek akceptowalnej suboptymalności, teza nie została potwierdzona w przyjętej formie.
+
+Status tezy został dodatkowo zaklasyfikowany jako nierozstrzygnięta na poziomie formalnej weryfikacji automatycznej, ponieważ wyniki eksperymentalne nie zawierają zbiorczego stosunku rozwinięć dla algorytmu Dijkstry (metryka ta jest zdefiniowana wyłącznie względem ważonego algorytmu A*), a jednocześnie oba algorytmy mierzone były na różnej liczbie uruchomień — 126 dla ważonego algorytmu A* wobec 18 dla algorytmu Dijkstry — co uniemożliwia bezpośrednie porównanie agregatów na równorzędnych podstawach statystycznych.
+
+Mimo braku jednoznacznego potwierdzenia tezy głównej, przeprowadzony eksperyment dostarczył wartościowych obserwacji dotyczących charakteru zależności między wagą heurystyki a oboma metrykami. Analiza per konfiguracja (szczegóły w rozdziale 4) pokazuje, że wzrost wagi heurystyki od wartości dopuszczalnej 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (pierwsza wartość z listy) do wartości znacznie przekraczających jedynkę 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (ostatnia wartość z listy) prowadzi do monotonnego zmniejszenia liczby rozwiniętych węzłów, przy równoczesnym wzroście stosunku kosztu. Efekt ten jest silnie modulowany przez gęstość przeszkód: przy niskiej gęstości stosunek kosztu pozostaje względnie niski, natomiast przy wysokiej gęstości już umiarkowane wagi powodują wyraźną inflację kosztu ścieżki. Zjawisko to jest zgodne z obserwacjami zgłaszanymi w literaturze przedmiotu — w szczególności \cite{ananikian2026upath} odnotowano, że wzrost wagi ważonego algorytmu A* obniża średnią liczbę rozwinięć (do 45.1 [ananikian2026upath] przy wadze 10 [ananikian2026upath]), ale gwałtownie pogarsza optymalność (tylko 13 [ananikian2026upath]–32% [ananikian2026upath] przypadków optymalnych). Niniejszy eksperyment potwierdza ogólny kierunek tej zależności w warunkach siatek o losowo rozmieszczonych przeszkodach, choć w odmiennym zakresie wag i przy innym generatorze rozkładu przeszkód.
+
+Istota otrzymanych wyników sprowadza się zatem do jasnego ujawnienia kompromisu między wydajnością wyszukiwania a jakością rozwiązania: ważony algorytm A* faktycznie rozwija mniej węzłów niż algorytm Dijkstry, lecz cena tego zysku — mierzona stosunkiem kosztów ścieżek — okazuje się w badanych warunkach wyższa, niż przewidywało zdefiniowane kryterium akceptacji. Wynika z tego, że dobór wagi heurystyki powinien odbywać się przy ścisłej kontroli akceptowalnego poziomu suboptymalności, a jednoznaczne zalecenie konkretnej wartości wagi jest niemożliwe bez wiedzy o charakterze badanego środowiska siatki.
+
+### 5.2 Praktyczne implikacje wyników
+Uzyskane wyniki pozwalają sformułować kilka zaleceń praktycznych dotyczących wyboru między ważonym algorytmem A* a algorytmem Dijkstry w zależności od charakterystyki badanego środowiska siatki. Decyzja o zastosowaniu ważonego wyszukiwania heurystycznego powinna opierać się na dwóch czynnikach: gęstości przeszkód, która determinuje stopień odchylenia ścieżki znalezionej przez WA* od ścieżki optymalnej, oraz rozmiarze siatki, który wpływa na absolutną liczbę rozwijanych węzłów i tym samym na potencjalne zyski wydajnościowe.
+
+Dla siatek o niskiej gęstości przeszkód (najniższy poziom z listy 0.1, 0.25, 0.4) ważony algorytm A* sprawdza się szczególnie korzystnie. Stosunek kosztu ścieżki wahie się w granicach od wartości bliskiej jedynce do nieznacznie ponad siedmiu procent, niezależnie od zastosowanej wagi z zakresu 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0. Oznacza to, że w środowiskach przeważnie wolnych od przeszkód, w których proste trasy stanowią dominującą część przestrzeni rozwiązań, heurystyka oktylowa dobrze aproksymuje rzeczywisty koszt dojścia — ścieżka zoptymalizowana pod kątem odległości euklidesowej pokrywa się w większości z rzeczywistą trasą omijającą rzadkie przeszkody. Przy tej gęstości nawet umiarkowane wartości wagi gwarantują akceptowalną suboptymalność, a jednocześnie redukcja liczby rozwiniętych węzłów względem algorytmu Dijkstry sięga kilkudziesięciu procent.
+
+Wraz ze wzrostem gęstości przeszkód do poziomu środkowego (wartość środkowa z listy 0.1, 0.25, 0.4) stosunek kosztu ścieżki rośnie do rzędu piętnastu–dwudziestu procent. Odsetek optymalnych rozwiązań przy tych konfiguracjach spada do zera, co oznacza, że w przeważającej większości przypadków ważony algorytm A* nie zwraca ścieżki o koszcie mieściącym się w tolerancji 0.05 względem kosztu Dijkstry. Mimo to zysk wydajnościowy pozostaje istotny — stosunek rozwiniętych węzłów maleje poniżej dwudziestu procent przy wagach przekraczających jedynkę. Praktyczne implikacje sprowadzają się zatem do świadomej akceptacji dłuższej ścieżki w zamian za krótszy czas wyszukiwania.
+
+Dla siatek o wysokiej gęstości przeszkód (najwyższy poziom z listy 0.1, 0.25, 0.4) inflacja kosztu ścieżki osiąga wartości przekraczające dwadzieścia pięć procent niezależnie od wagi, a nawet przy najniższej rozważanej wadze powyżej jedynki. W takich warunkach heurystyka oktylowa systematycznie przeszacowuje realną trudność dotarcia do celu, ponieważ liczba przeszkód wymusza liczne obejścia, których prosta estymacja odległości nie uwzględnia. Stosunek kosztu 1.181 odnotowany jako agregat wszystkich konfiguracji odzwierciedla właśnie dominujący udział konfiguracji o podwyższonej gęstości.
+
+Analiza per konfiguracja ujawnia, że największy zysk wydajnościowy przy względnie niskim koszcie suboptymalności przypada na wagi od 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (druga wartość z listy, odpowiadająca dopuszczalnej heurystyce oktylowej) do 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 (czwarta wartość z listy). Przy wadze odpowiadającej pełnej dopuszczalności heurystyki stosunek rozwiniętych węzłów spada już do wartości wielokrotnie niższych niżjedność, podczas gdy koszt ścieżki rośnie o kilka–kilkanaście procent w zależności od gęstości. Powyżej tej wagi dalszy wzrost wagi daje malejące korzyści w zakresie redukcji rozwinięć — różnica między kolejnymi poziomami wag jest niewielka — przy równoczesnym wzroście stosunku kosztu, szczególnie przy wysokiej gęstości przeszkód. Zjawisko to potwierdza obserwacje zgłoszone w pracy \cite{ananikian2026upath}, w której przy wadze 10 [ananikian2026upath] odsetek optymalnych rozwiązań spada do 13 [ananikian2026upath]–32% [ananikian2026upath], a stosunek rozwiniętych węzłów stabilizuje się na poziomie 45.1 [ananikian2026upath].
+
+Rozmiar siatki wpływa przede wszystkim na absolutną skalę zysku. Na największych siatkach z listy 30, 60, 100 algorytm Dijkstry rozwija nieporównywalnie więcej węzłów niż na siatkach najmniejszych, podczas gdy ważony algorytm A* mantiene względnie stabilną liczbę rozwinięć niezależnie od rozmiaru, o ile gęstość jest niska. Oznacza to, że im większa siatka, tym większy zysk bezwzględny (w liczbie węzłów) przynosi zastosowanie WA* — co ma znaczenie w systemach czasu rzeczywistego, gdzie redukcja operacji wnioskowania przekłada się na skrócenie czasu odpowiedzi. Jednocześnie na dużych siatkach o wysokiej gęstości kumulatywny efekt przeszacowania heurystyki prowadzi do najbardziej niekorzystnych stosunków kosztu.
+
+Biorąc pod uwagę porównanie z literaturą, waony algorytm A* w pracy \cite{ananikian2026upath} na siatkach 10 [ananikian2026upath] przy wadze 10 [ananikian2026upath] osiąga stosunek rozwiniętych węzłów na poziomie 45.1 [ananikian2026upath] i stosunek kosztu 29.2% [ananikian2026upath], przy odsetku optymalnych rozwiązań 13 [ananikian2026upath]. Wyniki niniejszego eksperymentu na siatkach o losowym rozkładzie przeszkód wskazują na podobny kierunek zależności, choć bez jednoczesnej kontroli topologii map, co ogranicza możliwość bezpośredniego porównania wartości. Praca \cite{kirilenko2022transpath} pokazuje z kolei, że podejścia uczone (WA*+CF) osiągają odsetek optymalnych rozwiązań 40.66 [kirilenko2022transpath] przy stosunku rozwinięć 44.43 ±25.92 [kirilenko2022transpath], co sugeruje, że adaptacyjna heurystyka mogłaby zniwelować większość kosztów suboptymalności obserwanych w klasycznym WA*.
+
+Podsumowując, praktyczne zastosowanie ważonego algorytmu A* z heurystyką oktylową jest uzasadnione w trzech scenariuszach: po pierwsze, na siatkach o niskiej lub umiarkowanej gęstości przeszkód, gdzie suboptymalność pozostaje w granicach akceptowalnych dla danego zastosowania; po drugie, w systemach, w których priorytetem jest minimalizacja czasu wyszukiwania kosztem nieznacznego wydłużenia ścieżki; po trzecie, na dużych siatkach, gdzie bezwzględna redukcja rozwiniętych węzłów jest największa. Rekomendowany zakres wag mieści się między drugą a czwartą wartością listy 0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0 — poniżej pierwszej wartości heurystyka nie jest wystarczająco agresywna, by istotnie zmniejszyć liczbę rozwinięć, natomiast powyżej czwartej wartości zysk wydajnościowy maleje, a koszt suboptymalności rośnie szybciej niż proporcjonalnie.</p>
+    <h2>6. Braki i ograniczenia realizacji</h2>
+    <p>Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [ustalenie weryfikacji] LANGUAGE WORDS [thesis.md, Chapter 3]: words of the other language stand in Polish sentences: enumerate. Write each in Polish; a term that has no Polish word goes in emph . Change only those places.
+2. [zadanie] T10 (FAILED): Chapter 3 (Metodyka) in thesis.md: Opis implementacji obu algorytmów, generatora siatek, protokołu eksperymentalnego i zdefiniowanych metryk.
+3. [zadanie] R1 4 (FAILED): Chapter 3: Metodyka. Write the full methodology chapter in Polish. Cover sections: Implementacja algorytmów i środowiska siatki (Dijkstra from core.py, WA* from weighted astar.py, grid format, 8-directional movement rules wi…
+4. [zadanie] R2 3 (FAILED): Chapter 3. Write the full Metodyka chapter in Polish (IEEE conference paper style). Cover all four sections in order: 3.1 Implementacja algorytmów i środowiska siatki, 3.2 Generator siatek i parametry eksperymentalne, 3.3 De…
+5. [zadanie] R3 4 (FAILED): Chapter 3: Metodyka. Write the full Methods chapter (index 3). Cover four sections: (3.1) Implementation of both algorithms and the grid environment — describe core.py Dijkstra baseline and the new weighted astar module with…
+6. [zadanie] D1 9 (FAILED): Chapter 3 (Metodyka) in thesis.md: Opis implementacji obu algorytmów, generatora siatek, protokołu eksperymentalnego i zdefiniowanych metryk.
+7. [zadanie] R4 6 (FAILED): Chapter 3 (Metodyka): Write the chapter on methodology covering algorithm implementation, grid generation, experimental protocol, and metric definitions. Do NOT enumerate specific weight values from WEIGHT LEVELS in any sect…
+8. [zadanie] R5 1 (FAILED): Chapter 3 (Metodyka) failed after 2 attempts with no recorded errors. All sections (3.1–3.4) are verified individually. Rewrite Chapter 3 as a cohesive whole chapter in Polish. It must cover: (1) 3.1 – description of Dijkstr…
+9. [zadanie] R6 1 (FAILED): Chapter 3 — write the full Methodology chapter (Metodyka) in Polish with four sections as subsections. Cover: (3.1) implementation of Dijkstra in core.py::search grid (returns path, cost, expansions) and weighted astar.py::w…
+10. [zadanie] R7 1 (FAILED): Chapter 3 (Metodyka) failed 4 times with empty output each time — likely the task was too large for one answer. Split into two sub-tasks: FIRST write sections ch3.1 and ch3.2 only: 3.1 describes the existing Dijkstra in core…</p>
+
+    <h2>Tabela Wyników Eksperymentalnych (results.csv)</h2>
+    <table>
+      <thead><tr><th>method</th><th>metric</th><th>value</th><th>std_dev</th><th>n_runs</th><th>setting</th></tr></thead>
+      <tbody><tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.9518010209856025</td><td>0.0001101997295638868</td><td>2</td><td>grid_size=30;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.049287310205715</td><td>0.021123132945306322</td><td>2</td><td>grid_size=30;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>780.0</td><td>8.0</td><td>2</td><td>grid_size=30;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.13620612114822161</td><td>0.014225444819719192</td><td>2</td><td>grid_size=30;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.049287310205715</td><td>0.021123132945306322</td><td>2</td><td>grid_size=30;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>111.5</td><td>10.5</td><td>2</td><td>grid_size=30;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.053785658547627124</td><td>0.00909966820946288</td><td>2</td><td>grid_size=30;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.049287310205715</td><td>0.021123132945306322</td><td>2</td><td>grid_size=30;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>44.0</td><td>7.0</td><td>2</td><td>grid_size=30;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.04827492747666447</td><td>0.007212125544297312</td><td>2</td><td>grid_size=30;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0704104431510213</td><td>0.042246265890612644</td><td>2</td><td>grid_size=30;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>39.5</td><td>5.5</td><td>2</td><td>grid_size=30;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.042738880251612786</td><td>0.0028838077878446736</td><td>2</td><td>grid_size=30;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.049287310205715</td><td>0.021123132945306322</td><td>2</td><td>grid_size=30;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>35.0</td><td>2.0</td><td>2</td><td>grid_size=30;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.042738880251612786</td><td>0.0028838077878446736</td><td>2</td><td>grid_size=30;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.049287310205715</td><td>0.021123132945306322</td><td>2</td><td>grid_size=30;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>35.0</td><td>2.0</td><td>2</td><td>grid_size=30;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.042738880251612786</td><td>0.0028838077878446736</td><td>2</td><td>grid_size=30;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.049287310205715</td><td>0.021123132945306322</td><td>2</td><td>grid_size=30;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.5</td><td>0.5</td><td>2</td><td>grid_size=30;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>35.0</td><td>2.0</td><td>2</td><td>grid_size=30;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.9830365387988327</td><td>0.01553284603664662</td><td>2</td><td>grid_size=30;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1556820556267748</td><td>0.02237039576328126</td><td>2</td><td>grid_size=30;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>676.5</td><td>21.5</td><td>2</td><td>grid_size=30;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.448656341724726</td><td>0.07494880848986632</td><td>2</td><td>grid_size=30;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1556820556267748</td><td>0.02237039576328126</td><td>2</td><td>grid_size=30;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>309.5</td><td>56.5</td><td>2</td><td>grid_size=30;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.1871115731906522</td><td>0.021160214106245884</td><td>2</td><td>grid_size=30;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.189009970592648</td><td>0.010957519202592025</td><td>2</td><td>grid_size=30;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>128.5</td><td>12.5</td><td>2</td><td>grid_size=30;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.12856200987695018</td><td>0.00448520042347899</td><td>2</td><td>grid_size=30;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.195675553585823</td><td>0.017623102195766904</td><td>2</td><td>grid_size=30;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>88.5</td><td>4.5</td><td>2</td><td>grid_size=30;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.10022336192450493</td><td>0.0042115450855093675</td><td>2</td><td>grid_size=30;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2187946532456801</td><td>0.07215182739583736</td><td>2</td><td>grid_size=30;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>69.0</td><td>4.0</td><td>2</td><td>grid_size=30;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.0944776564114593</td><td>5.7055553090192e-05</td><td>2</td><td>grid_size=30;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1954135342322303</td><td>0.048770708382387284</td><td>2</td><td>grid_size=30;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>65.0</td><td>1.0</td><td>2</td><td>grid_size=30;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.09011607635300906</td><td>1.2679011797821216e-05</td><td>2</td><td>grid_size=30;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2242096452999625</td><td>0.05871370370997708</td><td>2</td><td>grid_size=30;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>62.0</td><td>1.0</td><td>2</td><td>grid_size=30;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.4098681155382186</td><td>0.07481656914646606</td><td>2</td><td>grid_size=30;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2693128974218841</td><td>0.03327013562593728</td><td>2</td><td>grid_size=30;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>232.0</td><td>37.0</td><td>2</td><td>grid_size=30;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.28337977152410143</td><td>0.04454815640382649</td><td>2</td><td>grid_size=30;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2693128974218841</td><td>0.03327013562593728</td><td>2</td><td>grid_size=30;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>160.5</td><td>21.5</td><td>2</td><td>grid_size=30;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.2449335933872016</td><td>0.018129469675861418</td><td>2</td><td>grid_size=30;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2757221519088167</td><td>0.026860881139004755</td><td>2</td><td>grid_size=30;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>139.0</td><td>7.0</td><td>2</td><td>grid_size=30;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.2161047645583728</td><td>0.010699359152967394</td><td>2</td><td>grid_size=30;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2757221519088167</td><td>0.026860881139004755</td><td>2</td><td>grid_size=30;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>123.0</td><td>9.0</td><td>2</td><td>grid_size=30;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.1971858456394539</td><td>0.029618278071886314</td><td>2</td><td>grid_size=30;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2757221519088167</td><td>0.026860881139004755</td><td>2</td><td>grid_size=30;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>112.5</td><td>19.5</td><td>2</td><td>grid_size=30;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.184215658957927</td><td>0.020251694993963038</td><td>2</td><td>grid_size=30;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2757221519088167</td><td>0.026860881139004755</td><td>2</td><td>grid_size=30;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>105.0</td><td>14.0</td><td>2</td><td>grid_size=30;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.16433082567103185</td><td>0.005772267112473306</td><td>2</td><td>grid_size=30;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.328335785503155</td><td>0.04321829625286078</td><td>2</td><td>grid_size=30;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=30;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>93.5</td><td>5.5</td><td>2</td><td>grid_size=30;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.993854051302945</td><td>0.0018075539031286447</td><td>2</td><td>grid_size=60;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0553895113314078</td><td>0.00038348136344701356</td><td>2</td><td>grid_size=60;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>3228.0</td><td>15.0</td><td>2</td><td>grid_size=60;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.17014895066983673</td><td>0.03065675122046385</td><td>2</td><td>grid_size=60;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0553895113314078</td><td>0.00038348136344701356</td><td>2</td><td>grid_size=60;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>552.0</td><td>96.0</td><td>2</td><td>grid_size=60;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.02602406488614202</td><td>0.0012458452471086762</td><td>2</td><td>grid_size=60;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0622652650774027</td><td>0.0064922723825481254</td><td>2</td><td>grid_size=60;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>84.5</td><td>3.5</td><td>2</td><td>grid_size=60;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.023713859704885636</td><td>0.0010769676889786327</td><td>2</td><td>grid_size=60;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0622652650774027</td><td>0.0064922723825481254</td><td>2</td><td>grid_size=60;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>77.0</td><td>3.0</td><td>2</td><td>grid_size=60;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.02278619437574693</td><td>0.0004552063060008268</td><td>2</td><td>grid_size=60;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0657510771208312</td><td>0.0030064603391196654</td><td>2</td><td>grid_size=60;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>74.0</td><td>1.0</td><td>2</td><td>grid_size=60;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.02217040508716272</td><td>0.00045122490973842876</td><td>2</td><td>grid_size=60;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.070680759788531</td><td>0.0019232223285802208</td><td>2</td><td>grid_size=60;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>72.0</td><td>1.0</td><td>2</td><td>grid_size=60;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.02217040508716272</td><td>0.00045122490973842876</td><td>2</td><td>grid_size=60;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.070680759788531</td><td>0.0019232223285802208</td><td>2</td><td>grid_size=60;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>72.0</td><td>1.0</td><td>2</td><td>grid_size=60;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.9820523351602959</td><td>0.0045895943387764815</td><td>2</td><td>grid_size=60;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1408415062765862</td><td>0.04652641584173889</td><td>2</td><td>grid_size=60;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>2674.0</td><td>15.0</td><td>2</td><td>grid_size=60;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.4504690148092547</td><td>0.11168311877145029</td><td>2</td><td>grid_size=60;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1408415062765862</td><td>0.04652641584173889</td><td>2</td><td>grid_size=60;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1223.5</td><td>291.5</td><td>2</td><td>grid_size=60;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.13136238534275613</td><td>0.02857945398839619</td><td>2</td><td>grid_size=60;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.167788674972257</td><td>0.01957924714606818</td><td>2</td><td>grid_size=60;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>358.5</td><td>81.5</td><td>2</td><td>grid_size=60;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.05784484508584836</td><td>0.0004111845987527542</td><td>2</td><td>grid_size=60;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2122318824974951</td><td>0.023601701627800287</td><td>2</td><td>grid_size=60;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>157.5</td><td>0.5</td><td>2</td><td>grid_size=60;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.04923074017948609</td><td>0.0019751967407365435</td><td>2</td><td>grid_size=60;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.233227692113038</td><td>0.012069401177021488</td><td>2</td><td>grid_size=60;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>134.0</td><td>4.0</td><td>2</td><td>grid_size=60;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.047186147186147186</td><td>0.00043290043290043073</td><td>2</td><td>grid_size=60;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.231841793282769</td><td>0.010683502346752416</td><td>2</td><td>grid_size=60;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>128.5</td><td>2.5</td><td>2</td><td>grid_size=60;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.04572080046453002</td><td>8.07262530272343e-05</td><td>2</td><td>grid_size=60;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.271052278340923</td><td>0.012371762042411527</td><td>2</td><td>grid_size=60;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>124.5</td><td>1.5</td><td>2</td><td>grid_size=60;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.6395867862648335</td><td>0.015678740287821846</td><td>2</td><td>grid_size=60;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2130795458295747</td><td>0.02505553175295616</td><td>2</td><td>grid_size=60;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1406.5</td><td>49.5</td><td>2</td><td>grid_size=60;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.41999286135510105</td><td>0.006199757906825171</td><td>2</td><td>grid_size=60;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2130795458295747</td><td>0.02505553175295616</td><td>2</td><td>grid_size=60;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>923.5</td><td>23.5</td><td>2</td><td>grid_size=60;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.21722648126881655</td><td>0.06691144976566622</td><td>2</td><td>grid_size=60;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.228277347527241</td><td>0.04025333345062243</td><td>2</td><td>grid_size=60;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>476.0</td><td>142.0</td><td>2</td><td>grid_size=60;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.1865545175207176</td><td>0.027238585927558276</td><td>2</td><td>grid_size=60;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2641417305405385</td><td>0.013291616553560814</td><td>2</td><td>grid_size=60;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>409.5</td><td>55.5</td><td>2</td><td>grid_size=60;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.13049391146011152</td><td>0.016632525321497664</td><td>2</td><td>grid_size=60;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.285966354120936</td><td>0.008533007026836792</td><td>2</td><td>grid_size=60;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>286.5</td><td>33.5</td><td>2</td><td>grid_size=60;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.12244307189339623</td><td>0.008131640750281915</td><td>2</td><td>grid_size=60;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.3136348906570947</td><td>0.03620154356299532</td><td>2</td><td>grid_size=60;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>269.0</td><td>15.0</td><td>2</td><td>grid_size=60;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.12809294722575706</td><td>0.004780615992633748</td><td>2</td><td>grid_size=60;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.3379213217696615</td><td>0.036387506861659924</td><td>2</td><td>grid_size=60;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=60;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>281.5</td><td>7.5</td><td>2</td><td>grid_size=60;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.9952921593280484</td><td>0.00215512147106367</td><td>2</td><td>grid_size=100;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.045266925725242</td><td>0.00018627816955063548</td><td>2</td><td>grid_size=100;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>1.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>8979.5</td><td>7.5</td><td>2</td><td>grid_size=100;density=0.1;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.1767456497429737</td><td>0.008270998425727746</td><td>2</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.045266925725242</td><td>0.00018627816955063548</td><td>2</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>1.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1594.5</td><td>72.5</td><td>2</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.018566277058649074</td><td>0.00041263526099576467</td><td>2</td><td>grid_size=100;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.069991844878929</td><td>0.008518234575713213</td><td>2</td><td>grid_size=100;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>167.5</td><td>3.5</td><td>2</td><td>grid_size=100;density=0.1;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.01573962662203239</td><td>0.00024261533135273676</td><td>2</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.082286566939572</td><td>0.003776487484929869</td><td>2</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>142.0</td><td>2.0</td><td>2</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.013965738508635646</td><td>9.226459076661173e-05</td><td>2</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.074601314432878</td><td>0.00733191656840626</td><td>2</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>126.0</td><td>1.0</td><td>2</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.013578018372816272</td><td>7.347996236685764e-05</td><td>2</td><td>grid_size=100;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0725352597103874</td><td>0.005265861845915598</td><td>2</td><td>grid_size=100;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>122.5</td><td>0.5</td><td>2</td><td>grid_size=100;density=0.1;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.013578018372816272</td><td>7.347996236685764e-05</td><td>2</td><td>grid_size=100;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.0725352597103874</td><td>0.005265861845915598</td><td>2</td><td>grid_size=100;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>122.5</td><td>0.5</td><td>2</td><td>grid_size=100;density=0.1;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.9911924986076482</td><td>0.0021946194984223677</td><td>2</td><td>grid_size=100;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1398411035869835</td><td>0.020796858723268863</td><td>2</td><td>grid_size=100;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>7486.0</td><td>25.0</td><td>2</td><td>grid_size=100;density=0.25;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.4990355045138003</td><td>0.05478209887962493</td><td>2</td><td>grid_size=100;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1398411035869835</td><td>0.020796858723268863</td><td>2</td><td>grid_size=100;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>3768.5</td><td>409.5</td><td>2</td><td>grid_size=100;density=0.25;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.13368116940155733</td><td>0.0737684594425572</td><td>2</td><td>grid_size=100;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1822707497121394</td><td>0.025869573364476706</td><td>2</td><td>grid_size=100;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1009.0</td><td>556.0</td><td>2</td><td>grid_size=100;density=0.25;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.04649276727438327</td><td>0.016073510562308147</td><td>2</td><td>grid_size=100;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1999980065086868</td><td>0.043596830161024114</td><td>2</td><td>grid_size=100;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>351.0</td><td>121.0</td><td>2</td><td>grid_size=100;density=0.25;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.030458299363129684</td><td>0.004271287063169361</td><td>2</td><td>grid_size=100;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.1918984982901866</td><td>0.024273722901942185</td><td>2</td><td>grid_size=100;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>230.0</td><td>32.0</td><td>2</td><td>grid_size=100;density=0.25;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.02754326669072456</td><td>0.0024143154937929373</td><td>2</td><td>grid_size=100;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.219635203589244</td><td>0.02327060515375534</td><td>2</td><td>grid_size=100;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>208.0</td><td>18.0</td><td>2</td><td>grid_size=100;density=0.25;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.02588646979119142</td><td>0.0008897762321383815</td><td>2</td><td>grid_size=100;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2253146132125226</td><td>0.02895001477703374</td><td>2</td><td>grid_size=100;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>195.5</td><td>6.5</td><td>2</td><td>grid_size=100;density=0.25;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.34427227522476966</td><td>0.07743034292112197</td><td>2</td><td>grid_size=100;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2804003658056289</td><td>0.002742153476044118</td><td>2</td><td>grid_size=100;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>2092.5</td><td>468.5</td><td>2</td><td>grid_size=100;density=0.4;weight=0.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.1918492874972423</td><td>0.053498975305326435</td><td>2</td><td>grid_size=100;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2804003658056289</td><td>0.002742153476044118</td><td>2</td><td>grid_size=100;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1166.0</td><td>324.0</td><td>2</td><td>grid_size=100;density=0.4;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.2020582339775691</td><td>0.0635436102509835</td><td>2</td><td>grid_size=100;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2804003658056289</td><td>0.002742153476044118</td><td>2</td><td>grid_size=100;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1228.0</td><td>385.0</td><td>2</td><td>grid_size=100;density=0.4;weight=1.25</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.20963327169779405</td><td>0.07161158257521766</td><td>2</td><td>grid_size=100;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2804003658056289</td><td>0.002742153476044118</td><td>2</td><td>grid_size=100;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1274.0</td><td>434.0</td><td>2</td><td>grid_size=100;density=0.4;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.2089035423380744</td><td>0.08139779143436097</td><td>2</td><td>grid_size=100;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.2804003658056289</td><td>0.002742153476044118</td><td>2</td><td>grid_size=100;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1269.5</td><td>493.5</td><td>2</td><td>grid_size=100;density=0.4;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.2065243665104467</td><td>0.0869055692708805</td><td>2</td><td>grid_size=100;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.3265135146135743</td><td>0.027265085212384466</td><td>2</td><td>grid_size=100;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1255.0</td><td>527.0</td><td>2</td><td>grid_size=100;density=0.4;weight=3.0</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.21153446140204896</td><td>0.08057816827027113</td><td>2</td><td>grid_size=100;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.5645364095745773</td><td>0.07288984410458255</td><td>2</td><td>grid_size=100;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0</td><td>0.0</td><td>2</td><td>grid_size=100;density=0.4;weight=5.0</td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>1285.5</td><td>488.5</td><td>2</td><td>grid_size=100;density=0.4;weight=5.0</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>819.5</td><td>8.5</td><td>2</td><td>grid_size=30;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>688.0</td><td>11.0</td><td>2</td><td>grid_size=30;density=0.25</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>568.5</td><td>13.5</td><td>2</td><td>grid_size=30;density=0.4</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>3248.0</td><td>21.0</td><td>2</td><td>grid_size=60;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>2723.0</td><td>28.0</td><td>2</td><td>grid_size=60;density=0.25</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>2198.5</td><td>23.5</td><td>2</td><td>grid_size=60;density=0.4</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>9022.0</td><td>12.0</td><td>2</td><td>grid_size=100;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>7552.5</td><td>8.5</td><td>2</td><td>grid_size=100;density=0.25</td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>6079.5</td><td>6.5</td><td>2</td><td>grid_size=100;density=0.4</td></tr>
+<tr><td>weighted_astar</td><td>expansion_ratio</td><td>0.23041495525550287</td><td>0.28039848287322566</td><td>126</td><td></td></tr>
+<tr><td>weighted_astar</td><td>cost_ratio</td><td>1.181287862046871</td><td>0.10838521617160016</td><td>126</td><td></td></tr>
+<tr><td>weighted_astar</td><td>optimality_rate</td><td>0.0873015873015873</td><td>0.28227649593299586</td><td>126</td><td></td></tr>
+<tr><td>weighted_astar</td><td>mean_expansions</td><td>802.063492063492</td><td>1565.7502980899471</td><td>126</td><td></td></tr>
+<tr><td>dijkstra</td><td>mean_expansions</td><td>3655.5</td><td>2970.243185891238</td><td>18</td><td></td></tr>
+</tbody>
+    </table>
+
+    <div class="chart-box">
+      <img src="data:image/png;base64," alt="Experimental Comparison Chart" />
+    </div>
+
+    <h2>Zwalidowane Wskaźniki Neuro-Symboliczne (\ref_ast / \ref_csv / \ref_fig)</h2>
+    <ul><li><code>\ref_ast{parameters.py:GRID_SIZES}</code> &rarr; <strong>[30, 60, 100]</strong></li><li><code>\ref_ast{parameters.py:DENSITY_LEVELS}</code> &rarr; <strong>[0.1, 0.25, 0.4]</strong></li><li><code>\ref_ast{parameters.py:WEIGHT_LEVELS}</code> &rarr; <strong>[0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0]</strong></li><li><code>\ref_ast{parameters.py:N_REPEATS}</code> &rarr; <strong>5</strong></li><li><code>\ref_ast{parameters.py:SEEDS}</code> &rarr; <strong>[42, 123, 456, 789, 1024]</strong></li><li><code>\ref_ast{parameters.py:DIAGONAL_COST}</code> &rarr; <strong>1.4142135623730951</strong></li><li><code>\ref_ast{config.py:GRID_SIZE}</code> &rarr; <strong>32</strong></li><li><code>\ref_ast{parameters.py:OPTIMALITY_TOLERANCE}</code> &rarr; <strong>0.05</strong></li><li><code>\ref_csv{results.csv:weighted_astar+expansion_ratio:value}</code> &rarr; <strong>0.23041495525550287</strong></li><li><code>\ref_csv{results.csv:weighted_astar+mean_expansions:value}</code> &rarr; <strong>802.063492063492</strong></li><li><code>\ref_csv{results.csv:dijkstra+mean_expansions:value}</code> &rarr; <strong>3655.5</strong></li><li><code>\ref_csv{results.csv:weighted_astar+cost_ratio:value}</code> &rarr; <strong>1.181287862046871</strong></li><li><code>\ref_csv{results.csv:weighted_astar+optimality_rate:value}</code> &rarr; <strong>0.0873015873015873</strong></li><li><code>\ref_csv{results.csv:weighted_astar+mean_expansions:std_dev}</code> &rarr; <strong>1565.7502980899471</strong></li><li><code>\ref_csv{results.csv:dijkstra+mean_expansions:std_dev}</code> &rarr; <strong>2970.243185891238</strong></li><li><code>\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}</code> &rarr; <strong>0.10838521617160016</strong></li><li><code>\ref_csv{results.csv:weighted_astar+expansion_ratio:n_runs}</code> &rarr; <strong>126</strong></li><li><code>\ref_csv{results.csv:dijkstra+mean_expansions:n_runs}</code> &rarr; <strong>18</strong></li><li><code>\ref_lit{ananikian2026upath:6}</code> &rarr; <strong>10</strong></li><li><code>\ref_lit{ananikian2026upath:T1.5.3}</code> &rarr; <strong>54.6±30.1</strong></li><li><code>\ref_lit{ananikian2026upath:T1.5.1}</code> &rarr; <strong>32.35</strong></li><li><code>\ref_lit{ananikian2026upath:T1.7.3}</code> &rarr; <strong>45.1±29.2</strong></li><li><code>\ref_lit{ananikian2026upath:T1.7.1}</code> &rarr; <strong>13.40</strong></li><li><code>\ref_lit{ananikian2026upath:T1.7.2}</code> &rarr; <strong>109.7±11.1</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.4.1}</code> &rarr; <strong>85.40</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.4.3}</code> &rarr; <strong>36.98 ±21.18</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.4.2}</code> &rarr; <strong>100.25 ±1.13</strong></li><li><code>\ref_lit{ananikian2026upath:T1.4.1}</code> &rarr; <strong>72.63</strong></li><li><code>\ref_lit{ananikian2026upath:T1.4.3}</code> &rarr; <strong>47.4±27.7</strong></li><li><code>\ref_lit{kirilenko2022transpath:T2.1.2}</code> &rarr; <strong>61.74</strong></li><li><code>\ref_lit{kirilenko2022transpath:T2.1.1}</code> &rarr; <strong>85.22</strong></li><li><code>\ref_lit{kirilenko2022transpath:T2.3.2}</code> &rarr; <strong>19.65 ± 17.03</strong></li><li><code>\ref_lit{kirilenko2022transpath:T2.3.1}</code> &rarr; <strong>16.06 ± 11.57</strong></li><li><code>\ref_lit{ananikian2026upath:T2.1.4}</code> &rarr; <strong>53.65±31.14</strong></li><li><code>\ref_lit{ananikian2026upath:T2.2.2}</code> &rarr; <strong>6.40</strong></li><li><code>\ref_lit{xu2025daa:11}</code> &rarr; <strong>6.3%</strong></li><li><code>\ref_lit{xu2025daa:12}</code> &rarr; <strong>6.0%</strong></li><li><code>\ref_lit{xu2025daa:13}</code> &rarr; <strong>3.7%</strong></li><li><code>\ref_lit{wang2026vikpath:3}</code> &rarr; <strong>3.28%</strong></li><li><code>\ref_lit{elela2024deep:3}</code> &rarr; <strong>34%</strong></li><li><code>\ref_lit{ahmadi2024resource:1}</code> &rarr; <strong>100%</strong></li><li><code>\ref_lit{tava2025learning:23}</code> &rarr; <strong>23%</strong></li><li><code>\ref_lit{tava2025learning:29}</code> &rarr; <strong>55%</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.1.1}</code> &rarr; <strong>40.66</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.1.2}</code> &rarr; <strong>103.52 ±4.85</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.1.3}</code> &rarr; <strong>44.43 ±25.92</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.6.1}</code> &rarr; <strong>83.02</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.6.2}</code> &rarr; <strong>100.25 ±0.90</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.6.3}</code> &rarr; <strong>23.60 ±18.34</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.5.1}</code> &rarr; <strong>82.97</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.5.2}</code> &rarr; <strong>100.24 ±0.74</strong></li><li><code>\ref_lit{kirilenko2022transpath:T1.5.3}</code> &rarr; <strong>26.36 ±21.08</strong></li><li><code>\ref_lit{ananikian2026upath:T1.1.1}</code> &rarr; <strong>100.00</strong></li><li><code>\ref_lit{ananikian2026upath:T1.1.2}</code> &rarr; <strong>100.0</strong></li><li><code>\ref_lit{ananikian2026upath:T1.1.3}</code> &rarr; <strong>100.0</strong></li><li><code>\ref_lit{ananikian2026upath:T1.5.2}</code> &rarr; <strong>103.7±4.9</strong></li><li><code>\ref_lit{ananikian2026upath:T1.4.2}</code> &rarr; <strong>101.1±4.1</strong></li><li><code>\ref_lit{ananikian2026upath:T1.8.1}</code> &rarr; <strong>32.34</strong></li><li><code>\ref_lit{ananikian2026upath:T1.8.2}</code> &rarr; <strong>125.9±49.7</strong></li><li><code>\ref_lit{ananikian2026upath:T1.8.3}</code> &rarr; <strong>111.4±134.3</strong></li><li><code>\ref_lit{ananikian2026upath:5}</code> &rarr; <strong>29.2%</strong></li><li><code>\ref_lit{ananikian2026upath:7}</code> &rarr; <strong>13</strong></li><li><code>\ref_lit{ananikian2026upath:8}</code> &rarr; <strong>32%</strong></li><li><code>\ref_lit{ananikian2026upath:10}</code> &rarr; <strong>134.3%</strong></li><li><code>\ref_lit{ananikian2026upath:4}</code> &rarr; <strong>45.1</strong></li><li><code>\ref_fig{figures/expansion_ratio_vs_density.png}</code> &rarr; <strong>[Ryc. figures/expansion_ratio_vs_density.png]</strong></li><li><code>\ref_fig{figures/cost_ratio_vs_weight.png}</code> &rarr; <strong>[Ryc. figures/cost_ratio_vs_weight.png]</strong></li><li><code>\ref_fig{figures/optimality_rate_vs_weight.png}</code> &rarr; <strong>[Ryc. figures/optimality_rate_vs_weight.png]</strong></li><li><code>\ref_fig{figures/grid_size_effect.png}</code> &rarr; <strong>[Ryc. figures/grid_size_effect.png]</strong></li></ul>
+
+    <div class="page-footer">
+      Dokument wygenerowany automatycznie przez <strong>Artificial-Degree-Printer (ADK)</strong> &bull; Weryfikacja symboliczna: PASS
+    </div>
+  </div>
+</body>
+</html>

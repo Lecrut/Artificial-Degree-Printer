@@ -1,0 +1,213 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Hold every research parameter, experiment factor levels, smoke overrides and display labels for the anomaly detection experiment.",
+      "depends_on": [],
+      "provides": [
+        "N_CHANNELS",
+        "N_SAMPLES",
+        "N_SUBSPACES",
+        "N_TREES",
+        "SUBSAMPLE_SIZE",
+        "DEVIATION_WEIGHT",
+        "Z_THRESHOLD",
+        "ANOMALY_FRACTION",
+        "N_REPEATS",
+        "SEEDS",
+        "ANOMALY_SUBSET_LEVELS",
+        "ANOMALY_SUBSET_LABELS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Generate synthetic multi-channel physiological telemetry data with injected anomalies at known positions and configurable channel subset size.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_dataset(n_samples, n_channels, anomaly_fraction, anomaly_subset_size, seed) -> tuple"
+      ]
+    },
+    {
+      "file": "zscore_detector.py",
+      "purpose": "Implement the baseline one-dimensional Z-score anomaly detector that aggregates per-sample Z-scores across all channels into a single scalar and flags anomalies by threshold.",
+      "depends_on": [],
+      "provides": [
+        "ZScoreDetector",
+        "ZScoreDetector.__init__(threshold)",
+        "ZScoreDetector.fit(X)",
+        "ZScoreDetector.score(X) -> list[tuple[int,int]]",
+        "ZScoreDetector.score_per_channel(X) -> np.ndarray"
+      ]
+    },
+    {
+      "file": "random_subspace_detector.py",
+      "purpose": "Implement the proposed random subspace ensemble anomaly detector based on Deep Isolation Forest with random linear representations and deviation-enhanced scoring, accepting a seed for full reproducibility of random projections.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "RandomSubspaceDetector",
+        "RandomSubspaceDetector.__init__(n_subspaces, n_trees, subsample_size, deviation_weight, seed)",
+        "RandomSubspaceDetector.fit(X)",
+        "RandomSubspaceDetector.score(X) -> list[tuple[int,int]]"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Orchestrate the experiment loop: generate data, run both detectors across all conditions and repetitions, compute metrics using per-sample anomaly labels from both detectors, and write results.csv with setting column keyed as 'anomaly_subset=level'.",
+      "depends_on": [
+        "parameters.py",
+        "data_generator.py",
+        "zscore_detector.py",
+        "random_subspace_detector.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and produce comparison figures of detector performance across anomaly subset sizes saved into figures/.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "create_plots() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "evaluator.py:run_experiment",
+  "plots": "figures.py:create_plots",
+  "academic_blueprint": {
+    "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
+    "thesis_statement": "Komitety losowych podprzestrzeni (oparty na Deep Isolation Forest) osiągną wyższe AUROC niż jednowymiarowy detektor Z-score, szczególnie przy anomaliiach skupionych w małym podzespole kanałów (1–2 z N), gdzie jednowymiarowa agregacja maskuje sygnał anomalii.",
+    "baseline_comparison": "Jednowymiarowy detektor oparty na wartości Z (Z-score detector), który agreguje wszystkie kanały do pojedynczego wymiaru (średnia wartość Z across channels) i wykrywa anomalie przez przekroczenie progu odchylenia standardowego, zwracając jedną etykietę na próbkę.",
+    "baseline_source": "xu2022deep",
+    "parameters": "parameters.py",
+    "metrics": [
+      "AUROC",
+      "AUPRC",
+      "F1"
+    ],
+    "hypothesis": {
+      "method": "random_subspace",
+      "baseline": "zscore",
+      "metric": "AUROC",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza badawcza, zakres i ograniczenia.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie detekcji anomalii w monitoringu fizjologicznym, wielokanałowa natura sygnałów, wyzwanie ukrytych anomalii w podzespole kanałów."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu, tezy o przewadze komitetu losowych podprzestrzeni nad detektorem Z, kryterium sukcesu (AUROC)."
+          },
+          {
+            "title": "Zakres i struktura pracy",
+            "focus": "Przegląd rozdziałów, zakres tematyczny (dane syntetyczne, dwa detektory, eksperyment porównawczy), ograniczenia."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy z zakresu detekcji anomalii w danych wielowymiarowych, komitety podprzestrzeni, analiza literatury.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Podstawowe podejścia do detekcji anomalii",
+            "focus": "Klasyfikacja metod: statystyczne (Z-score), oparte na najbliższych sąsiadach (LOF, kNN), izolacyjne (Isolation Forest), sieciowe (autoenkodery)."
+          },
+          {
+            "title": "Detekcja anomalii w sygnałach fizjologicznych",
+            "focus": "Przegląd metod zastosowanych do ECG, EEG i telemetrii UBAN (Signal2Symbol, UniTS, ORCA, AD-NEv), ich mocne strony i ograniczenia."
+          },
+          {
+            "title": "Komitety podprzestrzeni i analiza podprzestrzenna",
+            "focus": "Metody podprzestrzeniowe: AAG (Bacher 2021), LENS (Kim 2026), RoSAE (Pantin 2024), idea losowych podprzestrzeni w DIF (Xu 2022)."
+          },
+          {
+            "title": "Luka badawcza i kierunek pracy",
+            "focus": "Brak systematycznego badania zależności skuteczności komitetów podprzestrzeniowych od rozmiaru podzbioru anomalii w danych fizjologicznych; propozycja uproszczonego DIF."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis proponowanego detektora, rozwiązania bazowego, generacji danych i protokołu eksperymentu.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+            "focus": "Model wielokanałowego sygnału, mechanizm wstrzykiwania anomalii w wybrany podzespół kanałów, parametry generacji (liczba kanałów, próbek, frakcja anomalii)."
+          },
+          {
+            "title": "Detektor bazowy: metoda wartości Z",
+            "focus": "Algorytm jednowymiarowego detektora Z-score, agregacja kanałów do pojedynczej wartości Z per próbka (średnia), dobór progu, strukturalne ograniczenie przy anomaliiach podprzestrzeniowych."
+          },
+          {
+            "title": "Proponowany detektor: komitet losowych podprzestrzeni (DIF)",
+            "focus": "Architektura: losowe mapowania liniowe, Isolation Forest na reprezentacjach, scoring DEAS (odległość ścieżki + dewiacja), hiperparametry."
+          },
+          {
+            "title": "Metryki oceny i protokół eksperymentu",
+            "focus": "AUROC, AUPRC, F1 obliczane na etykietach per-próbka; warianty eksperymentalne (rozmiar podzbioru kanałów), powtórzenia, ziarna losowości, procedura statystyczna."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników porównawczych obu detektorów w zależności od rozmiaru podzbioru anomalii.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki podstawowe: porównanie AUROC",
+            "focus": "Tabela i wykres wyników AUROC obu detektorów dla różnych rozmiarów podzbioru anomalii, analiza różnicy."
+          },
+          {
+            "title": "Wyniki uzupełniające: AUPRC i F1",
+            "focus": "Wyniki metryki precyzji/zupełności (AUPRC) i F1, korelacja z AUROC."
+          },
+          {
+            "title": "Analiza rozrzutu między powtórzeniami",
+            "focus": "Standardowe odchylenia, stabilność obu metod, wpływ ziarna losowości na komitet podprzestrzeni."
+          },
+          {
+            "title": "Dyskusja wyników w kontekście literatury",
+            "focus": "Porównanie z wynikami LENS, DIF, AAG; interpretacja zależności od rozmiaru podprzestrzeni anomalii."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie weryfikacji tezy, ograniczenia pracy, propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy badawczej",
+            "focus": "Odpowiedź na pytanie badawcze: czy komitet losowych podprzestrzeni przewyższa detektor Z; w jakich warunkach przewaga jest największa."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia danych syntetycznych, linearity reprezentacji; propozycje: nieliniowe mapowania, adaptacyjne podprzestrzenie, dane rzeczywiste."
+          }
+        ]
+      }
+    ]
+  }
+}

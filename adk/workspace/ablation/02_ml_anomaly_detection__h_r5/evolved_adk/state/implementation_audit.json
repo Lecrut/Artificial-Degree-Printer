@@ -1,0 +1,767 @@
+{
+  "failed": [
+    "baseline_detector.py",
+    "evaluator.py",
+    "experiment.py",
+    "subspace_ensemble.py",
+    "thesis.md#ch4",
+    "thesis.md#ch4.1",
+    "thesis.md#ch4.2",
+    "thesis.md#ch4.3",
+    "thesis.md#ch4.4"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "baseline_detector.py",
+        "data_generator.py",
+        "experiment.py",
+        "figures.py",
+        "subspace_ensemble.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 28,
+      "fingerprint": "58094ab0953e11a6f54827d24f2fff980fd2b5b14f7bb925783c4928ac5678ad",
+      "imports": [],
+      "constants": [
+        "N_CHANNELS",
+        "TIMESTEPS",
+        "N_ANOMALY_TYPES",
+        "SUBSPACE_FRACTION",
+        "ENSEMBLE_SIZE",
+        "ZSCORE_THRESHOLD",
+        "ANOMALY_RATIO",
+        "N_REPETITIONS",
+        "SEEDS",
+        "SUBSPACE_FRACTION_LEVELS",
+        "ANOMALY_TYPE_LEVELS",
+        "SIGNAL_TRAIN_RATIO",
+        "ECG_FREQ",
+        "PPG_FREQ",
+        "RESP_FREQ",
+        "TEMP_DRIFT",
+        "BASE_NOISE_STD",
+        "SHARED_WALK_WEIGHT",
+        "POINT_ANOMALY_STD_MULT",
+        "CONTEXTUAL_ANOMALY_DURATION",
+        "CONTEXTUAL_ANOMALY_STD_MULT",
+        "COLLECTIVE_MIN_SPREAD",
+        "WINDOW_OVERLAP_FRACTION",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 4,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_RATIO",
+          "ANOMALY_TYPE_LEVELS",
+          "BASE_NOISE_STD",
+          "COLLECTIVE_MIN_SPREAD",
+          "CONTEXTUAL_ANOMALY_DURATION",
+          "CONTEXTUAL_ANOMALY_STD_MULT",
+          "ECG_FREQ",
+          "N_CHANNELS",
+          "POINT_ANOMALY_STD_MULT",
+          "PPG_FREQ",
+          "RESP_FREQ",
+          "SHARED_WALK_WEIGHT",
+          "SIGNAL_TRAIN_RATIO",
+          "TEMP_DRIFT",
+          "TIMESTEPS"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 175,
+      "fingerprint": "b14502f70daa75f45ece054734aa2ddef00c1242e202036e7aaa4d6546b20c4d",
+      "imports": [
+        "import numpy as np",
+        "from parameters import ANOMALY_TYPE_LEVELS, N_CHANNELS, TIMESTEPS, ANOMALY_RATIO, SIGNAL_TRAIN_RATIO, ECG_FREQ, PPG_FREQ, RESP_FREQ, TEMP_DRIFT, BASE_NOISE_STD, SHARED_WALK_WEIGHT, POINT_ANOMALY_STD_MULT, CONTEXTUAL_ANOMALY_DURATION, CONTEXTUAL_ANOMALY_STD_MULT, COLLECTIVE_MIN_SPREAD"
+      ],
+      "constants": [
+        "_SHARED_WALK_WEIGHT"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(seed: int, anomaly_type: str, subspace_fraction: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]",
+          "docstring": "Generate a complete synthetic dataset by composing signal generation and anomaly injection.",
+          "calls": [
+            "generate_multichannel_signal",
+            "inject_anomalies",
+            "int",
+            "max",
+            "np.zeros"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_multichannel_signal",
+          "signature": "generate_multichannel_signal(seed: int, n_channels: int, timesteps: int) -> np.ndarray",
+          "docstring": "Generate a clean multivariate physiological signal.",
+          "calls": [
+            "_random_walk",
+            "np.arange",
+            "np.cos",
+            "np.empty",
+            "np.maximum",
+            "np.random.default_rng",
+            "np.sin",
+            "range",
+            "rng.normal"
+          ],
+          "raises": []
+        },
+        {
+          "name": "inject_anomalies",
+          "signature": "inject_anomalies(data: np.ndarray, ground_truth: np.ndarray, seed: int, anomaly_type: str, subspace_fraction: float) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Inject anomalies of the specified type into data and update the ground_truth mask.",
+          "calls": [
+            "ValueError",
+            "_inject_collective_anomalies",
+            "_inject_contextual_anomalies",
+            "_inject_point_anomalies",
+            "data.copy",
+            "ground_truth.copy",
+            "int",
+            "max",
+            "np.random.default_rng",
+            "np.std",
+            "np.where"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_random_walk",
+          "signature": "_random_walk(rng: np.random.Generator, length: int, scale: float=_SHARED_WALK_WEIGHT) -> np.ndarray",
+          "docstring": "Generate a shared low-frequency random walk component of the given length.",
+          "calls": [
+            "np.cumsum",
+            "np.mean",
+            "rng.normal"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_inject_point_anomalies",
+          "signature": "_inject_point_anomalies(rng: np.random.Generator, data: np.ndarray, ground_truth: np.ndarray, n_anomalies: int, n_timesteps: int, n_channels: int, channel_stds: np.ndarray) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Inject single-timestep spike anomalies at random channels and timesteps.",
+          "calls": [
+            "range",
+            "rng.choice",
+            "rng.integers"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_inject_contextual_anomalies",
+          "signature": "_inject_contextual_anomalies(rng: np.random.Generator, data: np.ndarray, ground_truth: np.ndarray, n_anomalies: int, n_timesteps: int, n_channels: int, channel_stds: np.ndarray) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Inject short segments of consecutive anomalous timesteps in random channels.",
+          "calls": [
+            "max",
+            "min",
+            "range",
+            "rng.integers",
+            "rng.uniform"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_inject_collective_anomalies",
+          "signature": "_inject_collective_anomalies(rng: np.random.Generator, data: np.ndarray, ground_truth: np.ndarray, n_anomalies: int, n_timesteps: int, n_channels: int, channel_stds: np.ndarray, subspace_fraction: float) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Inject simultaneous correlated anomalies across a subset of channels at overlapping time windows.",
+          "calls": [
+            "float",
+            "int",
+            "max",
+            "min",
+            "np.mean",
+            "range",
+            "rng.choice",
+            "rng.integers",
+            "rng.uniform"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Takes a seed, anomaly type string, and subspace fraction; returns a 3-tuple of (train_data, test_data, test_ground_truth) arrays. Splits total timesteps into train_length (first TIMESTEPS*SIGNAL_TRAIN_RATIO, minimum 1) and test_length (remainder), generates the full signal via generate_multichannel_signal, slices the train/test portions, initializes a zero ground-truth mask for the test portion, a",
+          "generate_multichannel_signal": "Takes seed, n_channels, and timesteps; returns a float64 array of shape (timesteps, n_channels). Creates an RNG from the seed, computes a shared zero-mean random walk (scaled by _SHARED_WALK_WEIGHT) added to all channels, then loops over channels using base_ch = ch % 8 to assign sinusoidal or drift patterns: ch%8==0 gets a rectified ECG-style peak (cos^4), ch%8==1 and 2 get sine waves at PPG/RESP ",
+          "inject_anomalies": "Takes data (T×C array), ground_truth (T-length int array), seed, anomaly_type string, and subspace_fraction; returns a 2-tuple of (modified_data, modified_ground_truth) copies. Validates anomaly_type against ANOMALY_TYPE_LEVELS (raises ValueError otherwise), computes n_anomaly_timesteps as max(1, int(ANOMALY_RATIO * n_timesteps)), calculates per-channel std (flooring near-zero stds to 1.0), then d",
+          "_random_walk": "Takes an RNG, length, and scale (default _SHARED_WALK_WEIGHT); returns a zero-mean float array of shape (length,). Generates Gaussian increments with std=scale, accumulates them via cumsum, then subtracts the mean to center the walk at zero.",
+          "_inject_point_anomalies": "Takes an RNG, data, ground_truth, anomaly count, dimensions, and per-channel stds; returns modified (data, ground_truth). Loops n_anomalies times, each iteration picking a random timestep and channel, a random ±1 direction, and adding a spike of magnitude POINT_ANOMALY_STD_MULT * channel_stds[ch] to data[t, ch] while setting ground_truth[t] = 1. Multiple anomalies may hit the same timestep (overwr",
+          "_inject_contextual_anomalies": "Takes an RNG, data, ground_truth, anomaly count, dimensions, and per-channel stds; returns modified (data, ground_truth). Computes segment count as max(1, n_anomalies // CONTEXTUAL_ANOMALY_DURATION) and handles the remainder as one extra segment. Each segment is assigned a random start, a single random channel, and a random offset magnitude (uniform in ±CONTEXTUAL_ANOMALY_STD_MULT * channel_stds[c",
+          "_inject_collective_anomalies": "Takes an RNG, data, ground_truth, anomaly count, dimensions, per-channel stds, and subspace_fraction; returns modified (data, ground_truth). Dynamically imports WINDOW_OVERLAP_FRACTION from parameters. Computes the number of affected channels as max(COLLECTIVE_MIN_SPREAD, int(n_channels * subspace_fraction)) capped at n_channels, determines window duration and number of windows from the anomaly bu"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_multichannel_signal: _random_walk is called with scale=1.0 (hard-coded), ignoring the _SHARED_WALK_WEIGHT default parameter of _random_walk; the weight is instead applied externally as a multiplier on the returned array. This is functionally equivalent but decouples the scaling from the fun",
+          "inject_anomalies: The else-branch routes any anomaly_type that is in ANOMALY_TYPE_LEVELS but is not 'point' or 'contextual' to collective injection. If ANOMALY_TYPE_LEVELS contains types other than these three, they would silently receive collective treatment rather than raising an error.",
+          "_inject_contextual_anomalies: Each contextual segment and the remainder segment are injected into only a single channel; no mechanism spreads the anomaly across multiple channels, which may not match expectations for 'contextual' anomalies in a multivariate setting.",
+          "_inject_collective_anomalies: Imports WINDOW_OVERLAP_FRACTION at call time from parameters rather than at module level, creating a runtime dependency not visible in the module's static import list and not declared in the planned interface.",
+          "_inject_point_anomalies: Anomalous timesteps are sampled uniformly with replacement, so the same timestep may receive multiple spikes on different channels. The ground-truth flag remains 1 for that timestep regardless, but the effective anomaly magnitude on that timestep is the sum of all spikes app"
+        ]
+      }
+    },
+    "baseline_detector.py": {
+      "file": "baseline_detector.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 5,
+      "uses": {
+        "parameters.py": [
+          "ZSCORE_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline_detector.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): For anomaly_type=point at subspace_fraction=0.75 "
+      ],
+      "parses": true,
+      "lines": 61,
+      "fingerprint": "d119c528ca62dc03c40433131c1e5dcbf9570788eff4b6c29ccadd4f61ee5745",
+      "imports": [
+        "import numpy as np",
+        "from parameters import ZSCORE_THRESHOLD"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "ZScoreDetector",
+          "bases": [],
+          "attributes": [
+            "threshold: float"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "ZScoreDetector.__init__",
+          "signature": "__init__(self, threshold: float=ZSCORE_THRESHOLD)",
+          "docstring": "Initialize the Z-score detector with a decision threshold.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "ZScoreDetector.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Fit the detector on anomaly-free training data. Computes per-channel mean and standard deviation from the training matrix. train_data is a 2",
+          "calls": [
+            "ValueError",
+            "np.maximum",
+            "np.mean",
+            "np.std"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "ZScoreDetector.predict_scores",
+          "signature": "predict_scores(self, test_data: np.ndarray) -> np.ndarray",
+          "docstring": "Compute anomaly scores for each time-step in test_data.",
+          "calls": [
+            "RuntimeError",
+            "ValueError",
+            "np.abs",
+            "np.max"
+          ],
+          "raises": [
+            "RuntimeError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "ZScoreDetector.predict_labels",
+          "signature": "predict_labels(self, test_data: np.ndarray) -> np.ndarray",
+          "docstring": "Predict binary anomaly labels for each time-step in test_data. Returns a 1D numpy array of shape (n_timesteps,) with integer values 0 (norma",
+          "calls": [
+            "(scores > self.threshold).astype",
+            "self.predict_scores"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "ZScoreDetector.__init__": "Stores the decision threshold as a public float attribute and initializes private state flags (_fitted set to False, _channel_means and _channel_stds set to None) indicating the detector has not yet been calibrated. Takes a single float parameter defaulting to ZSCORE_THRESHOLD imported from parameters.py.",
+          "ZScoreDetector.fit": "Accepts a 2D training array of shape (n_timesteps, n_channels), validates it is 2D and has at least 2 rows (raising ValueError otherwise), then computes the per-channel mean and standard deviation (ddof=0) along axis 0. Clamps standard deviations to a floor of 1e-8 via np.maximum to prevent division by zero, stores results as private numpy arrays, and sets the _fitted flag to True.",
+          "ZScoreDetector.predict_scores": "Raises RuntimeError if fit() has not been called or channel statistics are None, and ValueError if the number of channels in test_data does not match the fitted data. Computes absolute Z-scores by subtracting _channel_means from each row and dividing by _channel_stds, then returns a 1D array of shape (n_timesteps,) where each element is the maximum absolute Z-score across all channels for that tim",
+          "ZScoreDetector.predict_labels": "Delegates to predict_scores to obtain continuous anomaly scores, then applies a strict greater-than comparison against self.threshold and casts the resulting boolean array to int. Returns a 1D array of 0s and 1s with shape (n_timesteps,)."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "predict_labels: uses strict greater-than (> threshold) rather than >= threshold; a time-step whose maximum absolute Z-score exactly equals the threshold is labeled normal, which may matter if the threshold is tuned to a specific score value.",
+          "fit: does not validate or store the number of channels in a dedicated attribute; the channel count is only implicitly available through _channel_means.shape[0], and predict_scores relies on that shape for its mismatch check.",
+          "predict_scores: does not validate that test_data is 2D; if a 1D array is passed, test_data.shape[1] raises an IndexError rather than a clear ValueError.",
+          "fit: uses population standard deviation (ddof=0); for small training sets this underestimates variance relative to sample standard deviation, potentially inflating anomaly scores."
+        ]
+      }
+    },
+    "subspace_ensemble.py": {
+      "file": "subspace_ensemble.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 7,
+      "uses": {
+        "parameters.py": [
+          "ENSEMBLE_SIZE",
+          "N_CHANNELS",
+          "SUBSPACE_FRACTION",
+          "ZSCORE_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_subspace_ensemble.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The results confirm that at subspace_fraction=1.0"
+      ],
+      "parses": true,
+      "lines": 91,
+      "fingerprint": "3c9440e954ecbe58cc32338bbd99ff9d0f1a867cb476bff40396872395ce37bb",
+      "imports": [
+        "from typing import Optional",
+        "import numpy as np",
+        "from parameters import ENSEMBLE_SIZE, N_CHANNELS, SUBSPACE_FRACTION, ZSCORE_THRESHOLD"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "RandomSubspaceEnsemble",
+          "bases": [],
+          "attributes": [
+            "subsample_fraction: float = SUBSPACE_FRACTION",
+            "ensemble_size: int = ENSEMBLE_SIZE",
+            "threshold: float = ZSCORE_THRESHOLD"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "generate_random_subspaces",
+          "signature": "generate_random_subspaces(n_channels: int, subsample_size: int, n_subspaces: int, seed: int) -> list",
+          "docstring": "Generate a list of n_subspaces random channel subsets, each containing exactly subsample_size distinct channel indices drawn from the range ",
+          "calls": [
+            "ValueError",
+            "int",
+            "np.random.default_rng",
+            "range",
+            "rng.choice",
+            "sorted",
+            "subspaces.append",
+            "tuple"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceEnsemble.__init__",
+          "signature": "__init__(self, subsample_fraction: float=SUBSPACE_FRACTION, ensemble_size: int=ENSEMBLE_SIZE, threshold: float=ZSCORE_THRESHOLD) -> None",
+          "docstring": "Initialize the ensemble with the fraction of channels each subspace detector observes (subsample_fraction in (0, 1]), the number of subspace",
+          "calls": [
+            "ValueError"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceEnsemble.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Fit the ensemble on anomaly-free training data. train_data is a 2-D numpy array of shape (n_timesteps, n_channels) where each column represe",
+          "calls": [
+            "ValueError",
+            "generate_random_subspaces",
+            "int",
+            "max",
+            "means.append",
+            "np.mean",
+            "np.std",
+            "stds.append"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceEnsemble.predict_scores",
+          "signature": "predict_scores(self, test_data: np.ndarray) -> np.ndarray",
+          "docstring": "Compute per-timestep anomaly scores for test_data (2-D array of shape (n_timesteps, n_channels)). For each fitted subspace, compute per-chan",
+          "calls": [
+            "ValueError",
+            "hasattr",
+            "np.abs",
+            "np.array",
+            "np.column_stack",
+            "np.max",
+            "np.median",
+            "np.where",
+            "subspace_scores.append",
+            "zip"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceEnsemble.predict_labels",
+          "signature": "predict_labels(self, test_data: np.ndarray) -> np.ndarray",
+          "docstring": "Predict binary anomaly labels for test_data (2-D array of shape (n_timesteps, n_channels)). First compute anomaly scores via predict_scores,",
+          "calls": [
+            "(scores > self.threshold).astype",
+            "np.array",
+            "self.predict_scores"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_random_subspaces": "Takes the total number of channels, the subset size, the number of subspaces to generate, and an integer seed, and returns a list of n_subspaces sorted tuples, each containing exactly subsample_size distinct channel indices sampled without replacement from [0, n_channels). It validates that subsample_size >= 1 and <= n_channels, and that n_subspaces >= 0, raising ValueError otherwise; returns an e",
+          "RandomSubspaceEnsemble.__init__": "Accepts subsample_fraction (must be in (0,1]), ensemble_size (must be >= 1), and threshold (must be > 0), storing them as instance attributes. Raises ValueError if any parameter falls outside its valid range. Default values come from the parameters module (SUBSPACE_FRACTION, ENSEMBLE_SIZE, ZSCORE_THRESHOLD).",
+          "RandomSubspaceEnsemble.fit": "Takes a 2-D numpy array of shape (n_timesteps, n_channels) representing anomaly-free training data, validates it is 2-D with at least 2 rows, then computes subsample_size as max(1, int(n_channels * subsample_fraction)). It derives a deterministic internal seed from n_channels, subsample_fraction, and ensemble_size via prime-based hashing, then calls generate_random_subspaces to obtain ensemble_siz",
+          "RandomSubspaceEnsemble.predict_scores": "Takes a 2-D numpy array (n_timesteps, n_channels), validates it is 2-D and that the channel count matches what was stored during fit. For each fitted subspace, it extracts the relevant columns from test_data, computes per-channel absolute Z-scores (using a safe guard that replaces near-zero standard deviations with 1.0), then takes the element-wise maximum across the subspace channels to get a per",
+          "RandomSubspaceEnsemble.predict_labels": "Calls self.predict_scores on test_data, then returns a 1-D integer array where each element is 1 if the aggregated score strictly exceeds self.threshold and 0 otherwise. If the scores array is empty (zero timesteps), returns an empty integer array. No additional validation beyond what predict_scores performs."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "RandomSubspaceEnsemble.fit: the docstring says the internal seed is 'derived from the data dimensions and subsample_fraction' but the actual formula also includes ensemble_size, meaning two calls with the same data dimensions and fraction but different ensemble_size will produce different subspaces ",
+          "RandomSubspaceEnsemble.predict_scores: when all subspace standard deviations are near-zero (std < 1e-12), they are replaced with 1.0, which means constant channels during training will produce Z-scores equal to the raw deviation from the mean rather than a near-infinite score, potentially masking an",
+          "RandomSubspaceEnsemble.fit: the subsample_size is computed as max(1, int(n_channels * subsample_fraction)), which uses floor truncation via int(); for small n_channels with a small fraction (e.g., 5 channels, fraction 0.1) this yields 1, which may not match user expectations of 10% of channels.",
+          "RandomSubspaceEnsemble.predict_scores: if any subspace has a standard deviation of exactly 0.0 (not just < 1e-12), the threshold for the guard is applied, but the comparison 'std < 1e-12' is a floating-point comparison that may behave inconsistently across platforms for very small but nonzero standa",
+          "generate_random_subspaces: the function does not check that n_channels >= 1; if n_channels is 0 and subsample_size is also 0, the first check (subsample_size < 1) raises ValueError, but if n_channels=0 and subsample_size=0 are bypassed somehow, rng.choice(0, ...) would fail with an unclear numpy err"
+        ]
+      }
+    },
+    "evaluator.py": {
+      "file": "evaluator.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The results file contains identical metric values"
+      ],
+      "parses": true,
+      "lines": 43,
+      "fingerprint": "2156e4ffd5ce523817e508c2488f848d0ddbfa2a7c40b71328708b0e53710921",
+      "imports": [
+        "from typing import Optional",
+        "import numpy as np",
+        "from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_metrics",
+          "signature": "compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, y_scores: Optional[np.ndarray]=None) -> dict",
+          "docstring": "Compute point-wise anomaly-detection metrics by comparing predicted binary anomaly labels against the ground-truth mask.",
+          "calls": [
+            "ValueError",
+            "f1_score",
+            "float",
+            "len",
+            "np.asarray",
+            "np.asarray(y_pred).ravel",
+            "np.asarray(y_scores).ravel",
+            "np.asarray(y_true).ravel",
+            "np.unique",
+            "precision_score",
+            "recall_score",
+            "roc_auc_score"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_metrics": "Takes y_true and y_pred binary arrays plus an optional y_scores array, flattens them via ravel, and raises ValueError if y_true and y_pred differ in length. It computes precision, recall, and f1 via sklearn metrics with zero_division=0.0, and if y_scores is provided and y_true has at least two unique classes, computes AUROC via roc_auc_score; otherwise auroc is hardcoded to 0.0. Returns a flat dic"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_metrics: y_scores is not length-checked against y_true/y_pred; if lengths differ, roc_auc_score will raise an uncontrolled error rather than the clean ValueError raised for y_true/y_pred mismatch.",
+          "compute_metrics: when y_scores is provided but y_true is single-class, auroc is silently set to 0.0; a caller cannot distinguish 'AUROC is 0.0 because the model is terrible' from 'AUROC is undefined'."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 4,
+      "failures": 6,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_TYPE_LEVELS",
+          "ENSEMBLE_SIZE",
+          "N_REPETITIONS",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "SUBSPACE_FRACTION_LEVELS",
+          "TIMESTEPS"
+        ],
+        "data_generator.py": [
+          "generate_dataset"
+        ],
+        "baseline_detector.py": [
+          "ZScoreDetector"
+        ],
+        "subspace_ensemble.py": [
+          "RandomSubspaceEnsemble"
+        ],
+        "evaluator.py": [
+          "compute_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "change_method -- FINAL_REVIEW: the reviewer of the whole thesis found that the work cannot support its claim as built: In experiment.py, the line `rse_det = RandomSubspaceEnsemble(subsample_fraction=subspace_fraction, ...)` uses the same `subspace_fraction` variable that controls the anomaly's chann"
+      ],
+      "parses": true,
+      "lines": 80,
+      "fingerprint": "e788ed31d2c6e9ac60281b2fc5fc806ec4ebe06fe8590ae2eae2453fc41106f3",
+      "imports": [
+        "import pandas as pd",
+        "import numpy as np",
+        "import parameters as _params",
+        "from collections import defaultdict",
+        "from data_generator import generate_dataset",
+        "from baseline_detector import ZScoreDetector",
+        "from subspace_ensemble import RandomSubspaceEnsemble",
+        "from evaluator import compute_metrics"
+      ],
+      "constants": [
+        "_N_REPETITIONS",
+        "_TIMESTEPS",
+        "_ENSEMBLE_SIZE",
+        "_SEEDS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Orchestrate the full experiment and write results.csv to the workspace root.",
+          "calls": [
+            "RandomSubspaceEnsemble",
+            "ZScoreDetector",
+            "aggregate_groups.items",
+            "aggregate_groups[method_name, metric_key].append",
+            "aggregate_records.append",
+            "aggregate_records.sort",
+            "at_factor_groups.items",
+            "at_factor_groups[method_name, metric_key, val].append",
+            "at_factor_records.append",
+            "at_factor_records.sort",
+            "compute_metrics",
+            "defaultdict"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments, returns None, and writes 'results.csv' to the current working directory. It iterates over the first N_REPETITIONS seeds, every anomaly type in ANOMALY_TYPE_LEVELS, and every subspace fraction in SUBSPACE_FRACTION_LEVELS; for each combination it generates data via generate_dataset, fits and scores both ZScoreDetector and RandomSubspaceEnsemble on the same train/test split, and c"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: RandomSubspaceEnsemble receives the same subspace_fraction value that controls the anomaly channel fraction passed to generate_dataset, conflating the experimental condition with the detector's internal hyperparameter; the plan's reviewer flagged this as invalidating the thesis claim",
+          "run_experiment: The planned interface specifies only aggregate rows (empty setting) and per-condition rows (semicolon-delimited full setting); the code additionally emits per-subspace_fraction-factor and per-anomaly_type-factor rows with partial setting strings not anticipated by the plan, which cou",
+          "run_experiment: per_condition_records use empty strings for std_dev and n_runs, producing mixed-type columns (float and empty string) in the CSV; callers reading the CSV with numeric parsing will encounter errors or need special handling.",
+          "run_experiment: zscore_threshold is read from _params.ZSCORE_THRESHOLD, which is not among the planned imports and not listed in the planned interface; this introduces an undeclared dependency that could silently change behaviour."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "LABELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 109,
+      "fingerprint": "ae34ad92e7846bc0be14d71895f7b564f55986b9a9dfb7c3c7acab2b500d9b67",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "from pathlib import Path",
+        "from parameters import LABELS"
+      ],
+      "constants": [
+        "_RESULTS_PATH",
+        "_FIGURES_DIR",
+        "_FIG_DPI",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_HEATMAP_FIGSIZE",
+        "_METRICS_ORDER"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read 'results.csv' from the workspace root and generate publication-quality figures saved into the 'figures/' directory.",
+          "calls": [
+            "FileNotFoundError",
+            "ValueError",
+            "_FIGURES_DIR.mkdir",
+            "_RESULTS_PATH.exists",
+            "_create_bar_charts",
+            "_create_heatmap",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_create_bar_charts",
+          "signature": "_create_bar_charts(df: pd.DataFrame) -> None",
+          "docstring": "Create bar charts comparing metrics between methods with error bars.",
+          "calls": [
+            "LABELS.get",
+            "ax.bar",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.spines['right'].set_visible",
+            "ax.spines['top'].set_visible",
+            "df['method'].unique",
+            "df['metric'].unique",
+            "enumerate",
+            "fig.savefig",
+            "float"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_create_heatmap",
+          "signature": "_create_heatmap(df: pd.DataFrame) -> None",
+          "docstring": "Create a grouped heatmap of F1 score by anomaly type and subspace fraction.",
+          "calls": [
+            "LABELS.get",
+            "_extract_setting",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "df['setting'].notna",
+            "df[(df['method'] == 'random_subspace') & (df['metric'] == 'f",
+            "fig.savefig",
+            "k.strip",
+            "pair.split",
+            "pivot.copy",
+            "plt.close",
+            "plt.subplots"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figures": "Takes no arguments. Checks that 'results.csv' exists in the workspace root, reads it with pandas, and raises FileNotFoundError or ValueError if it is missing or empty. Creates the 'figures/' directory (with parents) if needed, then delegates to _create_bar_charts and _create_heatmap, both passed the full DataFrame.",
+          "_create_bar_charts": "Takes a DataFrame with columns 'method', 'metric', and 'value'. For each metric in _METRICS_ORDER that appears in the data, it builds a subplot panel showing bar heights of per-method means with standard-deviation error bars; method labels are looked up from LABELS (falling back to underscore-replaced strings). Saves a single composite PNG ('bar_charts_metrics.png') at 150 DPI into the figures dir",
+          "_create_heatmap": "Takes a DataFrame and returns early unless a 'setting' column is present. Filters to rows where method is 'random_subspace' and metric is 'f1_score' with non-empty setting, then extracts 'anomaly_type' and 'subspace_fraction' key-value pairs from the semicolon-delimited setting string via a nested _extract_setting helper. Pivots the filtered values into a mean-F1 table indexed by anomaly_type and "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_create_heatmap: contains an undocumented nested function _extract_setting not listed in card.functions; the setting-string format (semicolon-delimited key=value pairs) is an implicit contract not enforced or validated.",
+          "_create_bar_charts: if available_metrics is empty the function returns without saving any file, silently producing no output rather than raising or warning.",
+          "_create_heatmap: multiple early-return branches (missing 'setting' column, empty filtered df, empty pivot) all silently produce no figure; a caller expecting output files cannot distinguish success from skipped-heatmap.",
+          "_create_bar_charts: uses std(ddof=1) for error bars; if there is only one repetition per method the standard deviation is set to 0.0 rather than flagged as unreliable."
+        ]
+      }
+    }
+  }
+}

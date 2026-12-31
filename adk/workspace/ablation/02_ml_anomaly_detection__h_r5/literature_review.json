@@ -1,0 +1,1141 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "A Non-Parametric Subspace Analysis Approach with Application to Anomaly Detection Ensembles",
+   "year": "2021",
+   "key": "bacher2021nonparametri",
+   "approach": "The paper addresses the problem of subspace analysis for anomaly detection ensembles in multi-dimensional datasets where anomalies may be occluded in small subsets of attributes. The authors propose Agglomerative Attribute Grouping (AAG), a non-parametric subspace analysis method that searches for subspaces composed of highly correlated attributes. The method introduces a novel multi-attribute measure (dMA) derived from information-theoretic measures over partitions, extending the Rokhlin distance to handle more than two attributes by combining conditional entropies and multivariate mutual information. AAG applies a variation of agglomerative clustering: it starts with single-attribute subspaces and iteratively merges pairs that minimize the normalized multi-attribute distance. A pruning mechanism based on Total Correlation (TC) prevents subspace growth from degrading quality. The set of subspaces is then fed into an ensemble anomaly detection pipeline where Minimum Volume Set (MV-Set) is trained on each subspace, and scores are aggregated via weighted majority voting using a validation set. The method requires no parameter tuning for subspace generation. Complexity is O(Np³ log p) in the worst case.",
+   "evaluated_on": "25 publicly available UCI datasets (ranging from 32 to 567,479 instances and 3 to 279 attributes). Compared against eight benchmark subspace analysis methods: Feature Bagging (FB), HiCS, ENCLUS, EWKM, AFG-k-means, CMI, 4S, and Isolation Forest. Evaluation uses F1-Score under three settings: (1) anomaly detection via Gaussian noise on subsets of attributes (percentages from 1% to 100%), (2) anomaly detection by merging classes, (3) novelty detection with previously unseen classes. Experiments repeated 20 times with random re-splitting. Statistical significance assessed via Friedman test with Iman-Davenport correction and Bonferroni-Dunn post-hoc tests. The anomaly detection algorithm (MV-Set) and aggregation procedure are held constant across all methods.",
+   "findings": [
+    {
+     "statement": "AAG significantly outperforms all eight benchmark subspace analysis methods across all three experimental settings (anomaly detection with noise, anomaly detection with merged classes, and novelty detection) according to both F1-Score and statistical significance tests.",
+     "quote": "in 18 out of the 25 datasets, AAG is included in the two best performing subspace analysis methods"
+    },
+    {
+     "statement": "AAG's performance advantage is greatest when anomalies are occluded in a small fraction of attributes (below roughly 30 percent), and becomes comparable to the best competitors when noise is spread across all attributes.",
+     "quote": "the proposed AAG method considerably outperforms the other methods when the fraction of perturbed attributes is lower than ~ 0.3"
+    },
+    {
+     "statement": "AAG is non-parametric for subspace generation, requiring no tuning of parameters such as number of subspaces or maximal subspace size, unlike all benchmark methods.",
+     "quote": "as a result of combining the agglomerative approach with the minimization of the suggested measure, AAG does not require any tuning of parameters"
+    },
+    {
+     "statement": "AAG generates fewer subspaces with fewer attributes on average compared to methods like HiCS, yet this advantage in compactness does not translate into faster runtime—AAG's training time is the highest or near-highest among all methods.",
+     "quote": "in none of the 25 studied cases, AAG’s runtime was the lowest one among the nine compared methods"
+    },
+    {
+     "statement": "The empirical runtime of AAG follows its theoretical complexity analysis of O(Np³ log p), confirming the scaling behavior with respect to dataset size and dimensionality.",
+     "quote": "one can see that the empirical runtime of AAG over the 25 datasets follows the theoretical results"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The multi-attribute measure is approximated using at most three attributes, and the agglomerative algorithm is greedy, so the method does not guarantee finding the optimal set of subspaces.",
+     "quote": "AAG searches for highly correlated subspaces, but it does not necessarily find the optimal set of subspaces",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The anomaly detection algorithm (MV-Set) and the score aggregation procedure are fixed across all subspace methods, so the comparison isolates only the subspace analysis contribution and does not evaluate the full pipeline with a better anomaly detector.",
+     "quote": "the only difference between the evaluation procedure of the various methods was the subspace analysis algorithm used",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "LENS: Learning an Ensemble of Normality Subspaces for Unsupervised Anomaly Detection",
+   "year": "2026",
+   "key": "kim2026lens",
+   "approach": "LENS addresses unsupervised anomaly detection (UAD) via a boosting-based ensemble of PCA latent spaces, aiming to capture normality missed by individual subspaces. Given an unlabeled dataset, LENS iteratively builds T weighted PCA models, each retaining a proportion r of variance. At each iteration, it computes a latent contribution score (the squared Mahalanobis distance in the latent space, normalized across data points) for every point. Two regulating techniques guide the boosting: (1) contribution-aware filtering, which removes the most dominant points (sorted by descending contribution score until a cumulative threshold is met) so they do not distort subsequent latent spaces, and (2) reliability-aware weighting, which measures the relative change in each point's contribution score across consecutive latent spaces and downweights points whose scores change substantially, retaining influence only for points whose contributions are consistent. Sampling weights are updated following AdaBoost.R2 logic, modulated by the square root of model confidence and multiplied by the reliability factor. The final anomaly score is the weighted sum of reconstruction errors across all models, where model weights derive from each model's confidence. A key contribution is lossless ensemble compression (LEC): Theorem 1 shows the entire ensemble scoring function collapses into a single quadratic form (C, q, s), making inference cost independent of ensemble size T and yielding an interpretable s",
+   "evaluated_on": "57 datasets from ADBench (47 tabular, 5 image, 5 text), using precomputed ResNet18 and BERT embeddings for image/text. Compared against 15 baselines in three categories: classical (kNN, LOF, MCD), ensemble (FeatureBagging, iForest, LODA, DIF, ADERH, RandNet, BAE), and dimensionality reduction (PCC, Robust PCA, VAE, REPEN, DDAE). Metrics are AUROC and AUPRC over five runs, with mean and standard deviation. Statistical significance tested via two-sided Wilcoxon signed-rank tests with Holm correction. Ablation study across the same 57 datasets. Efficiency measured on nine representative datasets averaged over three independent runs. Hyperparameter sensitivity analyzed on all four hyperparameters. No repetitions beyond the stated five runs; single hyperparameter setting used across all datasets.",
+   "findings": [
+    {
+     "statement": "LENS achieves the highest average AUROC and AUPRC among all 15 baselines across 57 datasets, with statistically significant outperformance over eight baselines in AUROC and five in AUPRC.",
+     "quote": "LENS achieved the highest average AUROC and AUPRC of 75.76% and 35.65%, respectively, with no variation across five runs"
+    },
+    {
+     "statement": "Both contribution-aware filtering and reliability-aware weighting are essential components: removing both causes a relative AUPRC drop exceeding the sum of their individual removals, indicating that they jointly enable effective boosting.",
+     "quote": "The resulting relative drop of 26.14% exceeds the sum of the relative drops caused by removing each component alone, indicating that the two components jointly contribute to the effectiveness of unsupervised boosting"
+    },
+    {
+     "statement": "LENS achieves substantially higher ensemble diversity than BAE and RandNet while also delivering higher detection performance, confirming that boosting guided by latent contribution produces more complementary subspaces than random diversity.",
+     "quote": "LENS recorded a substantially higher average diversity of 0.4296 compared to BAE and RandNet"
+    },
+    {
+     "statement": "The lossless ensemble compression reduces inference to a single quadratic function evaluation independent of ensemble size, with inference time remaining approximately constant regardless of the number of models.",
+     "quote": "inference with LEC remained at approximately 2.9 ms regardless of ensemble size, consistent with Theorem 3"
+    },
+    {
+     "statement": "LENS is deterministic across runs, as PCA is deterministic and no random subsampling of features or instances is involved, unlike ensemble baselines that depend on random initialization or feature selection.",
+     "quote": "LENS achieved the highest average AUROC and AUPRC of 75.76% and 35.65%, respectively, with no variation across five runs"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The PCA backbone restricts the method to capturing only linear normality, which the authors acknowledge limits applicability to strongly nonlinear anomaly patterns.",
+     "quote": "Although the ensemble captures complementary linear structures, the PCA backbone limits its ability to capture strongly nonlinear normality",
+     "said_by": "authors"
+    },
+    {
+     "statement": "A single set of hyperparameters is used across all 57 diverse datasets, with no per-dataset or per-domain tuning, which may favor datasets whose structure happens to align with those fixed settings.",
+     "quote": "The same hyperparameter settings were used for LENS across all datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No experiments are conducted on physiological or temporal multi-channel signals, so the claimed generality of LENS is not demonstrated on the sequential, correlated, channel-dependent data typical of real monitoring applications.",
+     "quote": "They span diverse domains, including the web",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1
+   ]
+  },
+  {
+   "title": "AD-NEV: A Scalable Multi-level Neuroevolution Framework for Multivariate Anomaly Detection",
+   "year": "2023",
+   "key": "pietron2023adnev",
+   "approach": "The paper addresses multivariate time-series anomaly detection by proposing AD-NEv, a multi-level neuroevolution framework that jointly optimizes feature subspaces, autoencoder architectures, and model weights without manual tuning. The process begins with data reduction (temporal downsampling and windowing of training data), followed by a genetic algorithm that evolves an optimal partition of input features into K subspaces, initialized via agglomerative clustering on feature correlations. For each subspace, a separate population of autoencoder models (composed of convolutional or fully connected encoder-decoder layers) is evolved independently, with crossover and mutation operating on the number of layers, channel sizes, and window length. A diversity-preserving selection mechanism uses a distance measure over model hyperparameters to maintain population variety and avoid local optima. The best model from each subspace then undergoes non-gradient fine-tuning: a genetic operator perturbs weight values and selects models that achieve zero false positives on the anomaly-free validation data. Finally, each fine-tuned autoencoder is thresholded to produce a binary prediction, and the ensemble combines these predictions via a crisp voting strategy (any model flagging an anomaly triggers an anomaly flag). The fitness during model evolution is the negated weighted reconstruction loss on a validation split; during fine-tuning it is the count of false positives on validation data.",
+   "evaluated_on": "Four widely adopted multivariate anomaly detection benchmark datasets: SWAT (water treatment), WADI (water distribution), MSL (Mars Science Laboratory rover), and SMAP (Soil Moisture Active Passive satellite). Training uses only normal (anomaly-free) data in a semi-supervised setting; testing contains both normal and anomalous data. Compared against 13 methods including USAD, NASA-LSTM, LSTM-AE, LSTM-VAE, TCN AE, BeatGAN, OCAN, DAGMM, OmniAnomaly, GNN, UAE, and CNN 1D. The primary metric is point-wise F1-score. No number of repeated runs or statistical tests of significance is reported; results appear to come from single executions with specified seeds/hyperparameters. Scalability experiments used 8 NVIDIA Tesla V100 GPUs.",
+   "findings": [
+    {
+     "statement": "AD-NEv achieves the best point-wise F1-score across all four benchmark datasets, outperforming a broad set of state-of-the-art deep learning anomaly detection methods.",
+     "quote": "Overall, it is noteworthy that the models extracted by AD-NEv achieve the best results across all datasets when compared with all the other methods"
+    },
+    {
+     "statement": "Each of the three optimization levels (subspace evolution, model evolution, non-gradient fine-tuning) contributes positively to the final detection performance, as demonstrated by ablation.",
+     "quote": "These results show that the introduced novelties, such as the independent population for each subspace, improve the results with all datasets"
+    },
+    {
+     "statement": "A diversity-preserving distance measure during model evolution improves convergence speed and final anomaly detection F1-score compared to standard selection without diversity.",
+     "quote": "introducing the distance function d_ F (F_ i ,F_ j ) ensuring diversity to the population during evolution improved not only the convergence, but also the anomaly detection performance"
+    },
+    {
+     "statement": "The framework produces an ensemble with K submodels (K much less than M, the number of features), substantially fewer than state-of-the-art ensemble methods that require one submodel per feature.",
+     "quote": "While the model in requires a number of submodels equal to the number of features, S=M, AD-NEv produces an ensemble model with K submodels working on K subspaces, K<<M"
+    },
+    {
+     "statement": "Increasing mutation probability in fine-tuning beyond an optimal point degrades both convergence speed and final F1-score, indicating sensitivity to this hyperparameter.",
+     "quote": "increasing the value of mutation probability p_ m from 2% (p_ m =0.02) to 5% (p_ m =0.05) resulted in a decrease of efficiency for the algorithm"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method requires extremely long execution times (up to 132 hours for a single dataset on 8 GPUs), making it impractical for many real-world applications or replication without substantial hardware.",
+     "quote": "the whole neuroevolution process, including the final training and evaluation, lasted the following execution times: SWAT – 74h; WADI – 131.8h; MSL – 18.8h; SMAP – 58.2h",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Results are reported from single runs without multiple repetitions or confidence intervals, so the variability and robustness of the reported F1-scores across different random seeds cannot be assessed.",
+     "quote": "Each population P_ G_ i is evolved independently from the others in order to find the best solution for each subspace G_ i by means of a genetic algorithm",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The crisp voting ensemble mechanism, though empirically found superior, is not theoretically justified and may be sensitive to the choice of per-model thresholds, which are tuned during fine-tuning on anomaly-free validation data only.",
+     "quote": "This voting mechanism was empirically determined and selected since it gives better results than standard approaches such as majority voting",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation is restricted to four specific benchmark datasets and does not include physiological or medical telemetry data, leaving the applicability to the thesis domain untested.",
+     "quote": "We selected relevant time series datasets, including the Secure Water Treatment Dataset (SWAT) , the Water Distribution dataset (WADI) , the Mars Science Laboratory Rover dataset (MSL), and the Soil Moisture Active Passive Satellite dataset (SMAP",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "SPINEX: Similarity-based Predictions with Explainable Neighbors Exploration for Anomaly and Outlier Detection",
+   "year": "2024",
+   "key": "naser2024spinex",
+   "approach": "SPINEX is an unsupervised anomaly detection algorithm designed for multivariate data that relies on similarity (distance) principles across feature subspaces. It begins by validating and converting input data into a DataFrame, then optionally applies scaling (standard, minmax, or robust). A key step is computing pairwise feature interactions (products of feature pairs), both linear and optionally nonlinear (via log or sqrt transforms), which augments the feature space to capture complex dependencies. For anomaly scoring, the algorithm computes the Euclidean (or configurable) distance from each data point to all others, optionally weighting features by their variance. The absolute deviation of each point's distance profile from the mean distance profile (baseline) is calculated per feature, and these contributions are summed to produce a single anomaly score per point. A threshold—selected from fixed percentile, statistical (mean + k·std), or adaptive quantile methods—classifies points whose scores exceed it as anomalies. The method also provides explainability by reporting per-feature contributions relative to baseline, showing which features drive each anomaly prediction. The algorithm has empirical complexity of O(n log n × d).",
+   "evaluated_on": "39 datasets total: 21 synthetic datasets (generated via a controlled function with varying mean shift, covariance scale, outlier fraction, number of features from 3 to 150, complexity levels 0–2, and sizes from 100 to 5040 samples) and 18 real datasets from domains including healthcare, finance, image, document, and forensic (sample sizes from 80 to 49,534; features from 5 to 259; anomaly fractions from 2% to 40%). Compared against 21 algorithms: ABOD, COF, COPOD, ECOD, Elliptic Envelope, Feature Bagging with KNN, GMM, HBOS, Isolation Forest, INNE, KDE, KNN, LODA, LMDD, LOF, MCD, OCSVM, QMCD, Robust Covariance, SOS, and SOD. Metrics: precision, recall, F1-score, and AUC-ROC. Ranking methodology: average ranks per metric across all datasets, then summed for overall ranking. All algorithms run in default settings. Number of repetitions is not stated.",
+   "findings": [
+    {
+     "statement": "SPINEX ranked first overall on the 21 synthetic datasets across all four metrics, outperforming the other 21 algorithms tested.",
+     "quote": "SPINEX was found to rank at the top of algorithms on the synthetic datasets and the 7th on the real datasets"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments were run in default settings with no mention of hyperparameter tuning or multiple repetitions, making it unclear whether the reported rankings are robust or sensitive to configuration.",
+     "quote": "All algorithms ran in default settings",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method does not inherently include feature selection mechanisms, which could limit its effectiveness when irrelevant features are present.",
+     "quote": "Does not inherently include feature selection mechanisms",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The complexity may degrade to quadratic for larger datasets, limiting scalability to very high-dimensional or large-sample settings.",
+     "quote": "possibly reaching a theoretical O(n2 × d) for datasets > n = 25000 × d = 1000",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not evaluate on any time-series or streaming data despite noting concept drift as an open challenge, and the adaptive quantile threshold method designed for streaming was underutilized.",
+     "quote": "What constitutes normal can evolve over time (a phenomenon known as concept drift",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Deep Isolation Forest for Anomaly Detection",
+   "year": "2022",
+   "key": "xu2022deep",
+   "approach": "The paper addresses anomaly detection with Isolation Forest (iForest), targeting two limitations: (i) failure to detect hard anomalies in high-dimensional or non-linear-separable data because iForest uses only axis-parallel cuts on individual features, and (ii) algorithmic bias producing artifact regions with spuriously low anomaly scores. The proposed Deep Isolation Forest (DIF) replaces the original feature space with a random representation ensemble: r casually initialised (untrained) neural networks map original data into r new d-dimensional spaces. Standard iForest-style axis-parallel splits are then applied to these representations, which correspond to non-linear partitions on subspaces in the original space. For efficiency, the Computation-Efficient Representation Ensemble (CERE) method computes all r representations simultaneously in a mini-batch via rank-one weight decompositions, avoiding sequential network feed-forwards. A Deviation-Enhanced Anomaly Scoring function (DEAS) augments the standard path-length score with the average deviation of feature values from split thresholds along each path, leveraging quantitative density information in the projected space. The final anomaly score averages DEAS over T = r × t isolation trees. The method is data-type agnostic: multi-layer perceptrons for tabular data, GIN for graphs, and dilated CNNs for time series. DIF is proven to be a strict generalisation of both iForest and EIF: setting the network to a single linear layer",
+   "evaluated_on": "Ten real-world tabular datasets (including UNSW-NB15 intrusion detection subsets, R8 text, Cover, Fraud, Pageblocks, Shuttle, Thrombin), four graph-level datasets from Tox21, and four time-series datasets from the UCR archive (Mars, Gait, ECG, ECG-w). Compared against iForest, EIF, PID, LeSiNN (isolation-based methods), and deep ensemble detectors (eRDP, eREPEN, eDSVDD, eRECON, eGLocalKD, eTranAD). Metrics are AUC-ROC and AUC-PR, with statistical significance tested via paired Wilcoxon signed rank test. Scalability tested on synthetic datasets varying dimensionality and size. Robustness tested under varying contamination ratios from 0% to 10%. Ablation studies isolate CERE and DEAS contributions. The paper does not specify the number of repetitions explicitly, though results report mean ± standard deviation, implying multiple runs.",
+   "findings": [
+    {
+     "statement": "DIF significantly outperforms iForest and all its extensions (EIF, PID, LeSiNN) on average AUC-PR across ten tabular datasets, achieving the best results on the majority of individual datasets.",
+     "quote": "DIF significantly outperforms isolation-based methods at the 99% confidence level"
+    },
+    {
+     "statement": "DIF, despite requiring no training or optimisation, outperforms ensembles of state-of-the-art deep anomaly detectors (eRDP, eREPEN, eDSVDD, eRECON) on tabular data while being approximately two orders of magnitude faster.",
+     "quote": "DIF does not involve any optimisation while these deep methods need to be properly trained using pre-defined objective functions"
+    },
+    {
+     "statement": "The deviation-enhanced scoring function (DEAS) provides a significant improvement in AUC-PR over the standard path-length scoring, confirming that leveraging quantitative deviation information improves anomaly assessment.",
+     "quote": "DIF significantly outperforms w/o DEAS at the 90% confidence interval and achieves approximate 11% AUC-PR improvement"
+    },
+    {
+     "statement": "Random (untrained) representations achieve better or comparable ensemble performance than representations optimised by methods like RDP, REPEN, DSVDD, or autoencoders, because random representations maintain higher diversity across ensemble members.",
+     "quote": "the random representation ensemble contributes to 5%, 5%, 7%, and 15% AUC-ROC improvement than RDP-DIF, REPEN-DIF, DSVDD-DIF, and RECON-DIF"
+    },
+    {
+     "statement": "On time-series data including ECG with wandering baseline, DIF successfully reduces false negatives on anomalous heartbeats where competing methods are misled by fluctuating trends.",
+     "quote": "DIF reduces the false negatives by successfully yielding significantly higher anomaly scores on anomalous heartbeats highlighted in golden yellow"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method uses only publicly available real-world benchmark datasets with pre-defined anomaly labels; there is no evaluation on synthetic data with controlled injected anomalies or on physiological telemetry data specifically, limiting direct transferability claims.",
+     "quote": "We employ a large collection of publicly available and commonly-used real-world datasets, including ten tabular datasets, four graph datasets, and four time-series datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The neural network architecture for the representation ensemble is not deeply analysed in terms of sensitivity to depth, width, or activation function choice, leaving the practical tuning of these parameters underexplored for the reader.",
+     "quote": "DIF uses 50 representations (r=50) and 6 isolation trees per representation (t=6), with 256 as subsampling size (n=256) for each iTree",
+     "said_by": "reader"
+    },
+    {
+     "statement": "On the PPAR graph dataset, DIF underperforms both EIF and standard iForest in AUC-ROC, indicating the method does not universally dominate in all data domains.",
+     "quote": "DIF is the best performer on three out of four datasets in both graph-level and time series anomaly detection tasks",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The statistical significance for the DEAS ablation is reported at the 90% confidence level rather than the more conventional 95%, and the AUC-ROC difference without DEAS is marginal (0.925 vs 0.920), suggesting the scoring enhancement primarily helps in precision-sensitive regimes rather than overal",
+     "quote": "DIF significantly outperforms w/o DEAS at the 90% confidence interval",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "title": "Improving Robustness on Seasonality-Heavy Multivariate Time Series Anomaly Detection",
+   "year": "2020",
+   "key": "khoshnevisan2020improving",
+   "approach": "The paper addresses anomaly detection in multivariate time series that exhibit heavy seasonality and training data contamination. The authors propose RSM-GAN, a Robust Seasonal Multivariate Generative Adversarial Network. The method first converts multivariate time series into image-like structures by computing pairwise correlation matrices (MCMs) across multiple window sizes, producing a multi-channel representation that captures inter-correlation between time series. The architecture follows an encoder-decoder-encoder structure built on a Wasserstein GAN with gradient penalty (WGAN-GP). The generator contains an autoencoder (encoder and decoder) that minimizes the reconstruction loss in input space, while a jointly trained additional encoder minimizes the latent reconstruction loss, improving robustness against training contamination. Each encoder stacks convolutional layers followed by convolutional-LSTM layers to capture spatial and temporal dependencies. A novel smoothed attention mechanism weights previous seasonal steps (e.g., daily, weekly) based on hidden-state similarity, with a binary holiday mask to suppress the effect of exceptional days. During prediction, the residual correlation matrix between original and reconstructed inputs is analyzed: 'broken tiles' (elements exceeding a threshold) are counted either globally or restricted to rows/columns with many broken tiles (contextb vs. contexth scoring). Root cause identification uses either the number of broken til",
+   "evaluated_on": "Synthetic sinusoidal-based multivariate time series (10 channels, 2 months at minute sampling, T=80,640) with injected anomalies of varying duration and intensity, and a real-world encryption-key dataset (7 channels, 4 months at minute sampling, T=156,465, with 4 expert-identified anomalies plus 5 injected). Baselines are OC-SVM, Isolation Forest, and MSCRED (a deep autoencoder model). Metrics include precision, recall, F1, FPR, NAB score, and root cause recall. Results are averaged over five independent runs. Multiple experimental settings vary contamination level (none to severe), seasonality complexity (random, daily, daily+weekly, weekly+monthly with holidays), and dataset (synthetic vs. real).",
+   "findings": [
+    {
+     "statement": "RSM-GAN achieves lower false positive rates and higher precision than classical baselines and a deep autoencoder model across all contamination levels on synthetic data, while maintaining competitive recall.",
+     "quote": "Results in Table 3 suggest that our proposed model outperforms all baseline models at all contamination levels for all metrics except of the recall"
+    },
+    {
+     "statement": "The proposed model is robust to increasing levels of training data contamination, whereas the MSCRED baseline degrades sharply as contamination increases.",
+     "quote": "the MSCRED performance drops drastically as the contamination level increases, due to the normal training data assumption and the encoder-decoder architecture"
+    },
+    {
+     "statement": "The smoothed attention mechanism allows RSM-GAN to maintain consistent performance as seasonal complexity increases, while baselines like MSCRED deteriorate with more complex seasonal patterns.",
+     "quote": "RSM-GAN shows consistent performance due to the attention adjustment strategy. All the other baseline models, especially MSCRED’s performance deteriorate with increased complexity of seasonal patterns"
+    },
+    {
+     "statement": "The model significantly improves precision over baselines on both real-world encryption-key data and synthetic data, as reported in the abstract.",
+     "quote": "shows increased resistance to training data contamination. We compare it with existing classical and deep-learning AD models, and show that this architecture is associated with the lowest false positive rate and improves precision by 30% and 16% in real-world and synthetic data"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The synthetic data is generated from sinusoidal signals, which may not capture the irregularities, noise, and non-stationarity present in real physiological telemetry, limiting the generalizability of the results.",
+     "quote": "We generate synthetic sinusoidal-based multivariate time-series with different seasonal period and contamination levels to evaluate our model comprehensively",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The real-world dataset contains only 7 time series and a small number of anomalies (4 expert-identified plus 5 injected), making the evaluation on real data narrow and potentially not representative of production-scale systems.",
+     "quote": "Our encryption-key dataset contains 7 time series generated from a project’s encryption process",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Despite reporting results averaged over five runs, no measures of variance or statistical significance are provided for any of the results, making it difficult to assess whether differences from baselines are reliable.",
+     "quote": "All the results are produced by an average over five independent runs",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "CLEANet: Robust and Efficient Anomaly Detection in Contaminated Multivariate Time Series",
+   "year": "2025",
+   "key": "zhang2025cleanet",
+   "approach": "The paper addresses anomaly detection in multivariate time series (MTS) under the challenge of contaminated training data (both salient anomalies and latent, subtle anomalies mixed into the presumably clean training set). The proposed CLEANet framework consists of two main components: a conjugate MLP autoencoder architecture and a Contamination-Resilient Training Framework (CRTF). The conjugate MLP encoder has two parallel sub-networks: a Time Encoder (TE) processing the original data matrix to capture temporal dependencies, and a Feature Encoder (FE) processing the transposed matrix to capture cross-feature (inter-metric) correlations at each timestamp. A single-layer perceptron decoder reconstructs the input from the concatenated latent representations, with a sigmoid normalization to [0,1]. The CRTF introduces an Adaptive Weighted Reconstruction Loss (AWRL): a contamination score is computed for each training sample based on its local consistency (average cosine similarity to k-nearest neighbors in the latent space) and local density; samples with higher contamination scores receive lower weights via a sigmoidal transformation, reducing their influence on the reconstruction loss. Additionally, the framework employs a clustering-based contrastive learning strategy: the FINCH hierarchical clustering algorithm clusters latent representations, then positive pairs are drawn from the same cluster and negative pairs from the most distant cluster within a minibatch. The total trai",
+   "evaluated_on": "Five public datasets: PSM (eBay server nodes, 26 features), SWaT (industrial water treatment, single entity), SMD (server monitoring, 28 machines with 38 metrics each), MSL and SMAP (NASA spacecraft, 27 and 55 entities respectively). Compared against 10 baselines: 8 deep learning methods (OmniAnomaly, USAD, InterFusion, Anomaly Transformer, DCdetector, TranAD, TFMAE, IMDiffusion) and 2 statistical methods (PCA, 1-NN). Evaluation metrics are Precision, Recall, and F1 score. The Point Adjust strategy is excluded from main experiments. For multi-entity datasets, each entity is trained and tested individually and results are averaged. The paper does not explicitly state the number of repetitions or report standard deviations across runs. Efficiency is measured on the PSM dataset only (inference time, parameters, memory, MACs). Ablation study is conducted across all five datasets. Parameter sensitivity is analyzed only on SWaT. The generalization experiment applies CRTF to USAD, OmniAnomaly, and TranAD on SWaT and PSM only.",
+   "findings": [
+    {
+     "statement": "CLEANet achieves the best average F1 score across all five benchmark datasets compared to ten baselines, with a notable improvement on the PSM dataset which has the most training-set contamination.",
+     "quote": "CLEANet significantly outperforms all baseline methods regarding F1 score across all benchmark datasets, achieving an average F1 score of 0.6110—an 8.89% improvement over the second-best method, USAD (0.5611"
+    },
+    {
+     "statement": "The conjugate MLP architecture, jointly modeling temporal and feature dimensions, is critical for performance; removing the time encoder causes the most dramatic F1 drop.",
+     "quote": "Conjugate MLP significantly improves MTS modeling, boosting F1 score by 10.49% over the Flattened MLP baseline. By jointly modeling temporal and feature dimensions, the conjugate MLP effectively captures multidimensional dependencies in MTS data"
+    },
+    {
+     "statement": "The adaptive weighted reconstruction loss contributes more to performance than the contrastive learning component, and the proposed clustering-based contrastive learning substantially outperforms a SimCLR-based alternative.",
+     "quote": "eliminating contrastive learning reduces the F1 score by an average of 0.0143, while replacing AWRL causes a more substantial decline of 0.0383, with the PSM dataset experiencing the most severe drop (0.0771"
+    },
+    {
+     "statement": "CLEANet is highly efficient: it achieves the fastest inference time, lowest parameter count, memory usage, and MACs among all compared methods on the PSM dataset.",
+     "quote": "With an inference time of just 0.428 seconds, CLEANet is 66% faster than the second-best method, TranAD (1.260 seconds), making it ideal for real-time anomaly detection"
+    },
+    {
+     "statement": "Integrating the CRTF into three existing architectures (USAD, OmniAnomaly, TranAD) yields consistent F1 improvements, demonstrating the generalizability of the contamination-resilient training strategy.",
+     "quote": "We observe consistent improvements across all models, with an average F1 score increase of 5.35%"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper does not report the number of experimental repetitions or any measure of variance (standard deviation, confidence intervals), making it impossible to assess whether the reported improvements are statistically significant or within run-to-run noise.",
+     "quote": "we split the original training set into a training set and a validation set in a 4:1 ratio, maintaining the integrity of the testing set",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper focuses on contamination in training data but does not address or compare against ensemble methods or random subspace approaches, which are directly relevant to the thesis topic of robust anomaly detection via ensembles.",
+     "quote": "Unsupervised MTS anomaly detection methods presume clean, anomaly-free training data to learn normal patterns",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The efficiency comparison is conducted on only one dataset (PSM), which limits the generality of the computational efficiency claims across different data regimes and model configurations.",
+     "quote": "Although tested on a single dataset, the results reflect the model’s generalizability, as computation speed and storage primarily depend on model size under a fixed data volume",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The contamination score relies on k-nearest neighbor similarity in the latent space and a threshold for the sigmoidal weight transformation, but the sensitivity to these choices (k, threshold) is not systematically analyzed; only window size, encoder layers, and hidden size are studied for parameter",
+     "quote": "CLEANet begins by calculating the Euclidean distance among samples and then identifies the neighbors of each sample and constructs an adjacency matrix",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Entropy Causal Graphs for Multivariate Time Series Anomaly Detection",
+   "year": "2023",
+   "key": "febrinanto2023entropy",
+   "approach": "The paper addresses multivariate time series anomaly detection where existing methods neglect causal relationships between variables. The proposed framework, CGAD, operates in three stages. First, causal graph generation uses transfer entropy—a measure of directed information flow between time series—to construct a weighted, directed adjacency matrix; transfer entropy is estimated via Kraskov's k-nearest-neighbour method implemented in the PyIF library, and a sampling process splits long series into chunks to manage computational cost. Second, weighted GNN forecasting combines a two-layer graph convolutional network (operating on the causal graph as edge-weighted adjacency matrix) with a temporal convolution module using causal convolutions with multiple filter sizes and a dilated inception layer, followed by a gating mechanism and skip connections; the model is trained with MSE loss to perform single-step-ahead forecasting. Third, median deviation scoring computes the forecasting error per node at each timestamp, standardizes it using a modified z-score based on median absolute deviation (robust to outliers), aggregates across nodes via a maximum function to obtain a collective anomaly score, and applies threshold detection via the peak-over-threshold strategy from extreme value theory.",
+   "evaluated_on": "Six real-world multivariate time series datasets: SWAT (51 sensors, water treatment), WADI (127 sensors, water distribution), SMAP (25 sensors, spacecraft telemetry), MSL (55 sensors, Mars rover telemetry), SMD (38 sensors, server machines), and PSM (25 sensors, eBay servers). Training sets contain only normal data; test sets contain anomalies ranging from about 5% to 28% of observations. Compared against twelve baselines: LSTM-NDT, DAGMM, OmniAnomaly, USAD, MAD-GAN, TranAD, DAEMON, MEMTO (non-graph-based), and MTAD-GAT, GDN, GTA, DVGCRN (graph-based). Metrics are point-wise F1, composite F1_c (event-wise recall with point-wise precision), and point-adjusted F1_PA. The model was run five times for consistency. Threshold selection uses peak-over-threshold with grid search.",
+   "findings": [
+    {
+     "statement": "CGAD achieves the best average performance across all six datasets on all three metrics, outperforming both non-graph and graph-based baselines by a substantial average margin.",
+     "quote": "CGAD significantly improved the detection scores over state-of-the-art methods with a 9% average improvement over all three different detection metrics"
+    },
+    {
+     "statement": "Ablation shows that removing the MAD-based z-score normalization causes the largest performance drop, indicating that robust anomaly scoring standardization is the most critical component.",
+     "quote": "The - Zscore version exhibits a 44.37% average decrease across all three F1 scores compared to the full CGAD model"
+    },
+    {
+     "statement": "Replacing the transfer-entropy causal graph with a fully connected graph degrades performance, confirming that causal structure contributes meaningful spatial information for anomaly detection.",
+     "quote": "Compared to - Caugraph version, the full CGAD model achieves a 17.06 % average improvement across all three F1 scores"
+    },
+    {
+     "statement": "The transfer-entropy-based graph produces flexible, arbitrary out-degree distributions across nodes, unlike top-k or fully connected approaches that enforce uniform degree, and enables visual interpretation of causal events between sensors.",
+     "quote": "The causal discovery uncovers only relevant relationships between time series data without restricting the graph structure to a predefined number of relations per node"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method relies entirely on real-world datasets with real anomaly labels and does not demonstrate performance on controlled synthetic data where anomaly type, location, and severity can be precisely manipulated, leaving robustness to different anomaly characteristics unclear.",
+     "quote": "The datasets are selected to represent multivariate time series anomaly detection scenarios constructed from multiple sensors capturing time series data",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The model is a deep learning framework requiring GPU training, which is significantly more complex and resource-intensive than the simple statistical detectors (e.g., z-score, MAD) commonly used as baselines in physiological monitoring, yet the paper does not address computational cost at inference ",
+     "quote": "The hardware used to run the experiment was AMD Ryzen 7 5800H @ 3.20 GHz with NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper acknowledges that distribution shifts in normal patterns or unseen patterns in training data could affect generalization, but provides no analysis or experiments addressing this limitation.",
+     "quote": "One such challenge is the presence of distribution shifts in normal patterns or the emergence of unseen patterns in the training data, which could affect the generalization capabilities of the framework",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The five-run repetition is mentioned but the paper does not report standard deviations, confidence intervals, or spread of results across runs, making it impossible to assess the stability of the reported performance.",
+     "quote": "We repeated our model with five runs to show consistency in performance",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    1
+   ]
+  },
+  {
+   "title": "Ymir: A Supervised Ensemble Framework for Multivariate Time Series Anomaly Detection",
+   "year": "2021",
+   "key": "zhao2021ymir",
+   "approach": "Ymir addresses anomaly detection in multivariate time series from industrial monitoring systems. The method has two parts: (1) an unsupervised representation module that applies k diverse anomaly detection models (statistical methods like MEDIFF and SHESD for periodic anomalies, moving average and Chebyshev for local anomalies, VAE and LSTM-AE for change-point anomalies, Isolation Forest and LOF for spatial anomalies, plus user-defined detectors) to each of the n time series, producing k decision-boundary outputs that are normalized to [0,1] and used as feature scores AS; (2) an anomaly detection module that, in the unsupervised setting, computes a weighted average of the feature scores and applies Extreme Studentized Deviate (ESD) to the weighted scores. In the supervised setting, a classifier (two Transformer modules plus a 1DCNN) takes both the raw multivariate time series and the feature scores as input, concatenates their embeddings, and outputs anomaly predictions. For the semi-supervised case, the unsupervised Result_base provides pseudo-labels above a confidence threshold th, which are partially overridden by a small set of user-provided labels; label smoothing is adjusted to the proportion of user labels. For online detection, the trained unsupervised feature extractors process new data and feed the classifier for real-time scoring.",
+   "evaluated_on": "Internal multivariate time series datasets from large monitoring systems at the authors' company, described as extracted from different industrial systems. No public dataset is used. No explicit dataset size is reported. No comparison with specific named baselines is provided; the paper only states it 'significantly outperforms the state-of-the-art unsupervised multivariate time series anomaly detection methods' without listing them. The metric reported is F1 score. No number of repetitions or variance information is given. Training data consists of 1.5 to 3 months of fully-labeled data.",
+   "findings": [
+    {
+     "statement": "The supervised ensemble framework achieves strong F1 scores across different internal industrial systems when provided with one-and-a-half to three months of labeled training data.",
+     "quote": "With the help of 1.5 to 3 months of fully-labeled training data, the supervised ensemble Ymir is able to achieve 0.65 to 0.97 best range F1 score on the internal datasets extracted from different systems in our company"
+    },
+    {
+     "statement": "Diverse unsupervised detectors capture different anomaly categories and their normalized decision boundaries serve as informative feature representations for a supervised classifier.",
+     "quote": "Ymir leverages the aforementioned unsupervised methods to extract rich and useful feature representations from the raw multivariate time series data, then combines the features and labels with a supervised classifier to do anomaly detection"
+    },
+    {
+     "statement": "Semi-supervised Ymir degrades in performance when user feedback labels become scarce, limiting its applicability in real-world scenarios with limited labeling.",
+     "quote": "However, it is often hard to continuously obtain the full labels in real-world scenarios, and the performance of semi-supervised Ymir will drop as the feedback labels become fewer"
+    },
+    {
+     "statement": "Unsupervised anomaly detection models alone produce false positives that do not align with system users' definitions of anomalies, motivating the supervised component.",
+     "quote": "the detection results obtained by the unsupervised anomaly detection models often do not meet the system users’ interests about anomalies"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All evaluation is conducted on private internal datasets from the authors' company, making it impossible to reproduce results or verify generalizability to other domains such as physiological telemetry.",
+     "quote": "We evaluated Ymir on internal multivariate time series datasets from large monitoring systems and achieved good anomaly detection performance",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper claims significant outperformance over state-of-the-art methods but does not name or quantify any specific baselines for comparison, leaving the claim unverifiable.",
+     "quote": "which significantly outperforms the state-of-the-art unsupervised multivariate time series anomaly detection methods",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The supervised approach requires months of labeled data, which is a strong assumption and may not be feasible in many practical settings including clinical or physiological monitoring where expert labels are expensive or unavailable.",
+     "quote": "With the help of 1.5 to 3 months of fully-labeled training data, the supervised ensemble Ymir is able to achieve 0.65 to 0.97 best range F1 score",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No variance, confidence intervals, or number of experimental repetitions is reported, so the stability of the results across runs cannot be assessed.",
+     "quote": "We evaluated Ymir on internal multivariate time series datasets from large monitoring systems and achieved good anomaly detection performance",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "TranAD: Deep Transformer Networks for Anomaly Detection in Multivariate Time Series Data",
+   "year": "2022",
+   "key": "tuli2022tranad",
+   "approach": "TranAD addresses multivariate time-series anomaly detection and diagnosis by combining a transformer-based encoder-decoder architecture with self-conditioning, adversarial training, and model-agnostic meta-learning (MAML). The input is a multivariate time series that is normalized and converted into sliding windows of length K paired with the full context sequence up to the current timestamp. The model consists of two transformer encoders and two decoders operating in two phases. In Phase 1, the input window and context sequence (with a zero focus score) are fed through the first encoder and window encoder, and both decoders produce reconstructions O1 and O2. The reconstruction loss from the first decoder becomes the focus score F. In Phase 2, F is concatenated with the input and the model is rerun; the second decoder now acts adversarially—it tries to distinguish between the input window and the first decoder's reconstruction, while the first decoder tries to produce a degenerate (zero) focus score by perfectly reconstructing the input. The training objective evolves: reconstruction loss is weighted heavily early on, and adversarial loss weight increases exponentially over training epochs (using gamma^n). At test time, the anomaly score is the reconstruction deviation (O1 minus input), and thresholds are set dynamically via Peak Over Threshold (POT) extreme value theory. MAML is applied at the end of each epoch to improve learning from limited data. The method supports both ",
+   "evaluated_on": "Seven publicly available datasets: NAB (univariate), UCR/HexagonML (univariate), MIT-BIH (MBA, multivariate ECG), SMAP (Mars rover telemetry, multivariate), MSL (Mars rover, multivariate, three non-trivial sequences), SWaT (water treatment plant, multivariate), WADI (extended water distribution, multivariate), SMD (server machine dataset, multivariate), and MSDS (multi-source distributed system, multivariate). Compared against ten baselines: MERLIN, LSTM-NDT, DAGMM, OmniAnomaly, MSCRED, MAD-GAN, USAD, MTAD-GAT, CAE-M, and GDN. Metrics include Precision, Recall, AUC (ROC), F1 score with full training data, and AUC*/F1* with 20% training data. Diagnosis is measured via HitRate@P% and NDCG@P%. Training times per epoch are also reported. Critical difference diagrams use the Wilcoxon pairwise signed-rank test (alpha=0.05). For limited-data evaluation, five sets of 20% training data are used and averaged. The paper does not report the number of random seeds or repetitions for the main (full-data) experiments.",
+   "findings": [
+    {
+     "statement": "TranAD outperforms all ten baselines in F1 score on most datasets, with the best average F1 across datasets, and achieves the highest statistical rank in critical difference analysis.",
+     "quote": "On average, the F1 score of the TranAD model is 0.8802 and F1* is 0.8012. TranAD outperforms the baselines (in terms of F1 score) for all datasets except MSL when we consider the complete dataset for model training"
+    },
+    {
+     "statement": "TranAD achieves significantly lower training times than all baseline methods, attributed to the transformer's parallelizable architecture instead of sequential recurrent processing.",
+     "quote": "The training time of TranAD is 75%-99% lower than those of the baseline methods. This clearly shows the advantage of having a transformer model with positional encoding to push the complete sequence as an input instead of sequentially inferring over local windows"
+    },
+    {
+     "statement": "Self-conditioning and adversarial training contribute meaningfully: removing self-conditioning drops average F1 by about 6%, and removing adversarial training drops it by about 5%, especially on datasets with mild anomalies.",
+     "quote": "When we remove the self-conditioning, the average drop in F1 scores is 6%, which shows that the focus score aids prediction performance"
+    },
+    {
+     "statement": "MAML has minimal effect on full-data F1 but yields a substantial improvement when training data is limited to 20%.",
+     "quote": "Not having the meta-learning in the model has little effect to the F1 scores ( !1%); however, it leads to a nearly 12% drop in F1* scores"
+    },
+    {
+     "statement": "For anomaly diagnosis (identifying which channels are anomalous), TranAD outperforms baselines, detecting up to roughly three-quarters of root causes for anomalies.",
+     "quote": "The table demonstrates that TranAD is able to detect 46.3%-75.3% root causes for anomalies"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The model underperforms specific baselines (GDN on MSL and MSDS, OmniAnomaly on WADI) indicating it does not universally dominate across all multivariate settings, particularly on very large-scale or noisy datasets.",
+     "quote": "For MSL, the GDN model has the highest F1 score (0.9591) and for the WADI dataset, OmniAnomaly has the highest F1* score (0.1017",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper relies on a small number of non-trivial sequences from some datasets (e.g., only three from MSL, four from SMD) which may not represent the full diversity of anomalies and could overstate generalization.",
+     "quote": "Similar to MSL, we use the non-trivial sequences in this dataset, specifically the traces named machine-1-1, 2-1, 3-2 and 3-7",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The main results with full training data do not report the number of repetitions or confidence intervals; only the limited-data (20%) setting explicitly averages over five random subsets.",
+     "quote": "We train on the five sets of 20% training data and report average results for statistical significance",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The model involves multiple interacting components (two-phase inference, adversarial loss with evolving weight, MAML, POT thresholding) whose hyperparameters (gamma, POT coefficients, window size) were tuned via grid search on the evaluation datasets, risking overfitting to these benchmarks.",
+     "quote": "We choose hyperparameters other than the window size using grid search. For POT parameters, coefficient =10^ -4 for all data sets",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "HIFI: Anomaly Detection for Multivariate Time Series with High-order Feature Interactions",
+   "year": "2021",
+   "key": "deng2021hifi",
+   "approach": "The paper addresses unsupervised anomaly detection in multivariate time series, where existing methods either ignore inter-variable correlations or fail to capture long-term temporal dependencies. HIFI adopts an encoder-decoder architecture composed of three modules. First, the multivariate feature interaction module projects original features into a hidden space via a learnable linear layer, then constructs a feature interaction graph using two independent embedding matrices whose similarity defines edge weights; a top-k sparsification step reduces the complete graph to a sparse one. This graph and hidden features are passed through a graph convolutional network (multiple rounds of normalized adjacency-weighted propagation with a residual parameter), and outputs from each convolution depth are concatenated and linearly transformed to yield high-order interaction features. Second, the attention-based time series modeling module applies multi-head scaled dot-product attention with sinusoidal positional encoding followed by nonlinear layers (two linear layers with ReLU), stacked into encoder and decoder, with layer normalization and residual connections. Third, the variational encoding module replaces the deterministic encoder output with a normal distribution parameterized by mean and log-variance linear layers, using the reparameterization trick to sample a single latent vector fed to the decoder. Training minimizes the sum of reconstruction error (L2 over the current window)",
+   "evaluated_on": "Three public real-world datasets: SMD (Server Machine Dataset), SMAP (Soil Moisture Active Passive satellite), and MSL (Mars Science Laboratory rover). Compared against four baselines: LSTM-NDT, EncDec-AD, OED-IF, and OmniAnomaly. Metrics are Precision, Recall, and F1-score, where the threshold is chosen to maximize F1 (F1_best). A point-adjust strategy is applied to the final prediction. Window size is set to 100. 30% of training data is used for validation. Training runs for 100 epochs with batch size 64 and Adam optimizer. The paper does not report multiple runs or confidence intervals; no number of repetitions is mentioned.",
+   "findings": [
+    {
+     "statement": "The multivariate feature interaction module contributes positively to detection performance, as removing it degrades results on the MSL and SMAP datasets.",
+     "quote": "w/o FI and w/o VE outperform w/o FI+VE, which proves the effectiveness of the multivariate feature interaction module and variational encoding module"
+    },
+    {
+     "statement": "The variational encoding module is particularly important for the SMAP dataset, where its removal causes a substantial drop in F1 score.",
+     "quote": "OmniAnomaly generally performs better than other baselines, which illustrates the variational encoding can improve the performance of anomaly detection"
+    },
+    {
+     "statement": "On the SMD dataset, all model variants and baselines perform similarly, suggesting that the complex inter-variable modeling does not help when temporal information alone is sufficient.",
+     "quote": "In the SMD dataset, the performance of each model is similar. This is because the time series information is sufficient to detect anomalies"
+    },
+    {
+     "statement": "The encoder-decoder architecture with attention is more effective than an encoder-only architecture for anomaly detection.",
+     "quote": "Comparing performance between w/o FI+VE and w/o FI+VE+EN, we can find that w/o FI+VE can get better performance, which shows the superiority of Encoder-Decoder model in anomaly detection"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper reports single-run results without multiple repetitions or measures of variability, making it unclear whether the reported improvements are stable or within noise.",
+     "quote": "We use Precision(Pre), Recall(Rec) and F1-score(F1) to evaluate the performance of HIFI and baselines",
+     "said_by": "reader"
+    },
+    {
+     "statement": "All experiments are conducted on server and satellite telemetry data, not on physiological or biomedical signals, so the generalizability of the approach to the thesis domain is not demonstrated.",
+     "quote": "We conduct experiments on three publicly available datasets, i.e. SMD (Server Machine Dataset) , SMAP (Soil Moisture Active Passive satellite) and MSL (Mars Science Laboratory rover",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The feature interaction graph is learned end-to-end without any prior structural knowledge, and its interpretability or correctness as a true correlation structure is not verified.",
+     "quote": "we construct the relation graph automatically in which each node represents a variable",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Hankel-structured Tensor Robust PCA for Multivariate Traffic Time Series Anomaly Detection",
+   "year": "2021",
+   "key": "wang2021hankelstruct",
+   "approach": "The paper addresses anomaly detection in multivariate spatiotemporal time series data (specifically traffic passenger flow), where a corrupted data matrix (locations × time) must be decomposed into a low-rank component (normal data) and a sparse component (anomalies). The key innovation is applying a temporal Hankelization operator to transform the 2D data matrix into a 3D Hankel-structured tensor via delay embedding, which captures both global low-rank structure and local temporal/periodic correlations that standard RPCA misses. The optimization problem minimizes a weighted sum of the tensor nuclear norm (TNN, a convex surrogate for tubal rank of the Hankel tensor) and the l1 norm of the sparse anomaly matrix. The problem is solved via the Alternating Direction Method of Multipliers (ADMM), iterating three updates: (1) update the low-rank tensor via tensor singular value thresholding (t-SVT), (2) update the sparse anomaly matrix via soft shrinkage, and (3) update the dual variable. An inverse Hankelization operation averages over the tensor slices to recover the matrix form. A variant (HT-RMC) extends the model to handle partially observed (missing) data by adding an imputation step. After obtaining the sparse matrix S, anomalies are identified as entries with large absolute values; in the real-world experiment, anomalies are further defined by thresholding the sparse matrix against a statistical criterion involving the mean and standard deviation of the flow across days.",
+   "evaluated_on": "Two datasets: (1) synthetic data with N=100 sensors, T=1200 time steps, rank R=4, 10% anomalous entries, Gaussian noise; compared against RPCA, RPCA-TV (Toeplitz regularizer), RPCA-P (periodic regularizer), and PRMF; metrics are MAE and RMSE on the sparse matrix estimate, averaged over 10 runs; (2) real-world Guangzhou metro boarding flow data for 159 stations over 20 weekdays (July 2017), 15-minute intervals, no ground-truth anomaly labels—evaluation is visual and based on a heuristic anomaly definition (Eq. 22). Only two stations (JNX and XMK) are shown in detail. The paper also tests the HT-RMC variant against PRMF under varying missing rates on synthetic data.",
+   "findings": [
+    {
+     "statement": "HT-RPCA achieves the lowest anomaly detection error (MAE and RMSE) on synthetic data compared to all four baselines, demonstrating that Hankel-structured tensor augmentation improves sparse anomaly recovery.",
+     "quote": "Thanks to the Hankel structure, the proposed HT-RPCA exhibits the minimal MAE and RMSE in sparse matrix estimation"
+    },
+    {
+     "statement": "Adding temporal regularizers (Toeplitz or periodic) to standard RPCA does not necessarily improve performance over vanilla RPCA on noisy synthetic data, suggesting that rigid functional forms for temporal correlation may be insufficient or harmful.",
+     "quote": "We also found that the vanilla RPCA model shows a slightly better performance than RPCA-TV and RPCA- with Toeplitz temporal constraint"
+    },
+    {
+     "statement": "HT-RPCA produces anomaly estimates with fewer spurious fluctuations and false alarms compared to RPCA and RPCA-TV on the real metro data, attributed to capturing periodic patterns via the Hankel tensor structure.",
+     "quote": "the proposed method can accurately detect anomalies with fewer false alarms. It is the advantage of incorporating temporal Hankel delay embedding structure to capture more correlations"
+    },
+    {
+     "statement": "The baseline methods (RPCA-TV, RPCA-P, PRMF) were given oracle knowledge of the true matrix rank, which is unavailable in practice, yet HT-RPCA still outperforms them.",
+     "quote": "we set the true rank (R=4) for RPCA-TV, RPCA- , and RPMF model to obtain the results. However, the matrix rank is usually prior knowledge in practice"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The real-world evaluation has no ground-truth anomaly labels, relies on a heuristic anomaly definition, and only reports results for two selected stations, making quantitative generalization claims impossible.",
+     "quote": "Due to the highly heterogeneous passenger flow data in the spatial and temporal dimensions, it is challenging to set a global anomaly standard and measure the effect of anomalies",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The synthetic experiment evaluates reconstruction error (MAE/RMSE of the sparse matrix) rather than standard detection metrics such as precision, recall, or F1-score, which are more directly relevant to anomaly detection tasks.",
+     "quote": "we use the mean absolute error (MAE) and root mean square error (RMSE) to assess the anomaly detection performance from full or partial observations",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method introduces a hyperparameter (Hankel delay embedding length) that must be set to the maximum periodicity of the data, which may not be known a priori and is not explored systematically.",
+     "quote": "The only important one is the balance parameter which has to be tuned for each specific application, while can be set to the maximum periodicity of the data",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The computational cost of performing tensor SVD at every ADMM iteration is acknowledged as prohibitive for large-scale data, yet no complexity analysis or scaling experiment is provided.",
+     "quote": "computing SVD in updating the tensor nuclear norm at each iteration causes the computational cost, in particular for large-scale data",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "A Deep Neural Network for Unsupervised Anomaly Detection and Diagnosis in Multivariate Time Series Data",
+   "year": "2018",
+   "key": "zhang2018deep",
+   "approach": "The paper addresses unsupervised anomaly detection and diagnosis (root cause identification, severity interpretation) in multivariate time series. The method, MSCRED, proceeds in four stages. First, for each time step, multi-scale signature matrices of size n×n (where n is the number of time series) are constructed via pairwise inner products of time series over windows of length w=10, 30, and 60, capturing inter-sensor correlations at multiple resolutions. Second, these signature matrices are concatenated into a 3D tensor and passed through a fully convolutional encoder (four convolutional layers with SELU activation) to encode spatial patterns. Third, an attention-based ConvLSTM (four layers, step length 5) models temporal dependencies across time steps, with a temporal attention mechanism that adaptively weights previous hidden states. Fourth, a deconvolutional decoder reconstructs the signature matrices, skipping connections concatenate encoder and decoder features at each level. The model is trained with reconstruction error (square loss) on anomaly-free data via Adam optimizer. At inference, anomalies are detected by thresholding the residual (difference between input and reconstructed) signature matrices; root causes are identified by ranking time series by the count of poorly reconstructed correlations in their corresponding rows/columns.",
+   "evaluated_on": "Two datasets: a synthetic dataset (30 time series, 20000 time steps, 5 injected anomalies with durations of 30/60/90) and a real power plant dataset (36 sensors, 23040 time steps, 5 anomalies). Baselines: OC-SVM, DAGMM, History Average, ARMA, and LSTM encoder-decoder, plus three MSCRED ablation variants. Metrics: Precision, Recall, F1 Score. Experiments repeated 5 times with averaged results reported. An additional experiment on a synthetic dataset with 10 anomalies and a large power plant dataset (920 sensors, 11 anomalies) are also reported.",
+   "findings": [
+    {
+     "statement": "MSCRED outperforms all baseline methods (classification, density estimation, and temporal prediction) on both the synthetic and power plant datasets, achieving the highest F1 scores across all settings.",
+     "quote": "MSCRED performs best on all settings. The improvements over the best baseline range from 13.3% to 30.0%"
+    },
+    {
+     "statement": "Temporal prediction models outperform classification and density estimation methods, and deep learning-based LSTM-ED surpasses ARMA, confirming that capturing temporal dependencies is essential for this task.",
+     "quote": "temporal prediction models perform better than classification and density estimation models, indicating both datasets have temporal dependency"
+    },
+    {
+     "statement": "Each component of MSCRED contributes to performance: increasing ConvLSTM layers improves results, and the attention mechanism provides further gains, as shown by ablation experiments.",
+     "quote": "by increasing the number of ConvLSTM layers, the performance of MSCRED improves"
+    },
+    {
+     "statement": "MSCRED is more robust to increasing input noise than ARMA and LSTM-ED baselines across noise levels.",
+     "quote": "MSCRED consistently outperforms ARMA and LSTM-ED when the scale of noise varies from 0.2 to 0.45"
+    },
+    {
+     "statement": "The multi-scale signature matrix design enables anomaly severity (duration) interpretation: the small-scale channel detects all anomaly durations, while the large-scale channel detects only long-duration anomalies.",
+     "quote": "MSCRED(S) is able to detect all types of anomalies and MSCRED(M) can detect both medium and long duration anomalies"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The datasets are very small in terms of number of time series (30 and 36), which limits the generality of the conclusions; the additional larger power plant experiment (920 sensors) is mentioned only briefly without detailed metrics.",
+     "quote": "We randomly generate 30 time series and each includes 20000 points",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method is a complex deep neural network with many hyperparameters (number of layers, kernel sizes, segment lengths, attention step length), making it difficult to reproduce and potentially less practical than simpler ensemble methods for deployment.",
+     "quote": "we use Scaled Exponential Linear Unit (SELU) as the activation function and 4 convolutional layers",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The model requires anomaly-free training data, which is a strong assumption in many real-world settings where the historical data may already contain undetected anomalies.",
+     "quote": "assuming that there exists no anomaly in the data, we aim to achieve two goals",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "RSM-GAN: A Convolutional Recurrent GAN for Anomaly Detection in Contaminated Seasonal Multivariate Time Series",
+   "year": "2019",
+   "key": "khoshnevisan2019rsmgan",
+   "approach": "The paper addresses anomaly detection in multivariate time series (MTS) with complex seasonality and contaminated training data. The method, called RSM-GAN, converts raw MTS into multi-channel correlation matrices (MCMs) that have an image-like structure: for multiple window sizes, pairwise correlations between time series are computed, producing channels of n×n matrices. The MCMs are fed into a convolutional-LSTM (convLSTM) based generator with an autoencoder structure (encoder-decoder-encoder), trained jointly with a discriminator using Wasserstein GAN with gradient penalty (WGAN-GP) and feature matching loss. An additional encoder is trained alongside the generator to improve robustness against training data contamination by enforcing similarity in latent space. A novel smoothed attention mechanism models multiple seasonality patterns by stacking seasonal steps from previous periods and weighting them via attention computed from hidden-state similarity; a binary holiday flag zeroes out attention weights during holidays. After training, anomaly scores are assigned by thresholding elements of the residual contextual matrix (rows/columns with many large errors indicate anomalies), using a proposed 'contexth' scoring method that only counts broken tiles in rows/columns exceeding a threshold. Root cause identification uses the number of broken tiles or weighted/absolute errors per time series, with an elbow method to determine the number of root causes. The model is implemented",
+   "evaluated_on": "Synthetic MTS data: 10 time series with two months of minute-sampled data (T=80,640), with sinusoidal seasonality, injected anomalies of varying duration and intensity. A real-world encryption key dataset with 7 time series over four months (T=156,465), with anomalies labeled by a security expert. Compared against OC-SVM, Isolation Forest, and MSCRED. Metrics include precision, recall, F1, FPR, NAB score, and root cause recall. Synthetic data results are averaged over five runs. No mention of confidence intervals or statistical tests for variance across runs.",
+   "findings": [
+    {
+     "statement": "RSM-GAN consistently outperforms all baseline models across contamination levels, seasonality settings, and datasets, achieving the best precision and NAB scores, though not always the best recall.",
+     "quote": "RSM-GAN consistently outperforms all the baseline models in terms of detection and root cause identification recall for both the encryption key and the synthetic dataset"
+    },
+    {
+     "statement": "The proposed contamination-robust architecture maintains performance under increasing training contamination while the MSCRED baseline degrades significantly.",
+     "quote": "the MSCRED performance drops drastically as the contamination level increases. This is because the encoder-decoder structure of this model cannot handle high levels of contamination while training"
+    },
+    {
+     "statement": "The smoothed attention mechanism for seasonality modeling prevents the severe precision degradation seen in baseline models when seasonal patterns are added.",
+     "quote": "All the other baseline models, especially MSCRED’s performance deteriorated with increased complexity of the seasonal patterns. Precision is the main metric that drops drastically for the baseline models as we add more seasonality"
+    },
+    {
+     "statement": "The proposed contexth scoring method outperforms alternative anomaly scoring approaches in precision and NAB score.",
+     "quote": "our proposed contexth method results in more precise predictions and has the highest NAB score"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The real-world dataset is limited to a single domain (encryption key usage) with only seven time series and four months of data, constraining generalization claims.",
+     "quote": "Our encryption-key dataset contains 7 time series generated from a project’s encryption process",
+     "said_by": "reader"
+    },
+    {
+     "statement": "While synthetic results are averaged over five runs, no variance, standard deviation, or confidence intervals are reported for any metric across runs.",
+     "quote": "All the results on synthetic data are produced by an average over five runs",
+     "said_by": "reader"
+    },
+    {
+     "statement": "RSM-GAN does not always achieve the best recall among compared methods, which the paper acknowledges but does not deeply analyze or mitigate.",
+     "quote": "our proposed model outperforms all baseline models at all contamination levels for all metrics except of the recall",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The synthetic anomaly injection uses fixed random ranges for duration and number of root causes, which may not represent real anomaly diversity.",
+     "quote": "we shock time series with a random duration ([5,60] minutes), direction, and number of root causes ([2,6",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Causality-Aware Contrastive Learning for Robust Multivariate Time-Series Anomaly Detection",
+   "year": "2025",
+   "key": "kim2025causalityawa",
+   "approach": "The paper addresses multivariate time-series anomaly detection (MTSAD) by incorporating inter-variable causal relationships into contrastive learning. The method proceeds in four stages. First, a forecasting-based causal discovery model (CUTS+) is trained on normal data to learn a causality matrix A encoding Granger-causal relationships among variables and prediction functions for each variable. Second, two data augmentation strategies are employed: the Causality-Preserving Augmentor (CPA) adds small Gaussian noise to randomly selected causing variables and uses the learned forecasting model to predict and replace the values of affected variables, generating new samples that respect the original causal structure; the Causality-Disturbing Augmentor (CDA) performs depth-first search over the causal graph from a random set of causing variables to extract subgraphs of varying sizes and injects random perturbations into those variables, breaking causal relationships to simulate anomalies. Third, contrastive learning trains an encoder: CPA-generated samples from both original and augmented data form positives, while CDA-generated samples form negatives. A novel Similarity-filtered One-class Contrastive Loss (SOC) is introduced, which filters out low-similarity positive samples via a cosine-similarity threshold that increases linearly during training, encouraging the encoder to first cluster semantically similar samples and progressively incorporate more diverse patterns. Finally, a",
+   "evaluated_on": "Five real-world datasets (SWaT, WADI, PSM, SMD, MSL) and two synthetic datasets (VAR, Lorenz96) with injected point, contextual, trend, and collective anomalies. Compared against three reconstruction-based baselines (AnomalyTransformer, TimesNet, USAD) and five contrastive learning baselines (SimCLR, SSD, CSI, CTAD, CARLA). Metrics are AUROC, AUPRC, and F1. Results are averaged over three random seeds. Ablation studies test each component, and robustness is evaluated across hyperparameters (temperature, batch size), encoder architectures (LSTM, GRU, iTransformer), and causal discovery models (NGC, CUTS, CUTS+).",
+   "findings": [
+    {
+     "statement": "CAROTS consistently achieves the best or near-best detection performance across all real-world datasets and most metrics, outperforming both reconstruction-based and contrastive learning baselines.",
+     "quote": "CAROTS consistently achieves the highest detection scores in nearly all metrics and datasets, while CAROTS† comes in a close second"
+    },
+    {
+     "statement": "On synthetic datasets with explicit causal relationships, CAROTS significantly outperforms all baselines, especially on the most difficult anomaly types where competing methods fail entirely.",
+     "quote": "CAROTS successfully detects even the most difficult synthetic anomalies, which other baselines all fail to identify; the remarkable improvement in AUROC up to 50% verifies that the integration of causal knowledge endows CAROTS with the ability to reliably detect anomalies"
+    },
+    {
+     "statement": "Ablation studies confirm that each component contributes meaningfully: removing CPA degrades precision, removing similarity filtering drops AUROC substantially, and the contrastive learning anomaly score is the primary signal.",
+     "quote": "Without CPA, AUPRC noticeably drops from 0.764 to 0.721 and the F1 score declines from 0.792 to 0.775, which implies that observing augmented normal variations during training was crucial in CAROTS"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "Only three random seeds are used for reporting results, which is insufficient to establish statistical significance or understand the variance of the method across runs.",
+     "quote": "We report the average value for each metric obtained over three random seeds",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method involves multiple components (causal discovery, two augmentors, contrastive learning with SOC, ensemble scoring), making it substantially more complex than simpler baselines and potentially harder to deploy in real-time clinical settings.",
+     "quote": "CAROTS first extracts the causal relationships among normal multivariate time-series by leveraging a forecasting-based causal discovery model",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "ARTA: Adversarial-Robust Multivariate Time--Series Anomaly Detection via Sparsity-Constrained Perturbations",
+   "year": "2026",
+   "key": "hojjati2026arta",
+   "approach": "The paper addresses the problem of multivariate time-series anomaly detection (TSAD) under noisy and corrupted conditions, arguing that existing deep detectors are brittle to localized input perturbations. The proposed method, ARTA, couples two components trained jointly in a min-max game: an anomaly detector (instantiated as an LSTM-based autoencoder producing point-wise reconstruction-error scores) and a sparsity-constrained temporal mask generator (an LSTM producing a real-valued mask over the time dimension). The generator identifies minimal temporal regions whose perturbation maximally increases the detector's anomaly score, enforced via an L1 sparsity penalty on the mask. The detector is trained to minimize reconstruction error on both clean and masked inputs, encouraging invariance to structured perturbations. The perturbation model replaces masked regions with a per-sensor temporal mean (baseline-aware masking) to avoid distributional artifacts. Training proceeds in two phases: warm-up of the detector, then alternating SGD updates of generator and detector. At inference, only the detector is used; the generator is a training-time adversary. Theoretical analysis provides Lipschitz-based bounds showing sparser masks constrain anomaly score variability. The primary evaluation metric is VUS-PR on the TSB-AD benchmark of 10 multivariate datasets.",
+   "evaluated_on": "Evaluated on the TSB-AD benchmark comprising multiple curated multivariate time-series anomaly detection datasets (at least 10, including CATSv2, Daphnet, Exathlon, GECCO, LTDB, MITDB, OPP, PSM). Compared against a wide range of baselines: classical methods (PCA, OCSVM, KNN, LOF, IForest, HBOS, CBLOF, RobustPCA), deep methods (AutoEncoder, LSTMAD, DeepAnT, Donut, MCD), and state-of-the-art (TSPulse, FOLD, OmniAnomaly). Primary metric is VUS-PR; supplementary metrics include F1, AUC-PR, AUC-ROC, and VUS-ROC. Robustness evaluated via additive salt-and-pepper noise, colored noise, and Gaussian noise at test time on 3 datasets (GECCO, LTDB, SMD), averaged over five runs. Ablation studies examine generator removal, adversarial training removal, sparsity penalty removal, scoring strategies, and backbone architectures (LSTM, CNN, Transformer, FC).",
+   "findings": [
+    {
+     "statement": "ARTA achieves the highest VUS-PR across most datasets in the TSB-AD benchmark, outperforming both classical and deep learning baselines in anomaly detection accuracy.",
+     "quote": "We observe that ARTA tops the performance chart in 7 out of 10 datasets and comes second in the remaining three"
+    },
+    {
+     "statement": "ARTA exhibits significantly slower performance degradation under salt-and-pepper and colored noise compared to baselines, demonstrating robustness to structured input corruptions at test time.",
+     "quote": "We observe that ARTA exhibits significantly slower performance degradation compared to the other baselines"
+    },
+    {
+     "statement": "Ablation studies show that removing the generator, adversarial training, or sparsity penalty each degrades performance, confirming that all components contribute to the method's effectiveness.",
+     "quote": "removing the generator results in substantial performance degradation across most datasets"
+    },
+    {
+     "statement": "The framework is robust to backbone architecture choices, with LSTM performing best but CNN and Transformer remaining competitive, indicating gains stem from the adversarial training principle rather than architecture.",
+     "quote": "the gains from adversarial training and learned masking are robust and not tied to a specific backbone or detector formulation"
+    },
+    {
+     "statement": "Baseline-aware masking consistently outperforms hard masking (zeroing), as it preserves signal structure and prevents the detector from exploiting distributional artifacts.",
+     "quote": "Incorporating a baseline consistently improves performance across all benchmarks"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The robustness evaluation covers only three of the benchmark datasets, limiting generalizability of the robustness claims to the full set of scenarios in TSB-AD.",
+     "quote": "we compare its performance against three baselines from previous experiments on three TSB–AD datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The theoretical stability analysis relies on a Lipschitz continuity assumption enforced via spectral normalization, which may not hold for all practical architectures and does not provide global robustness guarantees.",
+     "quote": "this stability result is conditional on the detector exhibiting bounded sensitivity",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The mask generator's output is not used at inference time for scoring in most cases, making it unclear whether its interpretability claims extend beyond qualitative visualization without quantitative grounding.",
+     "quote": "the adversarial masks learned by ARTA provide model–faithful explanations, offering insight into where and why the detector reacts strongly, without being conflated with the scoring mechanisms",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The method is evaluated exclusively on the TSB-AD benchmark with LSTM backbones for the main results, and no experiments are conducted on physiological telemetry or healthcare-specific data despite motivating examples from those domains.",
+     "quote": "Multivariate time–series anomaly detection (TSAD) is the foundation of safety–critical monitoring systems in domains such as transportation and healthcare",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "ImDiffusion: Imputed Diffusion Models for Multivariate Time Series Anomaly Detection",
+   "year": "2023",
+   "key": "chen2023imdiffusion",
+   "approach": "The paper addresses anomaly detection in multivariate time series (MTS) data, where the goal is to label each timestamp as normal or anomalous. The core idea replaces traditional reconstruction or forecasting with time series imputation: a grating masking strategy is applied to the input, alternately masking even and odd time windows, and an unconditional diffusion model imputes the missing values using the surrounding (unmasked) data as context. The unconditional diffusion model is used instead of a conditional one so that anomalous unmasked values are not directly revealed, which would blur the decision boundary between normal and abnormal imputation errors. The denoising model is an ImTransformer, a hierarchical architecture with stacked residual blocks containing separate temporal and spatial transformer layers that capture temporal dependencies and inter-metric correlations respectively. Training follows standard DDPM: the model learns to predict the noise added during the forward diffusion process, conditioned on the mask index and the forward noise from unmasked regions. During inference, the diffusion model progressively denoises the masked regions over T steps, and prediction errors are computed at each step. Rather than using only the final denoised output, ImDiffusion employs a voting ensemble: at each sampled denoising step (every 3 steps from the last 30), an anomaly label is assigned by thresholding the imputation error against a dynamically adjusted percentile,",
+   "evaluated_on": "Six public MTS anomaly detection benchmarks: SMD, PSM, MSL, SMAP, SWaT, and GCP. Compared against 10 baselines: Isolation Forest, BeatGAN, LSTM-AD, InterFusion, OmniAnomaly, GDN, MAD-GAN, MTAD-GAT, MSCRED, and TranAD. Metrics: precision, recall, F1 score, R-AUC-PR (range-based area under precision-recall curve), and ADD (Average Detection Delay). Results are averaged over 6 independent runs with F1 standard deviation reported. Additionally evaluated in a 4-month production deployment at Microsoft against a legacy deep learning detector.",
+   "findings": [
+    {
+     "statement": "ImDiffusion achieves the highest average F1 score and lowest standard deviation across all six benchmark datasets, outperforming all ten baselines in overall detection accuracy and robustness.",
+     "quote": "ImDiffusion overall demonstrates exceptional performance in terms of all evaluation metrics, namely precision (92.98%), recall (93.01%), and F1 score (92.84%) and R-AUC-PR (29.86%"
+    },
+    {
+     "statement": "The imputation-based approach consistently produces lower prediction error than both forecasting and reconstruction approaches, leading to better anomaly detection performance.",
+     "quote": "the imputation approach consistently exhibits the lowest predicted error across all datasets, significantly outperforming the forecasting and reconstruction approaches"
+    },
+    {
+     "statement": "The ensemble voting mechanism over multiple denoising steps improves both accuracy and timeliness compared to relying on the final denoised output alone.",
+     "quote": "ImDiffusion on average achieves a 0.73% higher F1 score, 6.06% higher R-AUC-PR and a lower 35.8% ADD compared to the non-ensembling approaches"
+    },
+    {
+     "statement": "The unconditional diffusion design amplifies the error gap between normal and abnormal data points, creating a clearer decision boundary for thresholding compared to the conditional variant.",
+     "quote": "the unconditional approach generally yields higher overall predicted error. This aligns with our expectations"
+    },
+    {
+     "statement": "In production deployment at Microsoft, ImDiffusion improved detection F1 score, reduced detection delay, and enhanced system reliability compared to the legacy detector over a four-month period.",
+     "quote": "ImDiffusion exhibits a performance improvement of 11.4% in terms of F1 score, 14.4% improvement in terms of R-AUC-PR, and 30.2% reduction on ADD"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method exhibits overfitting on certain datasets (SWaT and SMAP), leading to reduced precision due to inflated errors on normal data and a fixed threshold that produces more false anomalies.",
+     "quote": "we observe a notable reduction in precision for ImDiffusion compared to several baselines. This can be attributed to a slight overfitting exhibited by ImDiffusion on these specific datasets",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The detection thresholds are largely fixed (0.02 for most datasets) and dataset-dependent, requiring manual tuning; the paper acknowledges this limitation and defers dynamic thresholding to future work.",
+     "quote": "a fixed value of 0.02 is employed for the other datasets. The voting threshold is dataset-dependent and is specified in the provided code link",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Despite low F1 standard deviation, the method requires computationally expensive iterative denoising over many steps for inference, which may limit applicability in resource-constrained or high-frequency monitoring scenarios.",
+     "quote": "diffusion models require sampling at every denoising step, introducing randomness, the F1-std (0.0083) calculated from 6 independent runs remains relatively small",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The production evaluation compares against an unnamed legacy detector rather than a reproducible baseline, making it difficult to verify the claimed improvements or generalize beyond the specific Microsoft system.",
+     "quote": "We compared the results obtained by ImDiffusion with a legacy deep learning-based MTS anomaly detector, which has been in operation for years",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    1
+   ]
+  },
+  {
+   "title": "Scale-Robust and Global-Aware Representation Learning for Multivariate Time Series Anomaly Detection",
+   "year": "2026",
+   "key": "lee2026scalerobust",
+   "approach": "The paper addresses two challenges in multivariate time series anomaly detection: learning representations robust to different temporal scales (C1) and capturing inter-series dependencies beyond local windows (C2). The proposed method, STAGER, is a forecasting-based model trained unsupervised on normal data. The scale-robust temporal encoder first generates multi-scale versions of each series via moving averages at different window sizes, concatenates multi-scale observations per timestamp into a feature vector, and processes them through a temporal directed acyclic graph (DAG) using a multi-layer GCN where edges only propagate information forward in time, ensuring chronological order is preserved. The global-aware relational encoder assigns each series a learnable global embedding derived from a fixed random seed vector passed through a shared MLP; these embeddings are fused with the temporal representations via Feature-wise Linear Modulation (FiLM), producing scaling and bias vectors that modulate the temporal features. A complete inter-series graph is then constructed with these globally enhanced representations as node features, and a Graph Attention Network (GAT) models inter-series dependencies. An MLP prediction head forecasts the next observation, and training minimizes MSE forecasting loss plus two auxiliary losses: a cross-entropy series classification loss encouraging each embedding to encode series identity, and a distance-based regularization loss maximizing pair",
+   "evaluated_on": "Three real-world industrial control system (ICS) datasets: SWaT (51 series, ~47k train / ~45k test, 12.14% anomaly), WADI (127 series, ~76k train / ~17k test, 5.77% anomaly), and HAI (86 series, ~100k train / ~36k test, 3.32% anomaly), all downsampled to 10-second resolution. Nine baselines: kNN, OCSVM, DeepSVDD, USAD, TSMixer, AnomalyTransformer, FuSAGNet, MtsCID, MSHTrans. Metrics: conventional precision/recall/F1, point-adjusted P/R/F1, and enhanced time-series aware (eTa) P/R/F1, with threshold maximizing eTaF1 under FPR constraint of 0.002. Results are averaged over five random seeds.",
+   "findings": [
+    {
+     "statement": "STAGER achieves the best average rank across all three datasets and all three evaluation metric families, outperforming nine competing methods on 24 out of 27 dataset-metric pairs.",
+     "quote": "STAGER achieves the best average rank of 1.11 across F1, PA-F1, and eTaF1, outperforming all nine baselines"
+    },
+    {
+     "statement": "The global-aware relational encoder with series-level global embeddings is the most critical component; removing it causes the largest performance drops, especially on WADI.",
+     "quote": "Removing global embeddings substantially reduces detection performance, particularly on SWaT and WADI, where eTaF1 decreases from 71.45 to 55.10 and from 79.44 to 45.74, respectively"
+    },
+    {
+     "statement": "Both auxiliary objectives (series classification and distance-based regularization) contribute complementarily; removing either degrades performance, and the regularization objective is particularly important.",
+     "quote": "STAGER w/o Reg. achieves lower eTaF1 than w/o Both across all three datasets"
+    },
+    {
+     "statement": "Multi-scale representations and the temporal DAG structure each provide measurable improvements, though their relative contributions vary by dataset.",
+     "quote": "The temporal DAG contributes more substantially on SWaT and WADI, whereas multi-scale representation learning has a greater impact on HAI"
+    },
+    {
+     "statement": "STAGER achieves a favorable trade-off between detection performance and inference time, with the highest F1 and eTaF1 while maintaining low inference time compared to competing neural methods.",
+     "quote": "STAGER achieves a favorable balance between detection performance and inference efficiency across all three datasets, attaining the highest F1 and eTaF1 scores while maintaining low inference time"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The global embeddings are fixed during inference and cannot adapt to evolving or shifting series characteristics, limiting applicability in non-stationary environments.",
+     "quote": "the learned global profiles provide consistent series-level information across input windows, they remain fixed during inference and may not fully capture evolving series characteristics under distribution shifts",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The complete inter-series graph scales quadratically with the number of series, which may be prohibitive for high-dimensional multivariate systems.",
+     "quote": "the complete inter-series graph may incur increasing computational overhead as the number of series grows, particularly in high-dimensional multivariate time series",
+     "said_by": "authors"
+    },
+    {
+     "statement": "All experiments use industrial control system datasets only; the method has not been validated on physiological telemetry or medical time series, which have different noise characteristics and anomaly patterns.",
+     "quote": "We evaluate STAGER on three real-world industrial control system (ICS) datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation relies on a single FPR constraint and threshold optimization strategy; alternative operating points or FPR settings could change the relative ranking of methods.",
+     "quote": "we select the threshold that maximizes the eTaF1 score with a false positive rate (FPR) constraint of 0.002",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "A Robust Autoencoder Ensemble-Based Approach for Anomaly Detection in Text",
+   "year": "2024",
+   "key": "pantin2024robust",
+   "approach": "The paper addresses anomaly detection in text, where a document from one topic appears in a corpus of another topic. The authors distinguish two anomaly types—independent (anomaly from an unrelated parent topic) and contextual (anomaly from a sibling topic sharing the same parent)—and propose a contamination algorithm called TAC (Textual Anomaly Contamination) that synthetically injects both kinds into existing text classification corpora. The detection model, RoSAE (Robust Subspace Local Recovery Autoencoder Ensemble), consists of multiple base autoencoders (RLAE), each of which: (1) encodes a text document (via a frozen RoBERTa sentence transformer embedding) into a latent space; (2) applies a Robust Subspace Recovery (RSR) layer—a linear projection trained to map inliers near their original positions while pushing outliers away, using an l2,p-norm loss with orthogonality regularization; (3) adds a Locally Linear Embedding (LNE) loss term to preserve local manifold geometry in the latent space, mitigating entanglement and manifold collapse. Each base autoencoder has random connections pruned at a rate drawn from [0.2, 0.5] to increase ensemble diversity. At inference, each base detector produces a reconstruction error, which is normalized by the standard deviation of one unit, and the ensemble aggregates scores by taking the median across all base detectors. Training is performed on a contaminated corpus containing both inliers and anomalies.",
+   "evaluated_on": "Eight text classification corpora: 20 Newsgroups, Reuters-21578, DBpedia 14, Web of Science, Enron, SMS Spam, IMDB, and SST2, all contaminated with TAC at rates of 0.10 (main table) and 0.05 (robustness study with reduced training size). Compared against OCSVM, RSRAE, RandNet (autoencoder ensemble), CVDD, and FATE (few-shot anomaly-aware). Metrics are AUC-ROC and Average Precision. Results are averaged over 10 runs. The paper does not report statistical significance tests or confidence intervals beyond box-plot visualizations of variance in Figures 3–4.",
+   "findings": [
+    {
+     "statement": "RoSAE outperforms all baselines on contextual anomaly detection, achieving substantially higher Average Precision on average across datasets compared to the next best method.",
+     "quote": "For contextual contamination, our approach outperforms all models. On AP metric, RoSAE presents 9% higher results than top competitor, on average"
+    },
+    {
+     "statement": "The ensemble aggregation of randomly connected robust autoencoders produces noticeably lower variance in detection scores than individual or competing methods, especially under low contamination and limited training data.",
+     "quote": "We can see that the variance of our model is noticeable as the box variance are always similar or smaller than its competitors. Also, the min and max possible scores are close from the median scores"
+    },
+    {
+     "statement": "On independent anomaly contamination, RoSAE is competitive with FATE on topic-related corpora but excels on semantic, spam, and sentiment corpora where topic hierarchy does not help.",
+     "quote": "While the results are similar, our approach is notably standing over the others on non topic-related corpora. Thus, our ensemble method presents success for semantic related, spam and sentiment corpora on independent contamination"
+    },
+    {
+     "statement": "The authors introduce TAC, a contamination framework that separates independent from contextual anomalies based on topic hierarchy, addressing a gap where prior work conflated the two anomaly types.",
+     "quote": "In the literature, it appears that this distinction is not performed"
+    },
+    {
+     "statement": "Increasing the ensemble size beyond approximately thirty base detectors yields negligible performance improvement while substantially increasing computation time.",
+     "quote": "We can see that starting from 30, there is not substantial gains to increase the number of base detector in the ensemble"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All evaluation relies on synthetic contamination of existing text classification datasets rather than real-world anomaly benchmarks, limiting the ecological validity of the results.",
+     "quote": "While our work is an attempt to reproduce real-world scenario, we only rely to synthetic contamination",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The method is designed and evaluated exclusively for text anomaly detection using document-level topic contamination, with no demonstration of applicability to continuous or time-series signals such as physiological telemetry.",
+     "quote": "anomaly detection in text is only starting to blossom",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The comparison is somewhat unfair because CVDD and FATE are given advantages (full-corpus training, few-shot anomaly awareness) that are acknowledged but not controlled for, making it difficult to isolate the contribution of each component.",
+     "quote": "Considering this property, we use their implementation knowing the approach has advantage against other baseline models",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "mTSBench: Benchmarking Multivariate Time Series Anomaly Detection and Model Selection at Scale",
+   "year": "2025",
+   "key": "zhou2025mtsbench",
+   "approach": "The paper addresses two interrelated problems in multivariate time series anomaly detection (MTS-AD): (1) evaluating anomaly detectors across diverse domains and (2) systematically benchmarking unsupervised model selection methods that aim to identify the best detector for a given dataset. The authors introduce mTSBench, a benchmark comprising 344 labeled multivariate time series drawn from 19 publicly available datasets spanning 12 application domains (healthcare, cybersecurity, industrial monitoring, finance, IT infrastructure, spacecraft telemetry, smart buildings, etc.). The benchmark evaluates 24 anomaly detection methods across four categories: unsupervised statistical methods (CBLOF, COPOD, EIF, HBOS, IForest, KMeansAD, KNN, LOF, PCA, RobustPCA), semi-supervised methods (LSTM-AD, AutoEncoder, CNN, Donut, FITS, MCD, OCSVM, TimesNet, TranAD, AnomalyTransformer, OmniAnomaly, USAD), and two LLM-based foundation models (ALLM4TS, OFA). For model selection, three unsupervised methods are benchmarked—MetaOD (PCA-based meta-learning with random forest), Orthus (univariate meta-features with regression/random forests), and FMMS (factorization machine regression)—alongside trivial baselines (Oracle, Near-optimal, Random, PCA as fixed choice, and a simple ensemble averaging all 24 detector scores). The evaluation suite includes 13 point-wise and range-based anomaly detection metrics (Precision, Recall, F1, AUC-ROC, AUC-PR, AUC-PTRT, VUS-ROC, VUS-PR, PA-F1, Event-based-F1, Max-F1, ",
+   "evaluated_on": "344 multivariate time series from 19 publicly available datasets across 12 application domains, with dimensionalities from d=3 to d=73 and lengths from thousands to over 500,000 points. Methods compared include 24 anomaly detectors (statistical, deep learning, LLM-based) and 3 model selection methods plus 5 baselines. Measures include 13 anomaly detection metrics and 3 model selection ranking metrics. Results are reported as mean±std over the 344 time series. The paper does not specify the number of repetitions for model selection experiments; results appear to be single-run per time series.",
+   "findings": [
+    {
+     "statement": "No single anomaly detection method performs consistently well across all datasets, confirming the need for adaptive model selection strategies rather than a one-size-fits-all detector.",
+     "quote": "Consistent with prior findings, we observe that no single detector dominates across datasets, motivating the need for effective model selection"
+    },
+    {
+     "statement": "The simple PCA method, despite being a basic statistical approach, outperforms all three evaluated unsupervised model selection methods on the majority of metrics, highlighting how far current selection methods are from even a trivial fixed choice.",
+     "quote": "PCA surpasses all three model selectors (MetaOD, FMMS, Orthus) on 9 out of 13 metrics"
+    },
+    {
+     "statement": "Among the three model selection methods, Orthus and FMMS consistently outperform MetaOD, but all three fall significantly short of oracle and near-optimal baselines, with a deficit of roughly 15–30% on key metrics.",
+     "quote": "both Orthus and FMMS demonstrate significant gaps relative to the Near-optimal baseline, with a mean deficit of about 15% to 30% across key metrics"
+    },
+    {
+     "statement": "Model selection performance degrades as anomaly density increases and as anomaly sequence length grows, indicating that current selectors struggle most with realistic, complex anomaly scenarios.",
+     "quote": "selector performance generally declines as the anomaly ratio increases"
+    },
+    {
+     "statement": "Among the individual detectors, PCA and OmniAnomaly emerge as the most robust across metrics, while the simple ensemble baseline (averaging all 24 detector scores) underperforms compared to FMMS and MetaOD, contradicting the assumption that naive ensembling of detectors yields reliable selection.",
+     "quote": "The ensemble baseline performs even worse, trailing FMMS and MetaOD across all metrics"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The ensemble baseline is a trivial mean-score average without any weighting or selection mechanism, which is a strawman comparison; it does not represent the ensemble approaches (such as random subspace ensembles) that could be competitive with individual detectors.",
+     "quote": "we compute the mean anomaly score across all 24 detectors at each time step to produce a single combined prediction",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper focuses on model selection (choosing among existing detectors) rather than proposing novel detection methods, so it does not advance the state of the art in anomaly detection itself, only in evaluating and selecting among existing methods.",
+     "quote": "Our results highlight the outstanding need for robust, generalizable selection strategies",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation relies solely on real-world datasets without controlled synthetic experiments, making it difficult to isolate the effect of specific anomaly characteristics or to establish ground-truth causal relationships between data properties and detector performance.",
+     "quote": "mTSBench consists of 344 multivariate time series from 19 publicly available datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not investigate random subspace or feature-selection-based ensemble methods for anomaly detection, which are directly relevant to robust multivariate detection and could address the variability the authors document.",
+     "quote": "mTSBench has a diverse pool of open-source anomaly detectors, comprising 10 unsupervised and 14 semi-supervised methods",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    7,
+    1,
+    2,
+    3
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Komitet losowych podprzestrzeni kanалowych z agregacją medianową vs. statyczny detektor Z w detekcji anomalii wielokanałowej telemetrii fizjologicznej",
+   "builds_on": "bacher2021nonparametri",
+   "gap": "Żadna z prac nie zastosowała losowych podprzestrzeni (random subspaces) do wielokanałowej telemetrii fizjologicznej. bacher2021nonparametri proponuje AAG — metodę aglomeracyjną (O(Np³ log p)) zamiast losowych podprzestrzeni; kim2026lens używa PCA z boostingu; xu2022deep stosuje losowe reprezentacje ",
+   "proposal": "Reimplementacja podejścia AAG jako generowania podprzestrzeni (aglomeracyjne łączenie kolumn o wysokiej korelacji) i zastosowanie jej do wielokanałowych danych syntetycznych (np. 8–12 kanałów ECG/PPG/SpO2 z sezonowością i szumem). Dla każdego podzbioru kolumn trenowany jest prosty detektor oparty na",
+   "hypothesis": "Komitet losowych podprzestrzeni osiągnie wyższy F1-score i niższą wariancję między powtórzeniami niż Z-score per kanał, szczególnie gdy anomalie dotyczą podzbioru kanałów (współwystępowanie odchyleń na 2–3 z 8 kanałów).",
+   "metric": "F1-score (point-wise) z odchyleniem standardowym między powtórzeniami"
+  },
+  {
+   "title": "Wpływ rozmiaru podprzestrzeni i liczby detektorów w komitecie na odporność detekcji anomalii wielokanałowych na szum i anomalie o różnej trudności",
+   "builds_on": "xu2022deep",
+   "gap": "xu2022deep pokazuje, że losowe (nietrenowane) reprezentacje sieci dają lepszy komitet niż trenowane, ale nie bada systematycznie wpływu rozmiaru podprzestrzeni i liczby detektorów. bacher2021nonparametri dowodzi, że AAG najlepiej działa gdy anomalie są ukryte w małym ułamku atrybutów (<30%), ale nie",
+   "proposal": "Na syntetycznych danych wielokanałowych (8 kanałów, z sezonowością i szumem) zbudowano komitet prostych detektorów (np. LOF lub Mahalanobis) na losowych podprzestrzeniach. Przeprowadzono systematyczną analizę wrażliwości: zmiana k ∈ {2,3,4,5,6,7}, B ∈ {10,20,50,100,200}, poziom zanieczyszczenia tren",
+   "hypothesis": "Istnieje kompromis: zbyt małe k utracia informację międzykanałową, zbyt duże k nie skorzysta z losowej projekcji; optymalne k ≈ ⌊d/2⌋. Zanieczyszczenie treningowe anomalią degraduje komitet wolniej niż Z-score, dzięki medianowej agregacji.",
+   "metric": "F1-score osobno dla point, contextual i collective anomalies, z odchyleniem standardowym między ziarnami"
+  },
+  {
+   "title": "Odporność komitetu losowych podprzestrzeni na zanieczyszczone dane treningowe w detekcji anomalii telemetrii fizjologicznej",
+   "builds_on": "zhang2025cleanet",
+   "gap": "zhang2025cleanet i khoshnevisan2020improving badają odporność na zanieczyszczone dane treningowe, ale stosują skomplikowane architektury (konie GAN, adaptacyjne straty). zhao2021ymir używa komitetu różnych detektorów, ale wymaga etykiet. Nikt nie zbadał, czy sama mechanika komitetu losowych podprzes",
+   "proposal": "Na syntetycznych danych wielokanałowych (8 kanałów, sezonowość + szum) trenowany jest komitet detektorów Mahalanobisa/LOF na losowych podprzestrzeniach z medianową agregacją. Dane treningowe zanieczyszczane anomalią na poziomie 0%, 5%, 10%, 20% (anomalie wstrzykiwane losowo). Porównywane: (1) komite",
+   "hypothesis": "Komitet z medianową agregacją degrade wolniej niż Z-score przy rosnącym zanieczyszczeniu, ale nie tak wolno jak CLEANet; dodanie ważenia gęstościowo przyniesie dodatkową poprawę na poziomie 10–20% zanieczyszczenia.",
+   "metric": "F1-score jako funkcja poziomu zanieczyszczenia treningowego (0–20%), z 95% przedziałami ufności z ≥10 powtórzeń"
+  }
+ ],
+ "direction": {
+  "title": "Komitet losowych podprzestrzeni kanалowych z agregacją medianową vs. statyczny detektor Z w detekcji anomalii wielokanałowej telemetrii fizjologicznej",
+  "builds_on": "bacher2021nonparametri",
+  "gap": "Żadna z prac nie zastosowała losowych podprzestrzeni (random subspaces) do wielokanałowej telemetrii fizjologicznej. bacher2021nonparametri proponuje AAG — metodę aglomeracyjną (O(Np³ log p)) zamiast losowych podprzestrzeni; kim2026lens używa PCA z boostingu; xu2022deep stosuje losowe reprezentacje ",
+  "proposal": "Reimplementacja podejścia AAG jako generowania podprzestrzeni (aglomeracyjne łączenie kolumn o wysokiej korelacji) i zastosowanie jej do wielokanałowych danych syntetycznych (np. 8–12 kanałów ECG/PPG/SpO2 z sezonowością i szumem). Dla każdego podzbioru kolumn trenowany jest prosty detektor oparty na",
+  "hypothesis": "Komitet losowych podprzestrzeni osiągnie wyższy F1-score i niższą wariancję między powtórzeniami niż Z-score per kanał, szczególnie gdy anomalie dotyczą podzbioru kanałów (współwystępowanie odchyleń na 2–3 z 8 kanałów).",
+  "metric": "F1-score (point-wise) z odchyleniem standardowym między powtórzeniami"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "xu2022deep",
+    "kim2026lens"
+   ],
+   "statement": "xu2022deep twierdzi, że losowe (nietrenowane) reprezentacje dają lepszy komitet niż trenowane dzięki wyższej różnorodności; kim2026lens pokazuje, że boosting z trenowanymi PCA (kontribusi-aware filtering, reliability weighting) daje istotnie wyższą różnorodność i lepszą wydajność niż random subspace",
+   "why": "xu2022deep testuje na danych tabelarycznych i czasowych z UCR; kim2026lens na 57 zbiorach z ADBench. Różnica może wynikać z tego, że boosting adaptacyjnie dobiera podprzestrzenie do struktury danych, podczas gdy losowe podprzestrzenie działa dobrze gdy dane są jednorodne lub gdy nie ma wystarczająco"
+  },
+  {
+   "papers": [
+    "bacher2021nonparametri",
+    "pietron2023adnev"
+   ],
+   "statement": "bacher2021nonparametri wykazuje, że aglomeracyjna analiza podprzestrzeni (AAG) bezstrojkowa przewyższa wszystkie metodystanowiące benchmarki w tym Isolation Forest i Feature Bagging; pietron2023adnev twierdzi, że ewolucja genetyczna podprzestrzeni z niezależnymi populacjami autoencoderów daje lepsze",
+   "why": "Różne dziedziny zastosowania (UCI vs. industrial telemetry), różne detektory bazowe (MV-Set vs. autoencodery), i różna złożoność obliczeniowa. Pietron2023adnev nie raportuje wariancji między powtórzeniami, co utrudnia wiarygodne porównanie. AAG jest tańsze obliczeniowo w generowaniu podprzestrzeni, "
+  },
+  {
+   "papers": [
+    "zhou2025mtsbench",
+    "chen2023imdiffusion"
+   ],
+   "statement": "zhou2025mtsbench wykazuje, że trywialna agregacja (średnia score'ów 24 detektorów) przegrywa z modelem selection i nie jest konkurencyjna; chen2023imdiffusion pokazuje, że wewnętrzny komitet (głosowanie na krokach denoising) poprawia F1 o 0.73% i ADD o 35.8%.",
+   "why": "Różny rodzaj agregacji: mTSBench uśrednia score'y z zupełnie różnych detektorów (statystycznych i deep learning), podczas gdy ImDiffusion agreguje predykcje tego samego modelu z różnych kroków denoising. Wewnętrzna spójność modelu jest kluczowa — uśrednianie nieskompatybilnych score'ów nie działa, a"
+  },
+  {
+   "papers": [
+    "febrinanto2023entropy",
+    "lee2026scalerobust"
+   ],
+   "statement": "febrinanto2023entropy twierdzi, że graf przyczynowy (transfer entropy) jest kluczowym elementem i jego zastąpienie pełnym grafem degradeuje wydajność o 17%; lee2026scalerobust pokazuje, że to globalne embeddynge szeregów (pełny graf GAT) są najważniejszym komponentem STAGER, a ich usunięcie daje naj",
+   "why": "CGAD pracuje na danych ICS (SWaT, WADI) z jasnymi relacjami przyczynowymi między czujnikami; STAGER testowany na innych zbiorach ICS (HAI) gdzie globalne zależności szeregów niosą więcej informacji niż lokalna przyczynowość. Różnica może też wynikać z不同nego podejścia: predykcja vs. rekonstrukcja."
+  }
+ ]
+}

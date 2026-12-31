@@ -1,0 +1,618 @@
+{
+  "failed": [
+    "data.py",
+    "thesis.md#ch4",
+    "thesis.md#ch4.1",
+    "thesis.md#ch4.2",
+    "thesis.md#ch4.3",
+    "thesis.md#ch4.4",
+    "thesis.md#ch4.5"
+  ],
+  "files": {
+    "params.py": {
+      "file": "params.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "evaluate.py",
+        "experiment.py",
+        "figures.py",
+        "methods.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 18,
+      "fingerprint": "7c95506b825163d86db82ad807669ff1bde979a353d1f3dadce029b487753030",
+      "imports": [],
+      "constants": [
+        "N_ROUNDS",
+        "N_CLIENTS",
+        "N_REPS",
+        "SEEDS",
+        "N_CLASSES",
+        "N_SAMPLES",
+        "N_FEATURES",
+        "LOCAL_EPOCHS",
+        "LEARNING_RATE",
+        "PROX_MUT",
+        "DIRICHLET_LEVELS",
+        "STRAGGLER_RATE",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data.py": {
+      "file": "data.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 21,
+      "uses": {},
+      "used_by": [
+        "evaluate.py",
+        "methods.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "data.py > generate_non_iid_data, line 26: `counts_list = [int(np.floor(rc)) for rc in raw_counts]` -- ERROR at setup of test_returns_a_list: TypeError: only 0-dimensional arrays can be converted to Python scalars -- called from evaluate.py:14 (`client_X, client_y, test_X, test_y = generate_non_iid_d"
+      ],
+      "parses": true,
+      "lines": 70,
+      "fingerprint": "4751e8d77bf3c4e3e1400559341a43b6b106ac2d016357c0f192eae03183adff",
+      "imports": [
+        "import numpy as np",
+        "from params import N_CLIENTS, N_SAMPLES, N_CLASSES, N_FEATURES"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_non_iid_data",
+          "signature": "generate_non_iid_data(alpha: float, n_clients: int, n_samples: int, n_classes: int, n_features: int, seed: int) -> tuple[list[np.ndarray], list[np.ndarray], np.ndarray, np.ndarray]",
+          "docstring": "Generates synthetic multiclass classification data partitioned across clients using a Dirichlet distribution.",
+          "calls": [
+            "(raw_counts - np.array(counts_list)).tolist",
+            "X_parts.append",
+            "client_X.append",
+            "client_y.append",
+            "int",
+            "len",
+            "min",
+            "np.arange",
+            "np.array",
+            "np.concatenate",
+            "np.empty",
+            "np.floor"
+          ],
+          "raises": []
+        },
+        {
+          "name": "simulate_stragglers",
+          "signature": "simulate_stragglers(client_indices: list[int], rate: float, seed: int) -> list[int]",
+          "docstring": "Randomly selects active clients after simulating a fraction of straggler dropouts.",
+          "calls": [
+            "int",
+            "len",
+            "list",
+            "np.random.default_rng",
+            "rng.choice",
+            "rng.choice(client_indices, size=n_drop, replace=False).tolis",
+            "round",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_non_iid_data": "Takes a Dirichlet concentration parameter alpha, client/sample/class/feature counts, and a seed; returns a 4-tuple (client_X, client_y, test_X, test_y). It generates Gaussian cluster centroids scaled by 3.0, creates class-balanced training data, then partitions it across clients by drawing per-client Dirichlet proportions, flooring to integer counts, and distributing the remainder by largest-fract",
+          "simulate_stragglers": "Takes a list of client indices, a dropout rate in [0,1], and a seed; returns a list of active client indices in their original relative order. It handles the edge cases rate==0 (all active) and rate==1 (empty), otherwise computes the number to drop as round(len*rate), selects that many clients to drop without replacement using rng.choice, then filters them out while preserving order. No randomness"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "generate_non_iid_data: line 26 crashes with TypeError because np.floor(raw_counts) returns a 1-D numpy array; int() cannot convert a 1-D array to a Python scalar. This makes the function uncallable at runtime, breaking all callers (evaluate.py, methods.py).",
+          "generate_non_iid_data: the module-level imports from params (N_CLIENTS, N_SAMPLES, N_CLASSES, N_FEATURES) are never used in the function, suggesting leftover or unused dependency.",
+          "simulate_stragglers: rng.choice is called with raw client_indices which may not be a contiguous range; if client_indices contains non-integer values or numpy arrays, the call may behave unexpectedly, though this is minor.",
+          "generate_non_iid_data: the planned interface specifies alpha controls Dirichlet concentration directly, but the code uses np.ones(n_classes)*alpha (a uniform vector scaled by alpha) rather than passing alpha as a scalar to rng.dirichlet, which is a minor semantic deviation though functionally equiva",
+          "generate_non_iid_data: the planned interface says the function validates n_clients>=1, n_classes>=2, n_features>=1, alpha>0, but the implementation performs no such validation."
+        ]
+      }
+    },
+    "model.py": {
+      "file": "model.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 4,
+      "failures": 5,
+      "uses": {},
+      "used_by": [
+        "methods.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_model.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "CODE_AUDIT setting_outside_parameters [model.py > LogisticModel.__init__]: INIT_WEIGHT_SCALE = 0.01 is defined as a local module constant and used to scale the initial weight distribution; this is an experiment setting (the weight initialisation scheme) that should be read from params.py so that the",
+        "CODE_AUDIT test_fits_code [tests/test_model.py > TestInit.test_weights_scale]: The assertion `np.max(np.abs(m.weights)) <= 10 * INIT_WEIGHT_SCALE` passes for any initialization with bounded magnitude (e.g., zeros, uniform) and does not verify the distribution is standard-normal scaled by INIT_WEIGHT",
+        "CODE_AUDIT test_fits_code [tests/test_model.py > TestInit.test_bias_scale]: Same weakness as test_weights_scale: the upper-bound-only check `np.max(np.abs(m.bias)) <= 10 * INIT_WEIGHT_SCALE` passes for any bounded initialization and does not confirm a standard-normal distribution scaled by INIT_WEIG"
+      ],
+      "parses": true,
+      "lines": 73,
+      "fingerprint": "14e03243331c2e9fc2ba7c3943657e0f0794706399c5c98114ecff09fae71fad",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [
+        "INIT_WEIGHT_SCALE",
+        "_EPS"
+      ],
+      "classes": [
+        {
+          "name": "LogisticModel",
+          "bases": [],
+          "attributes": [
+            "weights: np.ndarray",
+            "bias: np.ndarray"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "_softmax",
+          "signature": "_softmax(logits: np.ndarray) -> np.ndarray",
+          "docstring": "Computes the softmax of the logits array, shifting for numerical stability.",
+          "calls": [
+            "np.exp",
+            "np.max",
+            "np.sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.__init__",
+          "signature": "__init__(self, n_features: int, n_classes: int, rng: np.random.Generator) -> None",
+          "docstring": "Initialises weights (shape (n_features, n_classes)) and bias (shape (n_classes,)) from a standard normal scaled by INIT_WEIGHT_SCALE using t",
+          "calls": [
+            "rng.normal"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.train_local",
+          "signature": "train_local(self, X: np.ndarray, y: np.ndarray, lr: float, epochs: int, init_weights: tuple[np.ndarray, np.ndarray] | None=None, prox_mut: float=0.0, rng: np.random.Generator | None=None) -> dict",
+          "docstring": "Trains via full-batch gradient descent for *epochs* on data *X* with labels *y*, applying proximal regularization toward *init_weights* when",
+          "calls": [
+            "_softmax",
+            "float",
+            "np.arange",
+            "np.mean",
+            "np.zeros",
+            "range",
+            "self._compute_loss",
+            "self.bias.copy",
+            "self.weights.copy"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.predict",
+          "signature": "predict(self, X: np.ndarray) -> list",
+          "docstring": "Returns a list of predicted integer class labels computed as the argmax of logits for each row of X.",
+          "calls": [
+            "np.argmax",
+            "np.argmax(logits, axis=1).tolist"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel.accuracy",
+          "signature": "accuracy(self, X: np.ndarray, y: np.ndarray) -> float",
+          "docstring": "Returns the fraction of correctly predicted samples; 0.0 when X has zero rows.",
+          "calls": [
+            "len",
+            "self.predict",
+            "sum",
+            "zip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticModel._compute_loss",
+          "signature": "_compute_loss(self, X: np.ndarray, y: np.ndarray) -> float",
+          "docstring": "Computes the mean cross-entropy loss of the current model on X, y.",
+          "calls": [
+            "_softmax",
+            "float",
+            "np.arange",
+            "np.log",
+            "np.mean",
+            "np.sum",
+            "np.zeros"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_softmax": "Takes a 2D logit array of shape (n_samples, n_classes) and returns a probability array of the same shape where each row sums to 1.0. It shifts each row by its maximum for numerical stability before applying np.exp and normalising by the row sum.",
+          "LogisticModel.__init__": "Takes n_features, n_classes, and a mandatory numpy Generator rng. Initialises self.weights as an (n_features, n_classes) array and self.bias as an (n_classes,) array, both drawn from N(0, INIT_WEIGHT_SCALE²) via rng.normal, using the module-level constant INIT_WEIGHT_SCALE=0.01 rather than a value read from an external parameter source.",
+          "LogisticModel.train_local": "Takes training data X (n_samples, n_features), labels y (n_samples,), learning rate, epoch count, and optional proximal regularization parameters. When prox_mut > 0, an anchor is set from init_weights or current parameters; each epoch computes full-batch softmax cross-entropy gradients, adds the proximal term prox_mut*(weights - anchor) to the weight gradient, and updates weights and bias in place",
+          "LogisticModel.predict": "Takes X of shape (n_samples, n_features), computes logits as X @ weights + bias, and returns a Python list of integer class labels obtained via argmax along axis=1. Returns an empty list when X has zero rows.",
+          "LogisticModel.accuracy": "Takes X and true labels y, calls self.predict to get predictions, counts matches via a generator expression and zip, and returns correct/len(y) as a float in [0.0, 1.0]. Returns 0.0 when X has zero rows.",
+          "LogisticModel._compute_loss": "Takes X and y, computes softmax probabilities, builds a one-hot label matrix, and returns the negative mean of the per-sample sum of label * log(prob + _EPS) as a float. This is the standard mean cross-entropy loss."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "LogisticModel.__init__: INIT_WEIGHT_SCALE is a module-level constant (0.01) used directly for weight initialisation rather than read from an external parameter source, making the initialisation scheme a hardcoded experiment setting.",
+          "train_local: the rng parameter is declared in the signature but is never used anywhere in the method body; it has no effect on training.",
+          "train_local: the proximal gradient is added only to grad_w and grad_b but the proximal term for bias is applied at the same prox_mut scale as weights; this is consistent with FedProx but the loss returned by _compute_loss does not include the proximal regularization term, so the reported 'loss' unde",
+          "train_local: the _EPS constant defined at module level is never used inside train_local's gradient computation; numerical stability in the loss is handled only in _compute_loss, but the gradient itself could encounter log(0) issues if probabilities become exactly 0 or 1, though softmax makes this un",
+          "accuracy: divides by len(y) rather than len(X); if y and X have mismatched lengths this would produce incorrect accuracy or a ZeroDivisionError, though under normal usage they should match."
+        ]
+      }
+    },
+    "methods.py": {
+      "file": "methods.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 8,
+      "uses": {
+        "model.py": [
+          "LogisticModel"
+        ],
+        "data.py": [
+          "simulate_stragglers"
+        ],
+        "params.py": [
+          "LEARNING_RATE",
+          "LOCAL_EPOCHS",
+          "N_ROUNDS",
+          "PROX_MUT",
+          "STRAGGLER_RATE"
+        ]
+      },
+      "used_by": [
+        "evaluate.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_methods.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "Metric 'accuracy_variance' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 117,
+      "fingerprint": "238381e43e9052095d72790661e309854d532824498d4fce8a8ceddb4cfc687c",
+      "imports": [
+        "import numpy as np",
+        "from model import LogisticModel",
+        "from data import simulate_stragglers",
+        "from params import N_ROUNDS, LEARNING_RATE, LOCAL_EPOCHS, PROX_MUT, STRAGGLER_RATE"
+      ],
+      "constants": [
+        "DEFAULT_SEED",
+        "N_CLIENTS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_cross_entropy_loss",
+          "signature": "_cross_entropy_loss(model: LogisticModel, X: np.ndarray, y: np.ndarray) -> float",
+          "docstring": "Computes mean cross-entropy loss of *model* on *(X, y)* using stable softmax.",
+          "calls": [
+            "float",
+            "np.arange",
+            "np.exp",
+            "np.log",
+            "np.max",
+            "np.mean",
+            "np.sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_run_federated",
+          "signature": "_run_federated(X_clients: list[np.ndarray], y_clients: list[np.ndarray], X_test: np.ndarray, y_test: np.ndarray, n_rounds: int, lr: float, local_epochs: int, straggler_rate: float, seed: int, prox_mut: float=0.0) -> dict",
+          "docstring": "Shared federated training loop for both FedAvg (prox_mut=0.0) and FedProx (prox_mut>0).",
+          "calls": [
+            "LogisticModel",
+            "_cross_entropy_loss",
+            "float",
+            "global_model.accuracy",
+            "global_model.bias.copy",
+            "global_model.weights.copy",
+            "int",
+            "len",
+            "list",
+            "local_model.train_local",
+            "np.concatenate",
+            "np.max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "fed_avg",
+          "signature": "fed_avg(X_clients: list[np.ndarray], y_clients: list[np.ndarray], X_test: np.ndarray, y_test: np.ndarray, n_rounds: int=N_ROUNDS, lr: float=LEARNING_RATE, local_epochs: int=LOCAL_EPOCHS, straggler_rate: float=STRAGGLER_RATE, seed: int=DEFAULT_SEED) -> dict",
+          "docstring": "Simulates the FedAvg federated learning protocol over *n_rounds* communication rounds.",
+          "calls": [
+            "_run_federated"
+          ],
+          "raises": []
+        },
+        {
+          "name": "fed_prox",
+          "signature": "fed_prox(X_clients: list[np.ndarray], y_clients: list[np.ndarray], X_test: np.ndarray, y_test: np.ndarray, n_rounds: int=N_ROUNDS, lr: float=LEARNING_RATE, local_epochs: int=LOCAL_EPOCHS, prox_mut: float=PROX_MUT, straggler_rate: float=STRAGGLER_RATE, seed: int=DEFAULT_SEED) -> dict",
+          "docstring": "Simulates the FedProx federated learning protocol over *n_rounds* communication rounds.",
+          "calls": [
+            "_run_federated"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_cross_entropy_loss": "Takes a trained LogisticModel and test data (X, y), computes mean cross-entropy loss using a numerically stable softmax (subtracting max logit before exp). Returns a single float: the average negative log-likelihood over all samples, with a 1e-12 epsilon added inside log to avoid division by zero. Calls only numpy operations (matmul, exp, log, max, mean, sum, arange) and does not modify the model.",
+          "_run_federated": "Shared training loop used by both fed_avg and fed_prox. Initializes a global LogisticModel from data dimensions, then iterates over n_rounds: each round calls simulate_stragglers to select active clients, creates a local LogisticModel seeded with global weights/bias for each active client, calls train_local (passing init_weights and prox_mut for FedProx regularization), aggregates updated weights ",
+          "fed_avg": "Thin wrapper that delegates entirely to _run_federated with prox_mut=0.0. Passes through all client data, hyperparameters, and seed unchanged. Returns the same dict structure as _run_federated.",
+          "fed_prox": "Thin wrapper that delegates entirely to _run_federated with prox_mut set to the provided value (defaulting to PROX_MUT). Passes through all client data, hyperparameters, and seed unchanged. Returns the same dict structure as _run_federated."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_run_federated: the global LogisticModel is initialized with rng=rng (a shared numpy Generator), which means its initial weights depend on the RNG state at call time rather than being fixed zero/constant; this is acceptable for determinism with a fixed seed but the initial weight scale may vary acro",
+          "_run_federated: when all active clients have zero samples (shape[0]==0), round_losses remains empty and the global model is not updated, yet a loss of 0.0 is appended—this is a silent no-op that could mask a data pipeline problem upstream.",
+          "_run_federated: the reported error 'accuracy_variance is exactly 0 in every run' is not directly caused by this module's code (which tracks per-round accuracy correctly), but it may indicate that LogisticModel.train_local in model.py does not actually update weights (e.g., gradient is zero or learni",
+          "_run_federated: train_local is called with rng=rng (shared generator), meaning each client's local training consumes from the same RNG stream; this couples the randomness across clients and rounds, which is fine for reproducibility but makes individual client behavior non-independent.",
+          "_cross_entropy_loss: a small epsilon (1e-12) is added inside log rather than clamping probabilities, which is a minor numerical deviation from best practice but unlikely to cause caller failures."
+        ]
+      }
+    },
+    "evaluate.py": {
+      "file": "evaluate.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 11,
+      "uses": {
+        "data.py": [
+          "generate_non_iid_data"
+        ],
+        "methods.py": [
+          "fed_avg",
+          "fed_prox"
+        ],
+        "params.py": [
+          "DIRICHLET_LEVELS",
+          "LEARNING_RATE",
+          "LOCAL_EPOCHS",
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES",
+          "N_REPS",
+          "N_ROUNDS",
+          "N_SAMPLES",
+          "PROX_MUT",
+          "SEEDS",
+          "STRAGGLER_RATE"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluate.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "Metric 'accuracy_variance' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 23,
+      "fingerprint": "ec3ae7b1611ebaf0a5fa9eb3c6f1c35eb7c94029d29d9fda00ea742e864b7b31",
+      "imports": [
+        "from data import generate_non_iid_data",
+        "from methods import fed_avg, fed_prox",
+        "from params import DIRICHLET_LEVELS, N_CLIENTS, N_SAMPLES, N_CLASSES, N_FEATURES, N_ROUNDS, N_REPS, SEEDS, LEARNING_RATE, LOCAL_EPOCHS, PROX_MUT, STRAGGLER_RATE",
+        "from typing import Any"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> list[dict[str, Any]]",
+          "docstring": "Executes the full experimental sweep across every combination of Dirichlet concentration level, FL method, and repetition.",
+          "calls": [
+            "fed_avg",
+            "fed_prox",
+            "generate_non_iid_data",
+            "list",
+            "range",
+            "results.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments and returns a list of result-record dicts, one per combination of Dirichlet concentration level, FL method, and repetition index. It iterates alpha over DIRICHLET_LEVELS (outer), method over ['fed_avg', 'fed_prox'] (middle), and rep over range(N_REPS) (inner), yielding len(DIRICHLET_LEVELS) * 2 * N_REPS entries. For each triple it calls generate_non_iid_data to partition data ac"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: The error report states that 'accuracy_variance' is exactly 0 in every run. The code correctly extracts per_round_accuracies from the FL method result, so the zero-variance likely originates in fed_avg or fed_prox returning identical accuracy arrays across repetitions (e.g., the mode",
+          "run_experiment: SEEDS is indexed by rep (position), not by a separate seed loop. If len(SEEDS) < N_REPS, this will raise an IndexError at runtime. The planned interface assumes SEEDS[rep] is always valid, but no length check is performed.",
+          "run_experiment: Per-round accuracies and losses are taken directly from the FL method's returned dict. If the method returns arrays of unexpected length or with NaN/None values, they are forwarded without validation."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 4,
+      "uses": {
+        "evaluate.py": [],
+        "params.py": [
+          "N_REPS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+      ],
+      "parses": true,
+      "lines": 63,
+      "fingerprint": "e1e0b54f1f4c482807f9ca3d26adf2cea3133f5577e37949084175cc34b21647",
+      "imports": [
+        "import evaluate",
+        "import numpy as np",
+        "import pandas as pd",
+        "from params import N_REPS",
+        "from typing import Any"
+      ],
+      "constants": [
+        "N_METRICS",
+        "N_METHODS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Orchestrates the complete experiment and writes results.csv.",
+          "calls": [
+            "df.to_csv",
+            "evaluate.run_experiment",
+            "float",
+            "groups.get",
+            "groups.keys",
+            "groups[key].append",
+            "len",
+            "np.array",
+            "np.mean",
+            "np.std",
+            "np.var",
+            "pd.DataFrame"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Calls evaluate.run_experiment() to obtain a list of per-repetition result dicts, groups them by (method, alpha) using a dictionary, then iterates over all methods and all Dirichlet levels (sourced from params.DIRICHLET_LEVELS) to compute four metrics (final_accuracy, mean_round_accuracy, accuracy_variance, final_loss) with their standard deviations for each group, appending one row per metric per "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run: If evaluate.run_experiment() does not produce results for every level in params.DIRICHLET_LEVELS, groups.get((method, alpha), []) returns an empty list and the code computes np.mean/np.std/var on empty arrays, producing NaN values in the output rather than skipping or raising an error — the err",
+          "run: The aggregate row for accuracy_variance pools final-round accuracy values across all alpha levels and computes population variance over them, which conflates cross-alpha variance with cross-run variance and may be misleading compared to the per-alpha variance metric.",
+          "run: The accuracy_variance std_dev is computed as np.std of squared deviations from the mean, which is not the standard deviation of the variance metric itself under any common definition (e.g., bootstrap or asymptotic) and may confuse downstream analysis.",
+          "run: If a method appears in the results but not in params.DIRICHLET_LEVELS (or vice versa), the corresponding rows will silently contain NaN or be omitted, with no warning or guard."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 0,
+      "uses": {
+        "params.py": [
+          "LABELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 111,
+      "fingerprint": "5c74a9c2276f3e30d0849441a86a5fdecf4753a1183e8a3f65fe43b7fe9fdfd5",
+      "imports": [
+        "import os",
+        "import re",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "from params import LABELS"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "make_plots",
+          "signature": "make_plots() -> None",
+          "docstring": "Reads results.csv from the workspace root and writes comparison figures into the figures/ directory, creating the directory if it does not e",
+          "calls": [
+            "LABELS.get",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "detail.dropna",
+            "detail['alpha'].unique",
+            "detail['setting'].apply",
+            "df['setting'].astype",
+            "df['setting'].astype(str).str.strip"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "make_plots": "Takes no arguments and returns None; reads results.csv from the working directory and writes grouped bar-chart PNGs (one per metric: final_accuracy, mean_round_accuracy, accuracy_variance, final_loss) into the figures/ directory. It filters rows whose 'setting' column contains a Dirichlet alpha (extracted via regex), extracts the value and std_dev for each method-alpha combination from the first m"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "make_plots: the plan says it should compare exactly two methods (keys 'fed_avg' and 'fed_prox' in LABELS) but the implementation dynamically discovers all methods present in the data via unique(); an unexpected method column value would be plotted with a generic fallback label rather than triggering",
+          "make_plots: if the 'std_dev' column is missing from results.csv the code silently substitutes the raw value as the standard deviation, producing misleading zero-width error bars without any warning.",
+          "make_plots: when no subset matches a given method-alpha combination the code inserts 0.0 for both mean and std, which draws a misleading zero-height bar rather than leaving a gap or raising an error.",
+          "make_plots: the function uses a hardcoded relative path 'results.csv' (no workspace-root resolution), so it will fail or read the wrong file if the working directory differs from the project root.",
+          "make_plots: the plan says it produces loss comparison figures but the code treats final_loss identically to accuracy metrics in the same grouped bar-chart style, with no separate axis scaling or secondary chart."
+        ]
+      }
+    }
+  }
+}

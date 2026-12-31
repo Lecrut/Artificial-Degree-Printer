@@ -1,0 +1,631 @@
+{
+  "failed": [
+    "random_subspace_detector.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "evaluator.py",
+        "figures.py",
+        "random_subspace_detector.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 17,
+      "fingerprint": "7412c34efa9e76d8b366cc5baea1e7e9ca580c20ab6f7b4af1a6f6a709b42e4f",
+      "imports": [],
+      "constants": [
+        "N_CHANNELS",
+        "N_SAMPLES",
+        "N_SUBSPACES",
+        "N_TREES",
+        "SUBSAMPLE_SIZE",
+        "DEVIATION_WEIGHT",
+        "Z_THRESHOLD",
+        "ANOMALY_FRACTION",
+        "N_REPEATS",
+        "SEEDS",
+        "ANOMALY_SUBSET_LEVELS",
+        "ANOMALY_SUBSET_LABELS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "evaluator.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 36,
+      "fingerprint": "6be20572d780872e3c0b0fcb84f9e8286a83898b71278e416aa00c8bfea3f238",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [
+        "_BASE_MEAN",
+        "_BASE_STD",
+        "_ANOMALY_SHIFT_MIN",
+        "_ANOMALY_SHIFT_MAX"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(n_samples: int, n_channels: int, anomaly_fraction: float, anomaly_subset_size: int, seed: int) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Generate a synthetic multi-channel physiological telemetry dataset with injected anomalies at known positions. Returns a 2-tuple (X, y) wher",
+          "calls": [
+            "ValueError",
+            "np.arange",
+            "np.concatenate",
+            "np.concatenate([X_normal, X_anomalous], axis=0).astype",
+            "np.concatenate([np.zeros(n_normal, dtype=np.int8), np.ones(n",
+            "np.full",
+            "np.ones",
+            "np.random.default_rng",
+            "np.zeros",
+            "range",
+            "rng.choice",
+            "rng.normal"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Takes n_samples, n_channels, anomaly_fraction, anomaly_subset_size, and seed; returns a tuple (X, y) where X is a float64 ndarray of shape (n_samples, n_channels) and y is an int8 ndarray of shape (n_samples,) with binary labels (0=normal, 1=anomalous). It validates all parameters, creates a deterministic RNG via np.random.default_rng(seed), computes n_anomalous = round(n_samples * anomaly_fractio",
+          "Class.method": "N/A"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_dataset: The anomaly shift is always positive (uniform in [3,5] * std), never negative, which means anomalies are one-sided by construction; a detector trained on this data may not generalize to negative-shift anomalies in real telemetry.",
+          "generate_dataset: The docstring mentions 'inter-channel correlations to simulate physiological coupling' but no correlation structure is implemented—all channels are drawn independently.",
+          "generate_dataset: When anomaly_subset_size == n_channels, np.arange(n_channels) is recreated inside the per-sample loop for every anomalous sample, which is a minor inefficiency but not a correctness bug.",
+          "generate_dataset: The label ordering (all normals first, then all anomalies) makes it trivial to identify anomalous rows by index range alone; a caller that shuffles data externally is fine, but the function itself does not shuffle.",
+          "generate_dataset: n_anomalous = round(n_samples * anomaly_fraction) may produce 0 if anomaly_fraction is very small and n_samples is small (e.g., n_samples=1, anomaly_fraction=0.5 rounds to 0), yet the function accepts this without warning despite being valid input."
+        ]
+      }
+    },
+    "zscore_detector.py": {
+      "file": "zscore_detector.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "evaluator.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_zscore_detector.py",
+          "state": "written"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 63,
+      "fingerprint": "eab2329159d18aa74baf267888aa7e63a3c879fb1ecf775c64971ad8b3d01778",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "ZScoreDetector",
+          "bases": [],
+          "attributes": [
+            "threshold: float"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "ZScoreDetector.__init__",
+          "signature": "__init__(self, threshold: float)",
+          "docstring": "Initialise the detector with a threshold. threshold is the absolute Z-score value at or above which a sample is classified as anomalous (bin",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "ZScoreDetector.fit",
+          "signature": "fit(self, X: np.ndarray) -> None",
+          "docstring": "Fit the detector on training data X of shape (n_samples, n_channels). Computes the row-wise mean (average across all channels for each sampl",
+          "calls": [
+            "ValueError",
+            "float",
+            "np.mean",
+            "np.std"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "ZScoreDetector.score",
+          "signature": "score(self, X: np.ndarray) -> list[tuple[int, int]]",
+          "docstring": "Score each row of X (shape (n_samples, n_channels)) and return a list of tuples (sample_index, binary_label), where sample_index is the row ",
+          "calls": [
+            "(z_scores >= self.threshold).astype",
+            "RuntimeError",
+            "ValueError",
+            "enumerate",
+            "int",
+            "np.abs",
+            "np.mean"
+          ],
+          "raises": [
+            "RuntimeError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "ZScoreDetector.score_per_channel",
+          "signature": "score_per_channel(self, X: np.ndarray) -> np.ndarray",
+          "docstring": "Compute per-sample, per-channel absolute Z-scores for X of shape (n_samples, n_channels) and return an array of shape (n_samples, n_channels",
+          "calls": [
+            "RuntimeError",
+            "ValueError",
+            "np.abs",
+            "np.empty",
+            "np.where"
+          ],
+          "raises": [
+            "RuntimeError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "ZScoreDetector.score_continuous",
+          "signature": "score_continuous(self, X: np.ndarray) -> np.ndarray",
+          "docstring": "Return a 1-D float64 array of per-sample absolute Z-scores for X of shape (n_samples, n_channels). For each row, compute the row-wise mean (",
+          "calls": [
+            "RuntimeError",
+            "ValueError",
+            "np.abs",
+            "np.empty",
+            "np.mean",
+            "z_scores.astype"
+          ],
+          "raises": [
+            "RuntimeError",
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "ZScoreDetector.__init__": "Takes a float threshold and stores it as self.threshold. Sets self._fitted to False; no other internal state is initialized until fit() is called. The threshold controls the binary cutoff used by score() but is unused by score_per_channel() and score_continuous().",
+          "ZScoreDetector.fit": "Takes a 2-D numpy array X (n_samples, n_channels) and raises ValueError if it has zero rows. Computes the row-wise mean via np.mean(X, axis=1), then stores the scalar population mean and population standard deviation (via np.std) of those row means; if the std is zero it is replaced by 1e-8. Also stores per-channel means and per-channel population standard deviations via np.mean(X, axis=0) and np.",
+          "ZScoreDetector.score": "Takes a 2-D numpy array X, raises RuntimeError if not fitted or ValueError if channel count mismatches, and returns an empty list for zero-row input. Computes the row-wise mean for each row, converts it to an absolute Z-score using the stored row-mean mean and std, and assigns binary_label=1 when |z| >= threshold else 0. Returns a list of (int, int) tuples with length equal to the number of rows, ",
+          "ZScoreDetector.score_per_channel": "Takes a 2-D numpy array X, raises RuntimeError if not fitted or ValueError if channel count mismatches, and returns np.empty((0, n_channels)) for zero-row input. Replaces any zero per-channel standard deviation with 1e-8 via np.where, then computes (X - channel_mean) / safe_std and returns the element-wise absolute value as an (n_samples, n_channels) float array.",
+          "ZScoreDetector.score_continuous": "Takes a 2-D numpy array X, raises RuntimeError if not fitted or ValueError if channel count mismatches, and returns np.empty(0, dtype=np.float64) for zero-row input. Computes row-wise means, converts them to absolute Z-scores using the stored population statistics (row-mean mean and row-mean std), and returns a 1-D float64 array of length n_samples with values in [0, inf)."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "fit: per-channel standard deviations are stored without the 1e-8 floor applied; the zero-std guard is deferred to score_per_channel via np.where, so any external code reading self._channel_std directly would encounter division-by-zero.",
+          "score_per_channel: the docstring promises shape (0, n_channels) for empty input, which is returned, but the method still performs np.where and np.abs on the empty input in the non-empty path; this is harmless but the safe_std guard re-allocates the channel_std array on every call rather than precomp",
+          "score: the binary labels are built with a Python list comprehension iterating over the numpy array, which is O(n) in Python-loop overhead for large datasets rather than a purely vectorised operation.",
+          "fit: np.std is called with default ddof=0 (population std), which is consistent with the docstring but may produce unexpectedly low scores on small training sets compared to sample-standard-deviation-based expectations.",
+          "score_per_channel: docstring says 'If a channel's training standard deviation is zero, it is replaced by 1e-8' but the replacement is local via np.where and does not persist, so the stored self._channel_std still contains zeros—any code inspecting that attribute would see inconsistent state."
+        ]
+      }
+    },
+    "random_subspace_detector.py": {
+      "file": "random_subspace_detector.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 14,
+      "uses": {
+        "parameters.py": [
+          "DEVIATION_WEIGHT",
+          "N_SUBSPACES",
+          "N_TREES",
+          "SUBSAMPLE_SIZE",
+          "Z_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "evaluator.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_random_subspace_detector.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "tests/test_random_subspace_detector.py > test_score_all_identical_rows, line 137: `assert label == 1, f'Expected all labels to be 1 for identical rows, got {label}'` -- test_score_all_identical_rows: AssertionError: Expected all labels to be 1 for identical rows, got 0 (assert 0 == 1)"
+      ],
+      "parses": true,
+      "lines": 168,
+      "fingerprint": "7e27737963460718495c0ad36a9cb67856cb17e0d058abe278e8e0f352c6e108",
+      "imports": [
+        "import numpy as np",
+        "from sklearn.ensemble import IsolationForest",
+        "from parameters import N_SUBSPACES, N_TREES, SUBSAMPLE_SIZE, DEVIATION_WEIGHT"
+      ],
+      "constants": [
+        "_COMPOSITE_SCALE"
+      ],
+      "classes": [
+        {
+          "name": "RandomSubspaceDetector",
+          "bases": [],
+          "attributes": [
+            "n_subspaces: int",
+            "n_trees: int",
+            "subsample_size: int",
+            "deviation_weight: float",
+            "seed: int",
+            "projections: list[np.ndarray]",
+            "models: list[IsolationForest]",
+            "_is_fitted: bool"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "_generate_orthonormal_basis",
+          "signature": "_generate_orthonormal_basis(n_features: int, n_components: int, rng: np.random.Generator) -> np.ndarray",
+          "docstring": "Generate a random orthonormal basis of shape (n_features, n_components) via QR decomposition.",
+          "calls": [
+            "np.linalg.qr",
+            "rng.standard_normal"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_normalize_to_unit",
+          "signature": "_normalize_to_unit(arr: np.ndarray) -> np.ndarray",
+          "docstring": "Min-max normalize array to [0, 1]; if range is zero, return zeros.",
+          "calls": [
+            "np.max",
+            "np.min",
+            "np.zeros_like"
+          ],
+          "raises": []
+        },
+        {
+          "name": "RandomSubspaceDetector.__init__",
+          "signature": "__init__(self, n_subspaces: int=N_SUBSPACES, n_trees: int=N_TREES, subsample_size: int=SUBSAMPLE_SIZE, deviation_weight: float=DEVIATION_WEIGHT, seed: int=0) -> None",
+          "docstring": "Initialize the detector with the given hyperparameters.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "RandomSubspaceDetector._fixed_normalize",
+          "signature": "_fixed_normalize(self, values: np.ndarray) -> np.ndarray",
+          "docstring": "Normalize deviation values using stored min/max from training data.",
+          "calls": [
+            "np.clip",
+            "np.zeros_like"
+          ],
+          "raises": []
+        },
+        {
+          "name": "RandomSubspaceDetector._normalize_subspace",
+          "signature": "_normalize_subspace(self, raw: np.ndarray, subspace_idx: int) -> np.ndarray",
+          "docstring": "Normalize raw scores for one subspace using stored training min/max.",
+          "calls": [
+            "np.clip",
+            "np.full_like"
+          ],
+          "raises": []
+        },
+        {
+          "name": "RandomSubspaceDetector.fit",
+          "signature": "fit(self, X: np.ndarray) -> None",
+          "docstring": "Fit the detector on training data. X is a 2-D array of shape (n_samples, n_features).",
+          "calls": [
+            "IsolationForest",
+            "_generate_orthonormal_basis",
+            "enumerate",
+            "float",
+            "int",
+            "len",
+            "min",
+            "model.fit",
+            "model.score_samples",
+            "np.clip",
+            "np.empty",
+            "np.max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "RandomSubspaceDetector._compute_composite",
+          "signature": "_compute_composite(self, X: np.ndarray) -> np.ndarray",
+          "docstring": "Compute composite anomaly scores for X using stored normalization parameters.",
+          "calls": [
+            "enumerate",
+            "len",
+            "model.score_samples",
+            "np.empty",
+            "np.mean",
+            "np.std",
+            "self._fixed_normalize",
+            "self._normalize_subspace",
+            "zip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "RandomSubspaceDetector.score_continuous",
+          "signature": "score_continuous(self, X: np.ndarray) -> np.ndarray",
+          "docstring": "Return a 1-D float64 array of per-sample composite anomaly scores for X.",
+          "calls": [
+            "RuntimeError",
+            "np.empty",
+            "self._compute_composite"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceDetector.score",
+          "signature": "score(self, X: np.ndarray) -> list[tuple[int, int]]",
+          "docstring": "Compute per-sample anomaly labels for X.",
+          "calls": [
+            "RuntimeError",
+            "enumerate",
+            "float",
+            "self._compute_composite"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_generate_orthonormal_basis": "Takes n_features, n_components, and a seeded numpy Generator; generates a standard normal matrix of shape (n_features, n_components), applies QR decomposition via np.linalg.qr, and returns the Q factor (shape (n_features, n_components)) as a random orthonormal basis. Returns that basis array directly; no state is modified.",
+          "_normalize_to_unit": "Takes a single numpy array and computes its min and max; if the range is below 1e-12 it returns a zeros array of the same shape, otherwise it returns the min-max scaled values in [0, 1]. This function is defined at module level but is never called by the class, which uses its own inline normalization or `_fixed_normalize` instead.",
+          "RandomSubspaceDetector.__init__": "Stores n_subspaces, n_trees, subsample_size, deviation_weight, and seed as instance attributes. Initializes self.projections and self.models as empty lists, sets self._is_fitted to False, and initializes internal normalization state: self._threshold to 0.0, self._dev_min to 0.0, self._dev_max to 1.0, and empty lists self._score_min and self._score_max for per-subspace training score ranges.",
+          "RandomSubspaceDetector._fixed_normalize": "Takes a 1-D deviation array and clips it to [0, 1] using the stored self._dev_min and self._dev_max from training. If the stored range is below 1e-12 it returns zeros; otherwise it linearly rescales and clips, producing batch-independent normalization.",
+          "RandomSubspaceDetector._normalize_subspace": "Takes a raw score array and a subspace index; uses self._score_min[subspace_idx] and self._score_max[subspace_idx] (stored during fit) to clip and linearly rescale raw scores to [0, 1]. If the stored range is below 1e-12, it returns an array filled with 1.0 (anomalous), meaning degenerate subspaces always report maximum anomaly.",
+          "RandomSubspaceDetector.fit": "Accepts a 2-D array X (n_samples, n_features). Creates a seeded Generator from self.seed, then for each of n_subspaces iterations generates a projection basis (orthonormal via QR if subsample_size < n_features, otherwise random Gaussian), projects X, and fits an IsolationForest with random_state drawn from the same seeded generator. After fitting all models, it recomputes raw scores on the trainin",
+          "RandomSubspaceDetector._compute_composite": "Takes a 2-D array X and for each subspace projects X onto the stored basis, obtains raw IsolationForest scores, normalizes them via _normalize_subspace (using training min/max), then computes the mean and standard deviation across subspaces. Applies _fixed_normalize to the deviation values and returns the composite score array of shape (n_samples,). Does not modify any state.",
+          "RandomSubspaceDetector.score_continuous": "Returns the 1-D float64 composite anomaly scores from _compute_composite. Raises RuntimeError if called before fit. Returns an empty array for zero-sample input.",
+          "RandomSubspaceDetector.score": "Calls _compute_composite to get per-sample scores, then binarizes each sample: label is 1 if the composite score >= self._threshold, else 0. Returns a list of (index, label) tuples. Raises RuntimeError if not fitted. Because identical training rows produce composites exactly equal to the threshold and the condition is >=, they are labeled anomalous (1) only if the threshold is set to exactly that "
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "score: The plan specifies that Z_THRESHOLD should be imported from parameters.py, but the source does not import it; the threshold is instead set to the median of training composite scores. This means the binarization threshold is data-dependent rather than using the planned parameter, and all-ident",
+          "RandomSubspaceDetector.__init__: The source does not import Z_THRESHOLD from parameters, though the card lists Z_THRESHOLD among used names and the plan's import line includes it. The planned interface expects Z_THRESHOLD to be available; its absence means any caller relying on that constant for thr",
+          "RandomSubspaceDetector.score: The plan states all-identical rows should produce scores equal to the threshold and all labels 1, but this only holds when X is the training data itself. For unseen data with identical rows, the composite scores depend on how those rows project and score through the fit",
+          "_normalize_to_unit: Defined at module level but never called anywhere in the class; the class uses _fixed_normalize and _normalize_subspace instead. The function is dead code.",
+          "RandomSubspaceDetector._normalize_subspace: When a subspace has a degenerate (zero-range) score distribution during training, all test scores for that subspace are mapped to 1.0, which inflates the mean and may distort composite scores for all samples."
+        ]
+      }
+    },
+    "evaluator.py": {
+      "file": "evaluator.py",
+      "kind": "entry",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_FRACTION",
+          "ANOMALY_SUBSET_LEVELS",
+          "DEVIATION_WEIGHT",
+          "N_CHANNELS",
+          "N_REPEATS",
+          "N_SAMPLES",
+          "N_SUBSPACES",
+          "N_TREES",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "SUBSAMPLE_SIZE",
+          "Z_THRESHOLD"
+        ],
+        "data_generator.py": [
+          "generate_dataset"
+        ],
+        "zscore_detector.py": [
+          "ZScoreDetector"
+        ],
+        "random_subspace_detector.py": [
+          "RandomSubspaceDetector"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 102,
+      "fingerprint": "0b2f31ee15c249c99b897ce75ec6e97fb1d0225094856da4b05ad050efd505cd",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "from sklearn.metrics import roc_auc_score, average_precision_score, f1_score",
+        "from parameters import N_CHANNELS, N_SAMPLES, N_SUBSPACES, N_TREES, SUBSAMPLE_SIZE, DEVIATION_WEIGHT, Z_THRESHOLD, ANOMALY_FRACTION, N_REPEATS, SEEDS, ANOMALY_SUBSET_LEVELS, SMOKE_OVERRIDES",
+        "from data_generator import generate_dataset",
+        "from zscore_detector import ZScoreDetector",
+        "from random_subspace_detector import RandomSubspaceDetector"
+      ],
+      "constants": [
+        "TRAIN_FRACTION",
+        "SMOKE_MODE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_apply_smoke_overrides",
+          "signature": "_apply_smoke_overrides() -> None",
+          "docstring": "Apply smoke-test overrides from SMOKE_OVERRIDES to module-level constants.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "_aggregate_values",
+          "signature": "_aggregate_values(values: list[float], stds: list[float] | None=None) -> tuple[float, float, int]",
+          "docstring": "Aggregate a list of metric values into mean, std and count.",
+          "calls": [
+            "float",
+            "len",
+            "np.all",
+            "np.array",
+            "np.isnan",
+            "np.nanmean",
+            "np.nanstd",
+            "np.sqrt"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Run the full anomaly-detection experiment and write results.csv.",
+          "calls": [
+            "RandomSubspaceDetector",
+            "ZScoreDetector",
+            "_aggregate_values",
+            "_apply_smoke_overrides",
+            "all_raw_values.extend",
+            "average_precision_score",
+            "condition_results[method][metric].items",
+            "df.to_csv",
+            "f1_score",
+            "float",
+            "generate_dataset",
+            "int"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_apply_smoke_overrides": "Takes no arguments and modifies module-level variables (N_SAMPLES, N_SUBSPACES, N_TREES, SUBSAMPLE_SIZE, N_REPEATS) by replacing them with corresponding values from the SMOKE_OVERRIDES dictionary. It checks each of the five keys independently and unconditionally overwrites the module global if the key is present. Returns None; its effect is purely on the module's namespace.",
+          "_aggregate_values": "Takes a list of float metric values and an optional list of per-instance standard deviations; returns a 3-tuple of (mean, std, count). It computes the mean via np.nanmean; when n≤1 it returns std=0.0, when an external stds list is provided it computes std as the root-mean-square of those values (sqrt(mean(stds²))), and otherwise it uses np.nanstd with ddof=1 (sample standard deviation). The count ",
+          "run_experiment": "Takes no arguments, runs the full experiment by iterating over ANOMALY_SUBSET_LEVELS × SEEDS[:N_REPEATS], generating a dataset for each combination via generate_dataset, splitting 80/20 into train/test, fitting both ZScoreDetector and RandomSubspaceDetector, and computing AUROC, AUPRC (from continuous scores) and F1 (from binary labels) per seed per method. It aggregates per-seed metrics into (mea"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_aggregate_values: when stds is provided, the returned std is the RMS of the stds array (sqrt(mean(stds²))) rather than a sample standard deviation of the values, which produces a different quantity than the docstring 'mean, std and count' implies and differs from the ddof=1 branch.",
+          "run_experiment: the grand-mean std is computed by pooling all raw per-seed values across conditions via _aggregate_values without passing stds, so it uses ddof=1 across all seeds from all levels combined; this conflates between-condition variance with within-condition variance, unlike the per-condit",
+          "run_experiment: N_REPEATS is used to slice SEEDS (SEEDS[:N_REPEATS]), but the plan refers to N_REPEATS and SEEDS as independent—changing N_REPEATS to a value larger than len(SEEDS) silently uses fewer seeds without warning.",
+          "_apply_smoke_overrides: does not override N_CHANNELS or ANOMALY_FRACTION even though they are also module-level constants imported from parameters, so a smoke override dict containing those keys would be silently ignored.",
+          "run_experiment: y_train is never computed (only X_train and X_test are sliced; y_test = y[split_idx:])—the training labels are discarded, which is correct for unsupervised fitting but means the plan's description of fitting on 'training portion X' is accurate only because no training labels are need"
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_SUBSET_LABELS",
+          "ANOMALY_SUBSET_LEVELS",
+          "LABELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 74,
+      "fingerprint": "6f9a9b51f7cae55ed208eb64674ee1bc03b4c22c762c89c8bfcbbadc6ce5ae57",
+      "imports": [
+        "import os",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd",
+        "import numpy as np",
+        "from parameters import ANOMALY_SUBSET_LABELS, ANOMALY_SUBSET_LEVELS, LABELS"
+      ],
+      "constants": [
+        "RESULTS_FILE",
+        "FIGURES_DIR",
+        "FIG_WIDTH",
+        "FIG_HEIGHT",
+        "DPI"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_plots",
+          "signature": "create_plots() -> None",
+          "docstring": "Read results.csv, produce grouped bar charts per metric across anomaly-subset sizes.",
+          "calls": [
+            "ANOMALY_SUBSET_LABELS.get",
+            "FileNotFoundError",
+            "LABELS.get",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "df['setting'].notna",
+            "df[df['setting'].notna() & (df['setting'] != '')].copy",
+            "enumerate",
+            "extracted.astype",
+            "extracted.notna"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_plots": "Reads 'results.csv' (raising FileNotFoundError if missing or empty), filters to rows with a non-empty 'setting' column, and for each of three metrics (AUROC, AUPRC, F1) extracts the anomaly-subset size via regex, groups rows by method ('random_subspace', 'zscore') and subset level (from ANOMALY_SUBSET_LEVELS), computes per-group mean and standard deviation of the 'value' column, and draws a groupe"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "create_plots: when a method has no data for a given subset level, 0.0 is appended to both means and stds, so a missing level is plotted as a zero-height bar rather than being omitted or flagged.",
+          "create_plots: the guard on metric_df values uses abs().sum() == 0, which would skip a metric whose true values happen to sum to zero across all conditions, not just all-zero metrics.",
+          "create_plots: methods list is hardcoded to ['random_subspace', 'zscore']; if results.csv contains additional methods they are silently ignored and never plotted.",
+          "create_plots: x-tick labels are derived by casting each level to string before looking it up in ANOMALY_SUBSET_LABELS; if the dictionary uses non-string keys the lookup always falls back to the raw string representation.",
+          "create_plots: the regex 'anomaly_subset_size=(\\\\d+)' must match the exact format of the 'setting' column; a different formatting (e.g., spaces or different key name) causes all rows to be silently dropped for that metric."
+        ]
+      }
+    }
+  }
+}

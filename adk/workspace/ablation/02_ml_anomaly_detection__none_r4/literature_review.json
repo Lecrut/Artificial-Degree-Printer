@@ -1,0 +1,532 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "LENS: Learning an Ensemble of Normality Subspaces for Unsupervised Anomaly Detection",
+   "year": "2026",
+   "key": "kim2026lens",
+   "approach": "The paper addresses unsupervised anomaly detection (UAD) where a single PCA latent space loses aspects of normality. LENS builds a boosting ensemble of weighted PCA models: it initializes sampling weights uniformly, fits a weighted PCA retaining a proportion r of variance, then iterates up to N times. At each iteration it (1) computes a latent contribution score for every point — the normalized squared Mahalanobis distance in the current latent space, which measures how much of the retained variance a point accounts for; (2) applies contribution-aware filtering, which excludes the top-ranked points (by descending contribution score) whose cumulative score exceeds a threshold γ from subsequent sampling, so they cannot dominate the next latent space; (3) applies reliability-aware weighting, which computes the relative change in each point's contribution score across consecutive models and downweights points whose scores change substantially, under the assumption that stable contributions reflect shared normality; (4) updates sampling weights following an AdaBoost.R2 scheme modified with a square root on confidence to moderate weight changes. The final anomaly score is the weighted sum of per-model reconstruction errors. A lossless ensemble compression (LEC) merges the entire ensemble into a single quadratic scoring function whose evaluation cost is independent of ensemble size.",
+   "evaluated_on": "57 datasets from ADBench (47 tabular, 5 image via ResNet18 embeddings, 5 text via BERT embeddings). Compared against 15 baselines in three categories: classical (kNN, LOF, MCD), ensemble (FeatureBagging, iForest, LODA, DIF, ADERH, RandNet, BAE), and dimensionality reduction (PCC, Robust PCA, VAE, REPEN, DDAE). Metrics are AUROC and AUPRC over five runs. Statistical significance tested via two-sided Wilcoxon signed-rank tests with Holm correction. Ablation on all 57 datasets; efficiency measured on 9 datasets over 3 runs. Hyperparameters fixed across all datasets with sensitivity analysis on four key parameters.",
+   "findings": [
+    {
+     "statement": "LENS achieves the highest average AUROC and AUPRC among all 15 compared baselines, with statistically significant wins over eight baselines in AUROC.",
+     "quote": "LENS achieved the highest average AUROC and AUPRC of 75.76% and 35.65%, respectively, with no variation across five runs"
+    },
+    {
+     "statement": "The ensemble substantially outperforms a single PCA model, and both contribution-aware filtering and reliability-aware weighting are essential components — removing either one degrades performance, and removing both causes a drop larger than the sum of individual drops.",
+     "quote": "The resulting relative drop of 26.14% exceeds the sum of the relative drops caused by removing each component alone, indicating that the two components jointly contribute to the effectiveness of unsupervised boosting"
+    },
+    {
+     "statement": "LENS produces a more diverse ensemble (measured by Kendall's tau) than RandNet and BAE while also achieving higher detection accuracy.",
+     "quote": "LENS recorded a substantially higher average diversity of 0.4296 compared to BAE and RandNet"
+    },
+    {
+     "statement": "The lossless ensemble compression reduces inference cost to be independent of ensemble size, yielding substantial speedup over evaluating models individually.",
+     "quote": "With 30 models, LEC was 26.1× faster"
+    },
+    {
+     "statement": "LENS is deterministic (zero standard deviation across runs), unlike stochastic ensemble methods such as RandNet and FeatureBagging.",
+     "quote": "LENS achieved the highest average AUROC and AUPRC of 75.76% and 35.65%, respectively, with no variation across five runs"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The PCA backbone restricts the method to linear structures and cannot capture strongly nonlinear patterns of normality, which the authors acknowledge.",
+     "quote": "Although the ensemble captures complementary linear structures, the PCA backbone limits its ability to capture strongly nonlinear normality",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The same hyperparameter settings are used across all 57 datasets, and while a sensitivity analysis is provided, the reliability parameter was tuned via grid search on the benchmark mean itself, risking overfitting to the evaluation suite.",
+     "quote": "The reliability parameter was selected via grid search based on the mean AUROC across the benchmark datasets, and a single value was used for all datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Efficiency analysis was conducted on only nine datasets rather than all 57, and the paper does not report per-dataset variability or confidence intervals for the timing results.",
+     "quote": "several baselines had prohibitive runtimes, evaluating all 57 datasets was infeasible; we therefore measured training time, inference time, and memory usage on nine representative datasets",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The benchmark mixes tabular, image, and text datasets with pre-computed embeddings, making it unclear whether results generalize to raw high-dimensional or time-series signals such as physiological telemetry.",
+     "quote": "comprising 47 tabular datasets and five datasets each from image and text data",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1
+   ]
+  },
+  {
+   "title": "A Non-Parametric Subspace Analysis Approach with Application to Anomaly Detection Ensembles",
+   "year": "2021",
+   "key": "bacher2021nonparametri",
+   "approach": "The paper addresses the problem of subspace analysis for anomaly detection ensembles in multi-dimensional datasets, where anomalies may be occluded in small subsets of attributes. The core method, Agglomerative Attribute Grouping (AAG), searches for subspaces composed of highly correlated attributes using a novel multi-attribute information-theoretic measure called d_MA, which extends the Rokhlin distance (sum of conditional entropies between partitions) to sets of more than two attributes by incorporating multivariate mutual information. The AAG algorithm applies a greedy agglomerative clustering strategy: it starts with single-attribute subspaces, iteratively merges the pair with the lowest normalized d_MA, and collects subspaces at each agglomeration level into a result set T. A pruning mechanism based on Total Correlation (TC) determines whether merging two subspaces is warranted, using soft thresholds derived from the Jaccard index to limit subspace size without requiring parameter tuning. The resulting set of subspaces is fed to an anomaly detection ensemble: Minimum Volume Set (MV-Set) is trained in each subspace using only normal training data, and anomaly scores are aggregated via weighted majority voting, with weights estimated from a validation split of normal data. The measure computation is approximated for more than three attributes using Lemma 1, which provides an upper-bound via the minimum over subsets of fixed size. The overall runtime complexity is O(Np³ lo",
+   "evaluated_on": "25 real-world datasets from the UCI repository (dimensionality 3 to 279, instances from 32 to 567,479). Three experimental settings: (1) anomaly detection by adding Gaussian noise to a fraction of attributes, (2) anomaly detection by merging classes, (3) novelty detection with unseen minority classes. Compared against eight benchmark subspace analysis methods: FB, HiCS, ENCLUS, EWKM, AFG-k-means, CMI, 4S, and Isolation Forest. Performance measured by F1-score averaged over 20 random repetitions of train/test splits. Statistical significance assessed via Friedman test with Iman-Davenport correction and post-hoc Bonferroni-Dunn tests.",
+   "findings": [
+    {
+     "statement": "AAG significantly outperforms all eight benchmark subspace analysis methods across all three evaluation settings, as confirmed by non-parametric statistical tests with p-values below the significance threshold.",
+     "quote": "Based on these values, one can also reject all null-hypotheses, concluding that AAG outperforms all of its competitors in the studied cases"
+    },
+    {
+     "statement": "AAG's advantage is most pronounced when anomalies are occluded in a small subset of attributes; its F1-score is less affected by the fraction of perturbed attributes compared to other methods, showing lower variance.",
+     "quote": "the proposed AAG method considerably outperforms the other methods when the fraction of perturbed attributes is lower than ~ 0.3"
+    },
+    {
+     "statement": "AAG requires no parameter tuning for subspace generation, unlike most competing methods which need pre-specified values for the number of subspaces, maximum subspace size, or number of clusters.",
+     "quote": "AAG does not require any tuning of parameters"
+    },
+    {
+     "statement": "AAG generates fewer subspaces with fewer attributes on average compared to methods like HiCS and ENCLUS, though this comes at the cost of longer training runtime.",
+     "quote": "AAG outperforms all benchmark methods in terms of F1-Score, yet this superiority comes in the expense of a longer runtime"
+    },
+    {
+     "statement": "AAG's superiority diminishes when anomalies are spread across the entire data space rather than being concentrated in a small subspace, and in such cases simpler non-ensemble methods may be preferable.",
+     "quote": "when the noise was added to the entire data space, AAG lost its superiority"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation uses only UCI classification datasets, which are not physiological telemetry data; the multi-channel temporal structure and sequential nature of physiological signals are not represented in the benchmark data.",
+     "quote": "All of our experiments were conducted on 25 real-world datasets (see Table 4) taken from the UCI repository",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The anomaly setting of adding Gaussian noise to a subset of attributes is a simplified simulation that may not reflect the complexity of real anomalies in physiological signals, where temporal correlations and non-Gaussian distributions are common.",
+     "quote": "we simulated a case where anomalies were generated by adding zero-mean Gaussian noise to normal observations, but only over a subset of the attributes",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "Signal2Symbol: Neuro-Symbolic Temporal Reasoning for Explainable Physiological Time-Series Anomaly Detection",
+   "year": "2026",
+   "key": "mansour2026signal2symbo",
+   "approach": "Signal2Symbol addresses explainable anomaly detection in multichannel physiological time series (ECG and EEG). The pipeline proceeds in stages. First, raw signal segments are tokenized into discrete symbolic sequences using either a VQ-VAE (which learns a codebook of prototypical waveform shapes and maps each segment to the nearest codebook entry) or SAX (which applies z-normalization, Piecewise Aggregate Approximation, and fixed discretization). The VQ-VAE is trained exclusively on normal segments so that anomalous segments produce unusual token co-occurrence patterns. Second, a sliding symbolic window is converted into a transaction set, augmented with consecutive token bigrams to partially recover ordering. Third, minimal rare itemsets (MRIs) are mined from the normal training transactions using a level-wise Break-the-Barrier algorithm extending Apriori with a rarity boundary. Fourth, each test window is scored by summing rarity-weighted evidence from matched MRIs, with weights based on inverse support frequency and a length bonus; record-level scores aggregate via top-K window scores. Fifth, high-scoring windows are thresholded and merged into anomaly intervals with confidence values. Sixth, Allen interval algebra is applied between detected intervals to identify temporal relations (escalation, artifact overlap, staged onset, cross-channel synchrony), which can refine confidence scores. Seventh, an FCA/Galois lattice is constructed where objects are anomaly intervals and ",
+   "evaluated_on": "Three public datasets: MIT-BIH Arrhythmia (48 half-hour two-channel ECG recordings at 360 Hz, 110,000 beat-level annotations, beat-level evaluation with 216-sample R-peak-centered windows), PTB-XL (21,837 twelve-lead 10-second ECG records at 100 Hz, record-level evaluation using lead II only, 1000 samples), and Bonn EEG (500 single-channel EEG segments of 23.6 s at 173.61 Hz, segment-level evaluation with 512-sample windows at 50% overlap). Baselines: Isolation Forest (200 trees), LOF (k=20), USAD (adversarially trained autoencoder pair), SAX+RareScore. Metrics: AUROC and AUPRC for detection; rule sparsity, concept compression ratio, concept stability (Jaccard overlap across bootstraps), and mean intent length for explanation quality; ΔAUROC under Gaussian noise (SNR 5, 10, 20 dB) and sinusoidal baseline wander (amplitudes 0.1, 0.3, 0.5 mV) for robustness. The number of experimental repetitions is not stated for detection results; bootstrap samples are mentioned for concept stability but the count is not specified.",
+   "findings": [
+    {
+     "statement": "Learned VQ-VAE tokenization with rare-pattern scoring outperforms Isolation Forest, LOF, USAD, and SAX-based rare-pattern scoring on all three datasets in both AUROC and AUPRC, demonstrating that learned codebook prototypes capture morphology-level variations missed by fixed discretization.",
+     "quote": "VQ-VAE+Rare achieves the best AUROC and AUPRC on all three datasets, with particularly large gains on PTB-XL and MIT-BIH, suggesting that learned codebook prototypes capture morphology-level variations that fixed SAX discretization misses"
+    },
+    {
+     "statement": "The VQ-VAE tokenizer is remarkably robust to additive noise and baseline wander perturbations, showing no measurable AUROC degradation, while the SAX baseline degrades under baseline wander.",
+     "quote": "The VQ-VAE tokenizer shows no observable AUROC degradation under the tested perturbation settings, maintaining the same measured AUROC of 0.710 within the reported precision"
+    },
+    {
+     "statement": "The FCA lattice layer achieves substantial explanation compression across datasets, grouping thousands of individual anomaly intervals into a manageable number of interpretable concept prototypes.",
+     "quote": "For Bonn EEG, the FCA layer systematically groups 2,061 individual anomaly intervals into just 40 distinct formal concepts, achieving a 51.5× compression ratio"
+    },
+    {
+     "statement": "Increasing SAX alphabet size or PAA resolution does not improve detection performance, suggesting that finer fixed discretization may fragment useful motifs rather than enrich them.",
+     "quote": "Increasing the SAX alphabet or PAA resolution does not improve detection, suggesting that finer fixed discretization may fragment useful motifs"
+    },
+    {
+     "statement": "The VQ-VAE pipeline is highly stable across a wide range of rarity support thresholds, while SAX is much more sensitive to this hyperparameter.",
+     "quote": "The VQ-VAE (K != !128) model demonstrates remarkable stability, maintaining its peak AUROC of 0.710 across all 0.05"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The absolute AUROC on Bonn EEG is modest at 0.710, which indicates that even the best method in the pipeline only moderately separates normal from abnormal EEG segments, limiting the practical strength of the claims about EEG anomaly detection.",
+     "quote": "EEG seizure activity produces distinctive temporal patterns that are well captured by learned codebook prototypes",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not report confidence intervals, standard deviations, or the number of repetitions for the detection results, making it unclear whether the reported differences between methods are statistically significant or within noise.",
+     "quote": "We compare five scoring backbones: IF (Isolation Forest, 200 trees) and LOF (k != !20) applied to flattened time-domain features",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The robustness evaluation is limited to a single dataset (Bonn EEG) and only two perturbation types; generalization of the robustness claim to ECG datasets or other artifact types is not demonstrated.",
+     "quote": "Table V reports under perturbation on Bonn EEG",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The authors acknowledge that bigram enrichment captures only pairwise order, so longer sequential dependencies in physiological signals remain undetected by the current scoring mechanism.",
+     "quote": "bigram enrichment recovers only pairwise order; longer sequential dependencies require n-gram or sequential rule mining",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "title": "AI on the Pulse: Real-Time Health Anomaly Detection with Wearable and Ambient Intelligence",
+   "year": "2025",
+   "key": "gabrielli2025ai",
+   "approach": "The paper addresses unsupervised anomaly detection in multivariate physiological time series for continuous patient monitoring. The core method builds on UniTS, a foundation transformer model for multivariate time series that uses self-attention over both temporal and feature dimensions. The authors fine-tune UniTS for anomaly detection by reformulating the task as an imputation problem: future values of target features are masked, while past values and contextual tokens (auxiliary signals such as activity, respiration) are preserved. The model reconstructs the masked future values, and the reconstruction error on those masked features serves as the anomaly score. A sliding window approach is used, with the input tokenized into past and future segments plus prompt tokens encoding the anomaly type. The model is processed through N transformer blocks with dual multi-head self-attention (MHSA), dynamic feed-forward networks, gating modules, and a Tower module for reconstruction. Anomalies are detected when the anomaly score exceeds an adaptive threshold determined by a POT-based (Peaks-Over-Threshold) method. For the stress-detection benchmark, the model operates on heart rate and heart rate variability features extracted from signals downsampled to simulate smartwatch conditions. For the @HOME deployment, the system integrates GPT-4o to generate human-readable clinical explanations of detected anomalies.",
+   "evaluated_on": "Stress detection is evaluated on four publicly available datasets: DREAMER, HCI, and WESAD (both ECG and BVP channels), comparing against 12 state-of-the-art anomaly detection methods (LSTM-NDT, MSCRED, HypAD, TranAD, OmniAnomaly, MTAD-GAT, CAE-M, MAD-GAN, TadGAN, USAD, GDN, DAGMM). The metric is F1 score averaged over 5-fold cross-validation, with anomalies defined as points below the 3rd or above the 97th percentile. The @HOME deployment involves 6 elderly patients with early-stage neurological conditions, monitored via consumer-grade wearables and ambient sensors at 1-minute resolution, with signals including HR, HRV, CVRR, respiration, SpO2, BP, steps, sleep phases, and environmental metrics. Clinical validation in @HOME relies on a single senior geriatrician as the sole evaluator, with 32 detected anomalies reviewed; no formal statistical benchmark or comparison with other methods is reported for this deployment. No mention is made of multiple experiment repetitions for variance estimation beyond the 5-fold CV.",
+   "findings": [
+    {
+     "statement": "UniTS outperforms all twelve compared state-of-the-art anomaly detection methods across four stress-detection datasets, achieving the highest average F1 score and the lowest standard deviation across folds.",
+     "quote": "UniTS consistently outperforms all compared systems, achieving a notable average improvement of 22% over the second-best"
+    },
+    {
+     "statement": "The system demonstrates robustness across both high-fidelity medical devices (ECG) and noisy consumer wearable signals (BVP), sustaining high performance despite BVP being prone to noise and artifacts.",
+     "quote": "BVP signals are prone to noise and artifacts , but UniTS handles this via attention over time and features, sustaining high performance"
+    },
+    {
+     "statement": "In real-world home deployment with 6 patients, the vast majority of detected anomalies were confirmed as true positives by a medical expert, with only a small fraction attributed to sensor errors.",
+     "quote": "Results from the pre-pilot and the pilot, despite data noise, show that 93.75% of 32 anomalies (Table 2) were confirmed true positives"
+    },
+    {
+     "statement": "The system adapts to individual patient baselines rather than applying global thresholds, which is important because personal normality varies significantly across patients.",
+     "quote": "the pre-pilot patient’s systolic/diastolic blood pressure is consistently flagged as slightly or highly abnormal (yellow/red), despite being stable over time and representing their personal normality"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The clinical validation in the @HOME deployment relies on a single medical expert as the sole assessor, introducing a risk of subjective bias and limiting the reliability of the reported true positive rate.",
+     "quote": "ensuring expert and consistent evaluation despite being the sole assessor",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The @HOME evaluation is conducted on only 6 patients in a small pilot study, which is too few to support generalizable claims about the system's performance in real-world continuous monitoring.",
+     "quote": "Designed for deployment in both clinical and home settings, our system is currently monitoring in a pilot study 6 patients with neuro-degenerative conditions across diverse demographics",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The @HOME evaluation does not report recall or false negative rates, since only true and false positives were considered and false negatives require exhaustive review, meaning the actual detection completeness is unknown.",
+     "quote": "Only true and false positives were considered, as false negatives require exhaustive review",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The stress-detection benchmark uses only HR and HRV features derived from downsampled signals, which reduces the dimensionality and may not fully represent the challenges of multi-channel multivariate anomaly detection the system claims to address.",
+     "quote": "we downsample signals to extract HR and HRV every 10 seconds using a 60-second sliding window to emulate smartwatch-like conditions",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Agentic Anomaly Detection with ORCA-Style Dynamic Inductive Bias Adaptation in Multimodal Wearable Time Series Data",
+   "year": "2026",
+   "key": "roy2026agentic",
+   "approach": "The paper addresses anomaly detection in multivariate physiological time series from Wireless Body Area Networks (WBANs), focusing on the problem that a fixed temporal receptive field (the amount of historical context used to assess whether an observation is anomalous) is poorly suited to nonstationary signals. The proposed framework, ORCA, consists of three components: (i) a minimal gated recurrent unit (MinGRU) that removes the reset gate and recurrent affine transformations in the candidate computation to reduce overhead; (ii) a constant-normalization attention mechanism (ConSmax) that replaces softmax with an element-wise normalization using learnable scalar parameters, enabling parallelizable computation; and (iii) a lightweight supervisory agent that operates at inference time, outside the gradient-based training loop. The supervisory agent extracts low-dimensional summary statistics (variance and autocorrelation across sensor channels) from the current sliding window and uses heuristic decision boundaries to select a receptive field k from a discrete set (k ∈ {1, 3, 5}). This selected k truncates a relative positional bias matrix added to the attention scores, restricting temporal interactions to a dynamically chosen neighborhood. The final context-aware representation is mapped to a binary anomaly label for each window. Input is a multivariate sliding window of length L=15 with stride one; output is a binary anomaly prediction at the final time step. An optional, deco",
+   "evaluated_on": "Two datasets: a custom WBAN dataset with synchronized streams (heart rate, pulse rate, SpO2, temperature, inertial measurements) and MIMIC-IV clinical time series. Baselines include the identical architecture with fixed receptive fields (k=1,3,5) and lightweight recurrent models without attention. Metrics are AUROC and AUPRC at the window level. The paper does not report number of repetitions, confidence intervals, or variance across runs. Ablation variants include no agent (fixed k=3), random k policy, volatility-only agent, and correlation-only agent.",
+   "findings": [
+    {
+     "statement": "ORCA with agentic receptive field selection matches or slightly outperforms the best fixed-context baseline on both datasets, achieving near-saturated AUROC and AUPRC without requiring manual tuning of the temporal horizon.",
+     "quote": "On the MIMIC-IV benchmark, ORCA maintains strong detection performance after retraining, achieving AUROC and AUPRC of 0.998 and 0.98, respectively, and slightly outperforming the best fixed-context baseline"
+    },
+    {
+     "statement": "The supervisory agent's context selection is non-degenerate: it dynamically alternates among short, medium, and long receptive fields, favoring longer contexts during anomalous windows and shorter ones during stable periods.",
+     "quote": "This non-degenerate distribution confirms that ORCA does not collapse to a single fixed context and instead adapts its temporal inductive bias in response to local signal dynamics"
+    },
+    {
+     "statement": "Replacing the agent with a random policy or restricting it to a single statistical cue fails to produce systematic gains, indicating that the combination of multiple statistics in the agent's decision is necessary.",
+     "quote": "replacing the agent with a random policy or restricting it to a single statistical cue (volatility or correlation alone) fails to produce systematic gains, indicating that ORCA’s behavior is not driven by any isolated heuristic"
+    },
+    {
+     "statement": "ORCA achieves substantially lower memory usage and parameter count compared to a full Transformer, supporting edge deployment suitability.",
+     "quote": "ORCA reduces parameter count by over 6× compared to a full Transformer, while maintaining linear attention complexity and suitability for on-device inference"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The detection performance is near saturation across all methods on both datasets, making it impossible to determine from aggregate metrics whether adaptive receptive field selection provides a meaningful detection advantage over simpler fixed-context alternatives.",
+     "quote": "all variants achieve strong performance, reflecting the high separability of contextual anomalies in these settings. While a fixed-context baseline (k = 3) marginally matches or slightly exceeds the full ORCA model on aggregate metrics",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The supervisory agent uses deterministic heuristic decision boundaries rather than a learned policy, which may not generalize to more complex regime transitions or different signal characteristics beyond the tested datasets.",
+     "quote": "the supervisory agent relies on deterministic, heuristic decision boundaries derived from lightweight statistical probes. While this design ensures efficiency and stability, it may not capture more complex or subtle regime transitions",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No repetitions, variance across runs, or statistical significance tests are reported, making it unclear whether the small differences between adaptive and fixed-context variants are meaningful or attributable to randomness.",
+     "quote": "All models are trained using binary cross-entropy loss with the Adam optimizer. Training is performed with early stopping based on validation loss to prevent overfitting",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The custom WBAN dataset is not publicly available and its size, anomaly prevalence, and generation process are not described, limiting reproducibility and the ability to assess whether the near-saturated results reflect data easiness rather than model strength.",
+     "quote": "We construct a multivariate WBAN dataset collected from wearable sensors capturing physiological and motion-related signals. The dataset contains synchronized streams including heart rate, pulse rate, SpO2, temperature, and inertial measurements",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    1
+   ]
+  },
+  {
+   "title": "SPINEX: Similarity-based Predictions with Explainable Neighbors Exploration for Anomaly and Outlier Detection",
+   "year": "2024",
+   "key": "naser2024spinex",
+   "approach": "SPINEX is an unsupervised, similarity-based anomaly detection algorithm for multivariate data. It begins by accepting a dataset (NumPy array or DataFrame) and optionally applying a scaling transformation (standard, min-max, or robust) to normalize feature magnitudes. The algorithm can optionally compute pairwise feature interactions—linear (simple products of feature pairs) and nonlinear (logarithmic or square-root transformations of products)—to enrich the feature space and capture complex dependencies. A key configuration option enables variance-based weighting of features, giving more importance to higher-variance features in distance computations. The core anomaly scoring process computes, for each data point, the distance to every other point using a configurable distance metric (default Euclidean, optionally Manhattan or Minkowski), producing a vector of pairwise distances per row. It then calculates a baseline as the mean of these distance vectors across all rows, and for each point computes the absolute deviation of its distance vector from this baseline. The anomaly score for each point is the sum of these per-feature contributions. A threshold is applied—via a fixed percentile, a statistical mean-plus-k-sigma rule, or an adaptive quantile on recent scores—to classify points as normal (score below threshold) or anomalous (score above threshold). The algorithm also provides a basic explainability mechanism: it reports which individual features contribute most to each ",
+   "evaluated_on": "SPINEX was evaluated on 39 datasets: 21 synthetic datasets generated via a controlled function (varying mean shifts, covariance scales, outlier fractions from 2% to 22%, feature counts from 3 to 150, sample sizes from 100 to 5040, and complexity levels introducing nonlinear interactions) and 18 real-world datasets from domains including healthcare, finance, forensics, image recognition, and document analysis (with sample counts from 80 to 49,534 and feature counts from 5 to 259). It was compared against 21 established anomaly detection algorithms: ABOD, COF, COPOD, ECOD, Elliptic Envelope, Feature Bagging with KNN, GMM, HBOS, Isolation Forest, INNE, KDE, KNN, LODA, LMDD, LOF, MCD, OCSVM, QMCD, Robust Covariance, SOS, and SOD. All algorithms were run in their default settings. Metrics used were precision, recall, F1-score, and AUC-ROC. Performance was aggregated by ranking each algorithm per metric across all datasets and summing ranks for an overall position. The number of repetitions per experiment is not reported; results appear to come from single runs per dataset.",
+   "findings": [
+    {
+     "statement": "SPINEX achieves the top overall ranking among 24 algorithms on the synthetic datasets, outperforming established methods including COPOD, HBOS, and Isolation Forest.",
+     "quote": "SPINEX was found to rank at the top of algorithms on the synthetic datasets and the 7th on the real datasets"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All algorithms were run in default settings without any parameter tuning, which may disadvantage some baselines and overstate SPINEX's relative performance advantage.",
+     "quote": "All algorithms ran in default settings",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Despite its strong synthetic-dataset ranking, SPINEX does not include any feature selection mechanism, which the authors themselves acknowledge as a limitation, and this may hurt performance when irrelevant features are present.",
+     "quote": "Does not inherently include feature selection mechanisms",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The algorithm is not applied to any physiological or time-series data, so its performance on multi-channel temporal signals such as those found in physiological telemetry remains untested.",
+     "quote": "SPINEX can be accessed from [to be added",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Deep Isolation Forest for Anomaly Detection",
+   "year": "2022",
+   "key": "xu2022deep",
+   "approach": "The paper addresses two fundamental weaknesses of Isolation Forest (iForest): its inability to detect hard anomalies in high-dimensional or non-linear-separable data spaces, and an algorithmic bias that produces artefact regions with unexpectedly low anomaly scores. Both stem from the linear, axis-parallel partition strategy. The proposed method, Deep Isolation Forest (DIF), introduces a new representation scheme called a random representation ensemble: r casually (randomly) initialised neural networks map original data into d-dimensional random representation spaces, where non-linear interactions between original features are embedded. Standard iForest-style axis-parallel cuts are then applied on these new spaces; because each feature in the new space is a non-linear combination of original features, such cuts are equivalent to non-linear partitions in the original space, enabling isolation of hard anomalies. For efficiency, the paper proposes CERE (Computation-Efficient Representation Ensemble), which derives each ensemble member's weight matrix from a base matrix via rank-one perturbations (outer products of small random vectors), allowing all r representations to be computed simultaneously within a single mini-batch. For scoring, DEAS (Deviation-Enhanced Anomaly Scoring) augments the standard path-length measure with a deviation-based term that captures how close a data object's feature values are to the branching thresholds, reflecting local density in the projected spac",
+   "evaluated_on": "Ten real-world tabular datasets (Analysis, Backdoor, DoS, Exploits from UNSW_NB15; R8 text classification; Cover, Fraud, Pageblocks, Shuttle; Thrombin bio-activity), four graph datasets from Tox21 (HSE, MMP, p53, PPAR), and four time-series datasets from UCR archive (Mars spacecraft, Gait, ECG, ECG-w). Tabular data compared against iForest, EIF, PID, LeSiNN (isolation-based), and deep ensemble baselines eRDP, eREPEN, eDSVDD, eRECON. Graph and time-series data compared against EIF, LeSiNN, iForest, eGLocalKD, eTranAD. Metrics: AUC-ROC and AUC-PR with mean ± standard deviation across repetitions; paired Wilcoxon signed-rank test for significance. Scalability tested on synthetic datasets (up to 256,000 objects, up to 4,096 dimensions). Robustness tested at contamination ratios 0–10%. Ablation on DEAS and CERE. No number of repetitions is stated.",
+   "findings": [
+    {
+     "statement": "DIF significantly outperforms iForest and all its isolation-based extensions on tabular data, achieving the best average AUC-ROC and AUC-PR across ten datasets.",
+     "quote": "DIF significantly outperforms isolation-based methods at the 99% confidence level. DIF is the best isolation-based detector across all the ten datasets except AUC-PR on Fraud"
+    },
+    {
+     "statement": "DIF, without any training, outperforms ensembles of trained deep anomaly detectors on tabular data in both AUC-ROC and AUC-PR, while being roughly two orders of magnitude faster.",
+     "quote": "DIF achieves the best performance on seven out of ten datasets in terms of both AUC-ROC and AUC-PR, and it obtains very competitive results on the rest three datasets with less than 0.01 difference in AUC-ROC"
+    },
+    {
+     "statement": "DIF generalises well to graph and time-series data by simply swapping the randomly initialised network backbone, outperforming methods with learned representations and data-type-specific deep detectors on most datasets.",
+     "quote": "DIF is the best performer on three out of four datasets in both graph-level and time series anomaly detection tasks"
+    },
+    {
+     "statement": "Random representations provide better diversity than optimised representations, and the synergy between random representations and isolation-based scoring is essential: replacing either component degrades performance.",
+     "quote": "Averagely, the random representation ensemble contributes to 5%, 5%, 7%, and 15% AUC-ROC improvement than RDP-DIF, REPEN-DIF, DSVDD-DIF, and RECON-DIF, respectively"
+    },
+    {
+     "statement": "The DEAS scoring function and CERE efficiency method are both validated in ablation: DEAS improves AUC-PR by about 11%, and CERE reduces training time to roughly one-tenth without changing detection performance.",
+     "quote": "DIF significantly outperforms w/o DEAS at the 90% confidence interval and achieves approximate 11% AUC-PR improvement"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All experiments use real-world benchmark datasets with known anomaly definitions; no synthetic data with controlled, injected anomalies is used, making it unclear how the method behaves on precisely specified anomaly patterns such as those in physiological telemetry.",
+     "quote": "We employ a large collection of publicly available and commonly-used real-world datasets, including ten tabular datasets, four graph datasets, and four time-series datasets",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The number of repetitions for computing mean and standard deviation is never stated, making it impossible to judge whether the reported variability is reliable.",
+     "quote": "the detection accuracy is evaluated by two complementary metrics including Area Under the ROC Curve (AUC-ROC) and Area Under the PR Curve (AUC-PR",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The hyperparameters r=50, t=6, n=256 are fixed across all experiments without sensitivity analysis, so the robustness of DIF to these choices remains unexamined.",
+     "quote": "DIF uses 50 representations (r=50) and 6 isolation trees per representation (t=6), with 256 as subsampling size (n=256) for each iTree",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "title": "AD-NEV: A Scalable Multi-level Neuroevolution Framework for Multivariate Anomaly Detection",
+   "year": "2023",
+   "key": "pietron2023adnev",
+   "approach": "The problem is automatic optimization of anomaly detection models for multivariate time series without manual architecture tuning. AD-NEv is a multi-level neuroevolution framework operating in four stages. First, training data is downsampled by averaging consecutive data points and split into overlapping windows to reduce computational cost. Second, a genetic algorithm evolves a partition of input features into K subspaces (K typically set to 5), using correlation-based agglomerative clustering to seed the initial population; crossover exchanges feature-subspace assignments and three mutation operators (moving, vanishing, adding) refine the partition. Third, for each subspace, a separate population of autoencoder architectures (convolutional encoder-decoder) is evolved independently via a genetic algorithm that mutates and crosses over layer counts, channel counts, and window sizes; a diversity-preserving selection process based on a hyperparameter distance metric avoids premature convergence. Fourth, the best model per subspace undergoes non-gradient weight fine-tuning: a genetic operator perturbs a fraction of weights, and the fitness is the count of false positives on clean training data, iterated until zero FPs or stagnation is reached. The final ensemble combines the fine-tuned models via a crisp (hard) voting strategy with per-model thresholds, outputting binary normal/anomaly labels. Anomaly scores for individual models are reconstruction-error-based (Euclidean norm be",
+   "evaluated_on": "Four standard multivariate anomaly detection benchmarks: SWAT (Secure Water Treatment), WADI (Water Distribution), MSL (Mars Science Laboratory Rover), and SMAP (Soil Moisture Active Passive Satellite), all with train-on-normal-only (semi-supervised) setup and clear train/test separation. Compared against twelve methods: MAD-GAN, GNN, USAD, CNN 1D, NASA LSTM, UAE, LSTM-AE, LSTM-VAE, TCN AE, BeatGAN, OCAN, DAGMM, OmniAnomaly. Metric is point-wise F1-score. An ablation study isolates the contribution of enhanced subspace/model evolution and fine-tuning. Convergence studies vary population size, mutation probability, and mutation power on WADI. The paper does not report number of repetitions or variance across runs; experiments were executed on a pool of 8 Nvidia Tesla V100 GPUs.",
+   "findings": [
+    {
+     "statement": "AD-NEv outperforms all compared deep learning anomaly detection methods across all four benchmark datasets, with the largest margin on SMAP where it exceeds the second-best method by a substantial gap, and consistent improvements on the other datasets as well.",
+     "quote": "Overall, it is noteworthy that the models extracted by AD-NEv achieve the best results across all datasets when compared with all the other methods"
+    },
+    {
+     "statement": "The ensemble produces K submodels where K is much smaller than the number of input features M, requiring significantly fewer computational units than prior ensemble approaches that use one submodel per feature.",
+     "quote": "While the model in requires a number of submodels equal to the number of features, S=M, AD-NEv produces an ensemble model with K submodels working on K subspaces, K<<M"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "No report of repeated runs, variance, or confidence intervals across stochastic evolution runs, making it unclear whether the reported F1-scores are stable or subject to high variance across different random seeds.",
+     "quote": "Each population contains N_ p solutions. After that, the single iteration is repeated N_ g times",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The total execution time is very high, ranging from roughly three to over five days even with eight GPUs, which limits practical applicability and comparability to simpler methods.",
+     "quote": "the whole neuroevolution process, including the final training and evaluation, lasted the following execution times: SWAT – 74h; WADI – 131.8h; MSL – 18.8h; SMAP – 58.2h",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The crisp voting ensemble strategy is selected empirically as better than majority voting, but no systematic comparison or statistical justification is provided for this design choice.",
+     "quote": "This voting mechanism was empirically determined and selected since it gives better results than standard approaches such as majority voting",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The convergence studies and parameter sensitivity analysis are conducted primarily on WADI alone, with an assertion that behavior is consistent across datasets but no supporting per-dataset data provided.",
+     "quote": "It should be noted that, for all datasets, the behavior is consistent with that observed with WADI",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "A Robust Autoencoder Ensemble-Based Approach for Anomaly Detection in Text",
+   "year": "2024",
+   "key": "pantin2024robust",
+   "approach": "The paper addresses anomaly detection in text, specifically distinguishing between independent anomalies (documents from unrelated topics appearing in a corpus) and contextual anomalies (documents from a related but sub-topic appearing in a wrong topic). The authors propose RoSAE (Robust Subspace Local Recovery Autoencoder Ensemble), which combines several components. First, each base detector is a Robust Subspace Local Recovery AutoEncoder (RLAE), consisting of an encoder that maps input instances (represented via RoBERTa sentence embeddings) to a latent space, a Robust Subspace Recovery (RSR) layer that linearly projects the latent representation into a lower-dimensional subspace where inliers cluster around their original locations while outliers are pushed far away, and a decoder that reconstructs the input. To increase diversity among base detectors, each autoencoder has a random pruning rate drawn from a uniform distribution between 0.2 and 0.5 applied to its network connections. The training loss combines three terms: the standard autoencoder reconstruction loss, a robust subspace recovery loss (using an l2,p-norm to enforce that inliers stay near their original locations in the subspace, plus an orthogonality constraint on the projection matrix), and a Local Neighbouring Embedding (LNE) term inspired by Locally Linear Embedding that encourages the latent representation to preserve local linear relationships among k-nearest neighbours, thus mitigating manifold collapse",
+   "evaluated_on": "Eight text classification datasets: 20 Newsgroups, Reuters-21578, DBpedia 14, Web of Science, Enron, SMS Spam, IMDB, and SST2, all contaminated with TAC at contamination rates of 0.05 and 0.10. Baselines include OCSVM (via PyOD), RSRAE (robust subspace recovery autoencoder without locality), RandNet (randomly connected autoencoder ensemble without RSR or LNE), CVDD (contrastive-based anomaly detection with few-shot learning), and FATE (few-shot learning approach with anomaly awareness; FATE uses 5 known anomalies). Metrics are Area Under ROC Curve (AUC) and Average Precision (AP). Results are averaged over 10 runs per corpus and contamination type. The ensemble uses 20 base predictors (with additional study up to 30+). Latent dimension for the LNE layer is 32. The number of repetitions is 10.",
+   "findings": [
+    {
+     "statement": "The RoSAE ensemble outperforms all baselines on contextual anomaly detection in terms of both AUC and AP, with particularly notable gains on average precision over the strongest competitor.",
+     "quote": "On AP metric, RoSAE presents 9% higher results than top competitor, on average"
+    },
+    {
+     "statement": "For independent anomalies, RoSAE is competitive with the strongest baseline (FATE) but does not consistently outperform all methods, especially on topic-based corpora where OCSVM and FATE are also strong.",
+     "quote": "RoSAE succeeds to compete against recent contributions like FATE. While the results are similar, our approach is notably standing over the others on non topic-related corpora"
+    },
+    {
+     "statement": "The ensemble approach reduces variance across runs, making RoSAE more stable than individual detectors and competing baselines, as shown by tighter box-plot spreads and scores closer to the median under difficult conditions (low contamination rate and limited training data).",
+     "quote": "the variance of our model is noticeable as the box variance are always similar or smaller than its competitors"
+    },
+    {
+     "statement": "Adding the locality term (LNE) to the robust subspace recovery autoencoder and combining multiple such autoencoders into an ensemble with random connections and median aggregation is sufficient to achieve competitive or superior results on both independent and contextual anomaly scenarios.",
+     "quote": "In RoSAE, we use the reconstruction error of each autoencoders and then we normalise each base detector scores through the standard deviation of one unit. We then take the median value for each observation"
+    },
+    {
+     "statement": "The number of base detectors saturates around 20–30, beyond which there is no substantial performance gain despite increased computational cost.",
+     "quote": "starting from 30, there is not substantial gains to increase the number of base detector in the ensemble"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All anomaly evaluations rely entirely on synthetic contamination of text corpora rather than real-world anomalous text, limiting the generalizability of the findings.",
+     "quote": "While our work is an attempt to reproduce real-world scenario, we only rely to synthetic contamination",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The method uses only 10 repetitions for averaging results, and no confidence intervals or formal statistical tests are reported to support the claimed improvements.",
+     "quote": "We also keep the number of runs for each corpus and each split contamination to 10",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The approach is designed and evaluated exclusively for text anomaly detection using topic-based contamination, with no demonstration on time-series, sensor, or other continuous multivariate data, which limits transferability to the thesis topic of physiological telemetry.",
+     "quote": "we propose two principal contributions in this paper: contextual anomaly contamination and a novel ensemble-based approach",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The hyperparameter sensitivity study for the locality weight is limited, and the paper acknowledges that the optimal value of the LNE neighbour count varies significantly across datasets, suggesting dataset-specific tuning is needed.",
+     "quote": "this hyperparameter needs to be wisely picked. While a low value seems to be preferable, we can see that our autoencoder is still robust against this hyperparameter for other dataset",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    1,
+    2
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Odporność komitetu losowych podprzestrzeni na anomalie ukryte w podzespole kanałów fizjologicznych w porównaniu z detektorem Z",
+   "builds_on": "xu2022deep",
+   "gap": "bacher2021nonparametri pokazuje, że komitety podprzestrzeni mają przewagę, gdy anomalie są skupione w podzespole atrybutów, ale ich pomiar d_MA wymaga dyskretyzacji i jest nieefektywny przy wysokiej wymiarowości; kim2026lens i xu2022deep stosują podprzestrzenie, ale nie badają systematycznie zależno",
+   "proposal": "Implementacja uproszczonego Deep Isolation Forest (DIF): losowe mapowania wielowymiarowych okien czasowych (kanal × czas) do losowych reprezentacji za pomocą niez treningowych sieci jednowarstwowych, następnie standardowy Isolation Forest na reprezentacjach, scoring przez DEAS (odległość ścieżki + d",
+   "hypothesis": "Komitety losowych podprzestrzeni osiągną wyższe AUROC niż detektor Z, szczególnie przy małych rozmiarach podprzestrzeni anomalii (1–2 kanały), gdzie jednowymiarowa agregacja maskuje sygnał anomalii; przy pełnowymiarowych anomalich różnica zmaleje.",
+   "metric": "AUROC"
+  },
+  {
+   "title": "Wpływ liczby detektorów i strategii agregacji na stabilność komitetu losowych podprzestrzeni w detekcji anomalii telemetrycznych",
+   "builds_on": "xu2022deep",
+   "gap": "pantin2024robust empirycznie stwierdza nasycenie na 20–30 detektorach, ale bez analizy wariancji między powtórzeniami i bez testu istotności; kim2026lens jest deterministyczny (zero odchylenia) dzięki ważeniu AdaBoost, ale nie badana pozostaje rola losowości podprzestrzeni vs. losowości modelu; roy2",
+   "proposal": "Ten sam generator danych i typy anomalii co w kierunku 1. Komitet losowych podprzestrzeni z uproszczonym DIF (losowa reprezentacja jednowarstwową siecią, Isolation Forest na reprezentacji, DEAS scoring). Systematyczna analiza: (a) liczba detektorów ∈ {5, 10, 20, 30, 50}, (b) 4 strategie agregacji (m",
+   "hypothesis": "AUROC rośnie szybko do ~15–20 detektorów i nasyci się powyżej tego progu; mediana i głosowanie większościowe dadzą niższe SD niż średnia i max-score; detektor Z będzie mniej stabilny (wyższe SD) ze względu na brak adaptacji do wielowymiarowości.",
+   "metric": "AUROC"
+  },
+  {
+   "title": "Odporność komitetu podprzestrzennego i detektora Z na szum pomiarowy w wielokanałowej telemetrii fizjologicznej",
+   "builds_on": "xu2022deep",
+   "gap": "mansour2026signal2symbo wykazuje odporność VQ-VAE na szum i dryf bazowy, ale testoval to tylko na jednym zbiorze (Bonn EEG) i dwóch typach perturbacji; gabrielli2025ai twierdzi o odporności na szum sygnału BVP, ale bez kwantyfikacji progu degradacji; kim2026lens nie bada odporności na perturbacje we",
+   "proposal": "Generator danych syntetycznych K=6 kanałów (AR(1)+trend sinusoidalny+szum biały), analogiczny do kierunku 1. Trzy poziomy szumu addytywnego (SNR 20, 10, 5 dB) i trzy poziomy dryfu bazowego (sinusoidy o amplitudzie 0.1, 0.3, 0.5× amplitudy sygnału) nakładane niezależnie na wszystkie kanały. Anomalie ",
+   "hypothesis": "Komitety podprzestrzeni utrzymają wyższe AUROC niż detektor Z przy wszystkich poziomach szumu i dryfu, ponieważ losowe podprzestrzenie częściowo uśredniają efekt perturbacji na kanałach, podczas gdy detektor Z na średniej jest wrażliwy na systematiczne przesunięcia; ΔAUROC komitetu będzie mniejszy n",
+   "metric": "AUROC"
+  }
+ ],
+ "direction": {
+  "title": "Odporność komitetu losowych podprzestrzeni na anomalie ukryte w podzespole kanałów fizjologicznych w porównaniu z detektorem Z",
+  "builds_on": "xu2022deep",
+  "gap": "bacher2021nonparametri pokazuje, że komitety podprzestrzeni mają przewagę, gdy anomalie są skupione w podzespole atrybutów, ale ich pomiar d_MA wymaga dyskretyzacji i jest nieefektywny przy wysokiej wymiarowości; kim2026lens i xu2022deep stosują podprzestrzenie, ale nie badają systematycznie zależno",
+  "proposal": "Implementacja uproszczonego Deep Isolation Forest (DIF): losowe mapowania wielowymiarowych okien czasowych (kanal × czas) do losowych reprezentacji za pomocą niez treningowych sieci jednowarstwowych, następnie standardowy Isolation Forest na reprezentacjach, scoring przez DEAS (odległość ścieżki + d",
+  "hypothesis": "Komitety losowych podprzestrzeni osiągną wyższe AUROC niż detektor Z, szczególnie przy małych rozmiarach podprzestrzeni anomalii (1–2 kanały), gdzie jednowymiarowa agregacja maskuje sygnał anomalii; przy pełnowymiarowych anomalich różnica zmaleje.",
+  "metric": "AUROC"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "mansour2026signal2symbo",
+    "gabrielli2025ai"
+   ],
+   "statement": "mansour2026signal2symbo twierdzi, że VQ-VAE tokenizacja jest wybitnie odporna na szum i dryf bazowy (brak mierzalnej degradacji AUROC), podczas gdy gabrielli2025ai sugeruje, że UniTS radzi sobie z szumem sygnałów BVP tylko dzięki uwadze nad czasem i cechami, implikując, że odporność jest właściwości",
+   "why": "mansour2026 testuje odporność wyłącznie na Bonn EEG (jeden zbiór, jeden typ sygnału), a gabrielli2025 na danych stresowych z ECG/BVP — różnice w charakterystyce sygnału, częstotliwości próbkowania i definicji anomalii uniemożliwiają bezpośrednie porównanie; brak jednak wspólnego benchmarku robustnes"
+  },
+  {
+   "papers": [
+    "xu2022deep",
+    "pantin2024robust"
+   ],
+   "statement": "xu2022deep pokazuje, że losowe (nie treningowe) reprezentacje sieci są lepsze niż optymalizowane i wystarczają do pokonania treningowych detektorów głębokowych, podczas gdy pantin2024robust osiąga lepsze wyniki dankaensemble'u treningowych autoencoderów z losowym pruning, RSR i LNE — co sugeruje, że",
+   "why": "xu2022ewaluje na danych tabelarycznych i czasowych bez sekwencyjnej struktury kanwej w sensie korelacji międzykanałowej, a pantin2024 na embeddingach tekstowych; różne domeny danych i rodzaje anomalii (globalne vs. kontekstowe) mogą preferować inne mechanizmy — losowość daje różnorodność, ale trenin"
+  },
+  {
+   "papers": [
+    "kim2026lens",
+    "roy2026agentic"
+   ],
+   "statement": "kim2026lens raportuje zerową zmienność swojej metody między uruchomieniami (deterministyczność ważenia AdaBoost), co stoi w kontrze do podejścia roy2026agentic, gdzie adaptacja pola receptive field przez agenta nadzorczego jest stochastyczna i niedeterministyczna, a obie prace twierdzą o skutecznośc",
+   "why": "kim2026 stosuje deterministyczne ważenie punktów danych przy zachowaniu losowości tylko w próbkowaniu podprzestrzeni PCA (co przy dużych zbiorach daje zbieżność), a roy2026 opiera adaptację na heurystyce agenta działającej per-okno; determinizm kim2026 może być artefaktem dużej liczebności próby, a "
+  },
+  {
+   "papers": [
+    "bacher2021nonparametri",
+    "xu2022deep"
+   ],
+   "statement": "bacher2021nonparametri twierdzi, że komitety podprzestrzeni tracą przewagę, gdy anomalie rozłożone są w całym przestrzeni danych i wtedy prostsze metody niedopasowane bywają lepsze, podczas gdy xu2022deep pokazuje, że DIF z losowymi reprezentacjami nieprzestrzennymi (bez jawnego podziału na podprzes",
+   "why": "AAG w bacher2021 operuje na jawnych podzbiorach atrybutów i jest projektowany do anomalii lokalnych, a DIF w xu2022 tworzy gęste losowe projekcje, które domieszkowują wszystkie wymiary — te dwa pojęcia 'podprzestrzeni' są odmienne i nie są porównywalne bezpośrednio."
+  }
+ ]
+}

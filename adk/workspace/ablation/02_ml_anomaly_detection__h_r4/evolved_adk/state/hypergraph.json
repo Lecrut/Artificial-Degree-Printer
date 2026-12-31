@@ -1,0 +1,1436 @@
+{
+  "version": 2,
+  "vertices": {
+    "params.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement params.py: Contains all research parameters: factor levels, detection thresholds, ensemble sizes, seeds, repetitions, smoke overrides, display labels, and parameter-sweep grids used across every other module.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "data_generator.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement data_generator.py: Generates synthetic multi-channel physiological telemetry data (4–6 channels with inter-channel correlations from mixed distributions) with injected anomalies of configurable types and severities at known positions.. Implement every name its interface declares: generate_dataset.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > _get_severity_multiplier]: The severity map (lines 101: 0.5, 101: 2.0) hard-codes numeric multipliers for 'low', 'medium', 'high' directly in the module body instead of reading them from a parameter in params.py (e.g., a SEVERITY_MULTIPLIERS dict), so the anomaly magnitudes the experiment actually uses are not traceable to the declared experiment configuration. Fix: Read the severity-to-multiplier mapping (or individual multipliers) from params.py so the experiment configuration is the single source of truth. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: The normal data is generated as a sample-by-sample continuous mixture of Gaussian and Uniform distributions (line 58: mix_weight * gauss_samples + (1 - mix_weight) * uniform_samples), which produces a single blended distribution per channel. The docstring says 'mixed distributions', which in the anomaly-detection context typically means a component/mixture model where normal data itself has identifiable structure; however, more critically, the planned interface describes inter-channel correlations introduced 'via a random correlation matrix (constructed via the Lulu method or similar approach to ensure positive semi-definiteness)', but the code uses a naive A@A.T + noise heuristic (lines 28-29) that may not reliably produce the kind of correlation structure described, and the 0.3 identity offset dominates for many ",
+            "CODE_AUDIT not_the_planned_method [data_generator.py > _inject_drift]: The docstring describes 'gradual ramp-like shift … making the sample deviate progressively,' but the function applies the ramp only across the set of anomalous sample indices (which are scattered uniformly at random throughout the dataset). This produces a ramp effect across non-contiguous positions, which is not a gradual drift in the physiological signal timeline; it is merely a per-sample magnitude scaling unrelated to temporal ordering. Fix: Apply the drift over a contiguous block of samples (a time window) or explicitly document that the 'drift' is a per-anomaly ramp across non-contiguous positions, matching the intended experimental semantics. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "97c0d695d08c"
+        },
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > _get_severity_multiplier]: The severity map (lines 101: 0.5, 101: 2.0) hard-codes numeric multipliers for 'low', 'medium', 'high' directly in the module body instead of reading them from a parameter in params.py (e.g., a SEVERITY_MULTIPLIERS dict), so the anomaly magnitudes the experiment actually uses are not traceable to the declared experiment configuration. Fix: Read the severity-to-multiplier mapping (or individual multipliers) from params.py so the experiment configuration is the single source of truth. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > generate_dataset]: Channel means (line 65: 75.0, 120.0, 97.5, 16.0, 36.8, 72.0) and channel standard deviations (line 66: 15.0, 12.0, 1.5, 4.0, 0.3, 3.0) are hard-coded in the module body rather than read from params.py; these define the physiological signal ranges of the dataset and are experimental settings that the thesis would cite. Fix: Move the channel means and standard deviations arrays into params.py (e.g., as CHANNEL_MEANS and CHANNEL_STDS) and read them in generate_dataset. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > generate_dataset]: The Gaussian/Uniform mixing threshold (0.6), the uniform amplitude scale (0.5), the mixture weight scaling factor (0.5), and the magnitude multipliers used in the normal-data generation (lines 43–46) are all hard-coded numeric constants that define the shape and structure of the dataset's distributional properties; these are experimental settings that the thesis would cite but are not read from params.py, and params.py already declares ANOMALY_RATE and other dataset parameters that should govern the generator. Fix: Move the Gaussian-mixture probability, uniform amplitude range, and mixture weight scaling into params.py (e.g., GAUSSIAN_MIXTURE_PROB, UNIFORM_AMPLITUDE) and read them in generate_dataset. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it "
+          ],
+          "version": "2e35eca0a691"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "baseline_zscore.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement baseline_zscore.py: Implements the static univariate Z-score anomaly detector that flags any sample where any channel's absolute Z-score exceeds the configured threshold, serving as the baseline for comparison.. Implement every name its interface declares: detect.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "method_rssl.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement method_rssl.py: Implements the Random Subspace Learning (RSSL) anomaly detector based on Liu2015: bootstrap sampling of observations combined with random attribute subsets, covariance determinant selection, and Mahalanobis-distance scoring with chi-squared thresholding.. Implement every name its interface declares: RSSLDetector, RSSLDetector.__init__, RSSLDetector.fit, RSSLDetector.score, RSSLDetector.predict.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [method_rssl.py > RSSLDetector.fit]: The planned interface and module docstring specify 'covariance-determinant subspace selection' as a step, but the implementation stores every randomly selected subspace without computing or filtering by the covariance determinant; the only determinant check is a near-singularity guard for the inverse, not a quality-based selection criterion. Fix: After computing the covariance matrix (or its log-determinant), apply a selection step that chooses only the 'best' subspaces according to the determinant criterion described in the method specification (e.g., select the top-n_subspaces by determinant among a larger pool of random candidates), so that the stored subspaces reflect the covariance-determinant subspace selection of Liu et al. (2015). (the tests pass; this is what they do not check — keep the planned interface and",
+            "CODE_AUDIT setting_outside_parameters [method_rssl.py > RSSLDetector.fit]: The random state for bootstrap sampling and column selection is created via `np.random.default_rng()` without an explicit seed, meaning the fitted model is non-deterministic across calls and irreproducible, despite the planned interface stating 'After fit(), calling score() or predict() returns deterministic results for the same input because all randomness occurred during fitting.' No seed parameter or read from the parameters module's RANDOM_SEEDS is used. Fix: Accept a seed argument in the constructor or fit method (defaulting to a value from the parameters module or derived from it), and pass it to `np.random.default_rng(seed)` so that repeated fitting on the same data with the same seed produces identical subspaces. (the tests pass; this is what they do not check — keep the planned interface and make the code"
+          ],
+          "version": "d1e8b805d358"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [method_rssl.py > RSSLDetector.fit]: Candidates are selected by sorting on the log-determinant of the covariance in descending order (line `candidates.sort(key=lambda c: c['logdet'], reverse=True)`), which picks subspaces with the highest covariance determinant — i.e., the most spread-out (potentially least discriminative) subspaces. Liu et al. (2015), the cited reference, selects subspaces by the lowest determinant (or smallest volume), favouring compact subspaces where the covariance is smallest and anomalies are easier to detect. The selection criterion is inverted relative to the published method. Fix: Sort candidates by log-determinant in ascending order (remove `reverse=True`) so that subspaces with the smallest covariance volume are selected, matching Liu et al. (2015). (the tests pass; this is what they do not check — keep the planned interface a"
+          ],
+          "version": "5faecab61234"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestScore.test_returns_empty_list_for_empty_input _____________________________________________________________________________________________________________________________\ntests/test_method_rssl.py:110: in test_returns_empty_list_for_empty_input\nresult = det.score([])\n^^^^^^^^^^^^^\nmethod_rssl.py:92: in score\nsub_X = X_arr[:, cols]\n^^^^^^^^^^^^^^\nE IndexError: index 0 is out of bounds for axis 1 with size 0\n___________________________________________________________________________________________________________________________ TestPredict.test_returns_empty_list_for_empty_input ____________________________________________________________________________________________________________________________\ntests/test_method_rssl.py:171: in test_retu"
+          ],
+          "version": "3f49f557e6f5"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestScore.test_returns_empty_list_for_empty_input _____________________________________________________________________________________________________________________________\ntests/test_method_rssl.py:82: in test_returns_empty_list_for_empty_input\nresult = det.score([])\n^^^^^^^^^^^^^\nmethod_rssl.py:92: in score\nsub_X = X_arr[:, cols]\n^^^^^^^^^^^^^^\nE IndexError: index 0 is out of bounds for axis 1 with size 0\n___________________________________________________________________________________________________________________________ TestPredict.test_returns_empty_list_for_empty_input ____________________________________________________________________________________________________________________________\ntests/test_method_rssl.py:132: in test_retur"
+          ],
+          "version": "3f49f557e6f5"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T7_FIX1"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "evaluation.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement evaluation.py: Computes anomaly detection metrics (precision, recall, F1) by comparing predicted anomaly labels against ground-truth positions, aggregating over repetitions and seeds.. Implement every name its interface declares: evaluate.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "impl",
+      "description": "Implement experiment.py: Orchestrates the full experiment: for each repetition, seed, anomaly type, and severity level generates data, runs both detectors, evaluates results; additionally sweeps RSSL hyperparameter grids (subspace count, subspace dimension, cutoff quantile) to produce sensitivity analysis results, and writes all rows to tidy results.csv.. Implement every name its interface declares: run_experiment.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T11",
+          "issues": [
+            "TYPE_ERROR [experiment.py]: line 33: \"list[dict[str, float]]\" has no attribute \"values\" (attr-defined)",
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 225, in create_figures\nall_paths.extend(_make_bar_charts(df))\n~~~~~~~~~~~~~~~~^^^^\nFile \"figures.py\", line 54, in _make_bar_charts\ntypes = sorted(agg[\"anomaly_type\"].unique())\nTypeError: '<' not supported between instances of 'str' and 'float'"
+          ],
+          "version": "2c1194b8cc32"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T11_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Reads results.csv and produces all thesis figures: bar charts comparing F1 by anomaly type and severity, box-plots showing variability across repetitions, parameter sensitivity curves, and summary heatmaps.. Implement every name its interface declares: create_figures.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and figures.py wrong: The interface is coherent and the implementation repeatedly fails to handle NaN values in the parsed anomaly_type column. When the setting column has rows that lack an anomaly_type key (e.g., sensitivity-sweep rows with only subspace_dim/n_subspaces/cutoff_quantile), _parse_setting returns an empty dict, and joining with pd.Series produces NaN for the anomaly_type column. The implementation uses dropna only in _make_bar_charts but not in _make_boxplot (or the other helpers). The coder must drop rows with missing anomaly_type (and severity where needed) from the parsed sub-dataframes before calling sorted() on their unique values, in every helper function that sorts or groups by these columns."
+          ]
+        },
+        {
+          "task_id": "R2_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 187, in create_figures\nall_paths.extend(_make_boxplot(df))\n~~~~~~~~~~~~~^^^^\nFile \"figures.py\", line 89, in _make_boxplot\nsns.boxplot(data=plot_df, x='anomaly_type', y='f1', hue='method', ax=ax, palette='Set1')\n~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/seaborn/categorical.py\", line 1597, in boxplot\np = _CategoricalPlotter(\ndata=data,\n...<4 lines>...\nlegend=legend,\n)\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/seaborn/categorical.py\", line 67, in __init__\nsuper().__init__(data=data, variables=variables)\n~~~~~~~~~~~~~~~~^^"
+          ],
+          "version": "4a579093819f"
+        },
+        {
+          "task_id": "R2_1",
+          "issues": [
+            "The figures were drawn, but a reader cannot use them: heatmap_rssl.png prints names of the code (amplitude_spike, correlation_break). Print the words of `LABELS` of the parameters module: `LABELS.get(name, name.replace('_', ' '))` for every method, metric and setting, on axes, ticks, legend and title. heatmap_rssl.png has a title above it (\"Komitet RSSL\"), and the thesis prints its caption below: the reader gets two descriptions. Leave the title out (`set_title` only tells apart the panels of one figure)."
+          ],
+          "version": "108638784ef0"
+        },
+        {
+          "task_id": "R2_1",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [figures.py > create_figures]: The minimum file size threshold of 100 bytes (line 199) is hardcoded: `os.path.getsize(path) < 100` silently removes figures below this threshold without logging, making the threshold an invisible quality control parameter that is not governed by params.py. Fix: Move the minimum figure file size threshold to params.py so the experiment configuration is explicit and the threshold can be adjusted without modifying figure generation code. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [figures.py > _make_sensitivity_curves]: The list of RSSL sensitivity parameters `['n_subspaces', 'subspace_dim', 'cutoff_quantile']` (line 117) is hardcoded; adding or removing a sensitivity parameter in params.py requires a corresponding manual edit here, risking that a planned sensitivity sweep is not visualized. Fix: Derive the list of sensitivity parameters from params.py (e.g., by reading the parameter names that are swept during the sensitivity experiment) instead of hardcoding them in the figure module. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "a5e6480d8ec5"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R3_1"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "tests/test_data_generator.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_dataset from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_baseline_zscore.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of detect from baseline_zscore.py in tests/test_baseline_zscore.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestDetectionBehaviour.test_all_normal_not_flagged ____________________________________________________________________________________________________________________________\ntests/test_baseline_zscore.py:69: in test_all_normal_not_flagged\nassert sum(result) == 0\nE assert 2 == 0\nE + where 2 = sum([0, 0, 0, 0, 0, 0, ...])\nFAILED tests/test_baseline_zscore.py::TestDetectionBehaviour::test_all_normal_not_flagged - assert 2 == 0\n1 failed, 15 passed in 0.21s"
+          ],
+          "version": "95479362384a"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_baseline_zscore.py > TestDetectionBehaviour.test_at_threshold_not_flagged]: The test claims to verify that a sample whose absolute Z-score is exactly equal to the threshold is not flagged (strictly-exceeds semantics), but it uses threshold=999.0 so no sample is anywhere near the boundary; the test passes for any implementation regardless of whether it uses '>' or '>=' comparison. Fix: Construct an input where a sample's maximum absolute Z-score equals the threshold exactly (e.g., a small symmetric dataset where one sample's Z-score is provably 2.0) and pass that value as the threshold, then assert that sample is not flagged. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "572b4ddac9cf"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T5_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_method_rssl.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of RSSLDetector from method_rssl.py in tests/test_method_rssl.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T7_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_evaluation.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of evaluate from evaluation.py in tests/test_evaluation.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "impl",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza, zakres badawczy i struktura pracy.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Znaczenie monitorowania fizjologicznego, problem fałszywych alarmów i przeoczeń, wyzwanie wielokanałowych danych czasowych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel pracy i teza — Sformułowanie tezy, kryterium sukcesu (F1), zakres eksperymentów i ograniczenia.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura pracy — Krótki przegląd rozdziałów i logika wywodu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd metod detekcji anomalii — Stan wiedzy na temat metod detekcji anomalii w danych wielowymiarowych, ze szczególnym uwzględnieniem metod podprzestrzeniowych i ich ograniczeń w kontekście telemetrii fizjologicznej.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detekcja anomalii w danych wielowymiarowych — Klasyfikacja metod (odległościowe, oparte na gęstości, podprzestrzeniowe), pojęcia myopicity i curse of dimensionality.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metody podprzestrzeniowe — Przegląd RSSL (Liu2015), V-GAN, GSAAL, k-NS, Gloss, LocOut — zasady działania, wirtualne porównanie zalet i wad.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detekcja anomalii w telemetrii fizjologicznej — Metody stosowane w monitoringu pacjentów (DSTAN-Med, Leger2026, Roy2026), problemy: nieprzewidywalność sygnałów, rzadkie anomalie, wymagania w czasie rzeczywistym.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Luki badawcze i kierunki badań — Brak walidacji metod podprzestrzeniowych na danych fizjologicznych, potrzeba prostych, interpretowalnych metod bazowych, uzasadnienie wyboru RSSL.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metodyka badawcza — Opis proponowanego detektora RSSL, metody bazowej Z-score, sposobu generowania danych syntetycznych, protokołu eksperymentu i metryk oceny.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Generator danych syntetycznych — Model generowania wielokanałowej telemetrii: rozkłady składowych, korelacje międzykanałowe, typy anomalii (skok amplitudy, dryf, zmiana korelacji, szum impulsowy) i ich parametry.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detektor bazowy: wartość Z — Zasada działania jednowymiarowego detektora Z-score, dobór progu, ograniczenia w wykrywaniu anomalii korelacyjnych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detektor RSSL: komitet losowych podprzestrzeni — Algorytm: bootstrap, losowy wybór atrybutów, determinanta kowariancji, odległość Mahalanobisa, próg chi-kwadrat; parametry i uzasadnienie wyboru.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metryki oceny i protokół eksperymentu — Precision, recall, F1; definicje przy znanym położeniu anomalii; liczba powtórzeń, ziarna losowości, warunek determinizmu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wyniki eksperymentów — Prezentacja i analiza wyników porównawczych obu detektorów w zależności od typu anomalii, poziomu trudności i wariancji między powtórzeniami.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wyniki dla anomalii typu skok amplitudy — Porównanie F1, precision i recall obu detektorów; analiza rozrzutu między powtórzeniami.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wyniki dla anomalii korelacyjnych — Kluczowy eksperyment: anomalie widoczne tylko w zmianach współzależności między kanałów; przewaga RSSL nad Z-score.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wyniki dla pozostałych typów anomalii — Dryf, szum impulsowy — wyniki uzupełniające obraz odporności metod.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Analiza wrażliwości na parametry — Wyniki analizy wrażliwości RSSL na liczbę podprzestrzeni, wymiar podprzestrzeni i próg chi-kwadrat; identyfikacja optymalnych zakresów parametrów.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Podsumowanie wyników porównawczych — Zestawienie głównych wyników, interpretacja w kontekście tezy, odniesienie do literatury.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski i kierunki dalszych badań — Odpowiedź na tezę, ograniczenia badania, wnioski praktyczne i propozycje rozszerzeń.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Weryfikacja tezy — Czy komitet RSSL osiąga wyższy F1 od detektora Z; w jakim stopniu; dla jakich typów anomalii.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ograniczenia badania — Syntetyczny charakter danych, założenia rozkładów, rozmiar eksperymentu, brak testów na danych klinicznych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kierunki dalszych badań — Implementacja online, testy na rzeczywistych zbiorach (MIMIC, PhysioNet), rozszerzenie o metody adaptacyjne.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/f1_boxplot.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/f1_bar_chart.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/heatmap_rssl.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:params.py": {
+      "type": "I",
+      "members": {
+        "params.py": "P",
+        "method_rssl.py": "C",
+        "experiment.py": "C",
+        "figures.py": "C"
+      },
+      "spec": {
+        "import": "params",
+        "symbols": {
+          "N_CHANNELS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_SAMPLES_NORMAL": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_RATE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "N_REPETITIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "RANDOM_SEEDS": {
+            "kind": "const",
+            "type": "list"
+          },
+          "Z_SCORE_THRESHOLD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "RSSL_N_SUBSPACES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "RSSL_SUBSPACE_DIM": {
+            "kind": "const",
+            "type": "int"
+          },
+          "RSSL_BOOTSTRAP_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "RSSL_CUTOFF_QUANTILE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ANOMALY_TYPE_LEVELS": {
+            "kind": "const",
+            "type": "list"
+          },
+          "SEVERITY_LEVELS": {
+            "kind": "const",
+            "type": "list"
+          },
+          "RSSL_N_SUBSPACES_GRID": {
+            "kind": "const",
+            "type": "list"
+          },
+          "RSSL_SUBSPACE_DIM_GRID": {
+            "kind": "const",
+            "type": "list"
+          },
+          "RSSL_CUTOFF_QUANTILE_GRID": {
+            "kind": "const",
+            "type": "list"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Declares all research parameters—factor levels, detector hyper-parameters, random seeds, repetition counts, hyper-parameter sweep grids, smoke overrides, and display labels—used across every other module.\"\"\"\n\n\nN_CHANNELS: int = 5\nN_SAMPLES_NORMAL: int = 500\nANOMALY_RATE: float = 0.10\nN_REPETITIONS: int = 10\nRANDOM_SEEDS: list = [42, 123, 256]\nZ_SCORE_THRESHOLD: float = 3.0\nRSSL_N_SUBSPACES: int = 30\nRSSL_SUBSPACE_DIM: int = 3\nRSSL_BOOTSTRAP_FRACTION: float = 0.8\nRSSL_CUTOFF_QUANTILE: float = 0.95\nANOMALY_TYPE_LEVELS: list = ['amplitude_spike', 'drift', 'correlation_break', 'impulsive_noise']\nSEVERITY_LEVELS: list = ['low', 'medium', 'high']\nRSSL_N_SUBSPACES_GRID: list = [10, 20, 30, 50]\nRSSL_SUBSPACE_DIM_GRID: list = [2, 3, 4]\nRSSL_CUTOFF_QUANTILE_GRID: list = [0.90, 0.95, 0.99]\nSMOKE_OVERRIDES: dict = {'N_SAMPLES_NORMAL': 100, 'N_REPETITIONS': 2, 'RANDOM_SEEDS': [42]}\nLABELS: dict = {'precision': 'Precyzja', 'recall': 'Czułość', 'f1': 'F1', 'rssl': 'Komitet RSSL', 'zscore': 'Detektor Z-score', 'amplitude_spike': 'Skok amplitudy', 'drift': 'Dryf', 'correlation_break': 'Zmiana korelacji', 'impulsive_noise': 'Szum impulsowy', 'low': 'Niski', 'medium': 'Średni', 'high': 'Wysoki', 'n_subspaces': 'Liczba podprzestrzeni', 'subspace_dim': 'Wymiar podprzestrzeni', 'cutoff_quantile': 'Kwantyl odcięcia'}\n"
+      },
+      "fingerprint": null,
+      "observed": [
+        "figures.py"
+      ]
+    },
+    "I:data_generator.py": {
+      "type": "I",
+      "members": {
+        "data_generator.py": "P",
+        "experiment.py": "C",
+        "tests/test_data_generator.py": "T"
+      },
+      "spec": {
+        "import": "data_generator",
+        "symbols": {
+          "generate_dataset": {
+            "kind": "func",
+            "params": [
+              "n_channels",
+              "n_samples",
+              "anomaly_rate",
+              "anomaly_type",
+              "severity",
+              "seed"
+            ],
+            "required": [
+              "n_channels",
+              "n_samples",
+              "anomaly_rate",
+              "anomaly_type",
+              "severity",
+              "seed"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy",
+          "typing"
+        ],
+        "interface": "\"\"\"Generates synthetic multi-channel physiological telemetry data with inter-channel correlations from mixed distributions and injects anomalies of configurable types and severities at known positions.\"\"\"\n\n\nimport numpy as np\nfrom typing import Union\n\n\ndef generate_dataset(n_channels: int, n_samples: int, anomaly_rate: float, anomaly_type: str, severity: str, seed: int) -> dict:\n    \"\"\"Generates a synthetic multi-channel physiological telemetry dataset with injected anomalies and returns a dictionary with the following keys:\n\n    - 'X': a numpy float64 array of shape (n_samples, n_channels) containing the telemetry data.\n    - 'y_true': a numpy int32 array of shape (n_samples,) where 1 indicates an anomalous sample and 0 indicates normal.\n\n    The normal (non-anomalous) samples are generated from mixed distributions (e.g., combinations of Gaussian and uniform noise) across the n_channels channels, with inter-channel correlations introduced via a random correlation matrix (constructed via the Lulu method or similar approach to ensure positive semi-definiteness). Each channel simulates a different physiological signal (e.g., heart rate variability, blood pressure, SpO2, respiration, temperature-like readings).\n\n    Anomalies are injected into a fraction of samples determined by anomaly_rate (the proportion of anomalous samples among n_samples total, where the number of anomalous samples is int(n_samples * anomaly_rate)). The type of anomaly is specified by anomaly_type, which must be one of the following strings (matching ANOMALY_TYPE_LEVELS from params.py):\n\n    - 'amplitude_spike': a sudden large deviation (spike) in one or more channels at the anomalous sample position.\n    - 'drift': a gradual ramp-like shift in one or more channel values, making the sample deviate progressively.\n    - 'correlation_break': the inter-channel correlation structure is locally disrupted—the normal correlation between channels is broken or inverted at anomalous positions while marginal distributions may remain similar.\n    - 'impulsive_noise': short-duration high-amplitude bursts (impulsive artifacts) added to one or more channels.\n\n    The severity parameter (one of 'low', 'medium', 'high' matching SEVERITY_LEVELS from params.py) controls the magnitude/intensity of the injected anomaly: 'low' produces subtle anomalies barely distinguishable from noise, 'medium' produces clearly detectable anomalies, and 'high' produces obvious anomalies.\n\n    The seed parameter controls all randomness (numpy RandomState). Two calls with the same arguments and the same seed produce identical results (determinism guarantee). Anomalous positions are chosen uniformly at random without replacement from the range [0, n_samples).\n\n    Edge cases:\n    - If anomaly_rate is 0.0, no anomalies are injected and y_true is all zeros.\n    - If n_channels is less than 2, correlation structure is trivial (single channel, no inter-channel effects).\n    - If severity is an unrecognized string, it is treated as 'medium' (the default middle level).\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:baseline_zscore.py": {
+      "type": "I",
+      "members": {
+        "baseline_zscore.py": "P",
+        "experiment.py": "C",
+        "tests/test_baseline_zscore.py": "T"
+      },
+      "spec": {
+        "import": "baseline_zscore",
+        "symbols": {
+          "detect": {
+            "kind": "func",
+            "params": [
+              "X",
+              "threshold"
+            ],
+            "required": [
+              "X",
+              "threshold"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Implements the static univariate Z-score anomaly detector that flags any sample where at least one channel's absolute Z-score exceeds the configured threshold, serving as the baseline for comparison against the RSSL ensemble detector.\"\"\"\n\n\ndef detect(X: list, threshold: float) -> list:\n    \"\"\"Applies the univariate Z-score anomaly detection rule to a multichannel signal matrix X of shape (n_samples, n_channels), where each element X[i] is a sequence of floats representing the channel readings at sample i. For each channel j, the empirical mean and population standard deviation (ddof=0) are computed over all samples. The absolute Z-score for sample i in channel j is abs((X[i][j] - mean_j) / std_j). A sample i is flagged as anomalous (value 1 in the output) if and only if its absolute Z-score in at least one channel strictly exceeds the given threshold; otherwise it is flagged as normal (value 0). Returns a list of integers of length n_samples with values in {0, 1}. Edge cases: if a channel has zero standard deviation (constant values), that channel's Z-score is treated as 0 for all samples, so it never triggers a flag from that channel alone; if X has zero samples, the function returns an empty list; if X has exactly one sample, that sample's Z-scores are all 0 and the output is [0]. The threshold parameter is typically set to Z_SCORE_THRESHOLD (3.0) from params, but callers may pass any positive float.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:method_rssl.py": {
+      "type": "I",
+      "members": {
+        "method_rssl.py": "P",
+        "experiment.py": "C",
+        "tests/test_method_rssl.py": "T"
+      },
+      "spec": {
+        "import": "method_rssl",
+        "symbols": {
+          "DEFAULT_N_SUBSPACES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_SUBSPACE_DIM": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_BOOTSTRAP_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_CUTOFF_QUANTILE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "RSSLDetector": {
+            "kind": "class"
+          },
+          "RSSLDetector.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "n_subspaces",
+              "subspace_dim",
+              "bootstrap_fraction",
+              "cutoff_quantile"
+            ],
+            "required": []
+          },
+          "RSSLDetector.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "X"
+            ],
+            "required": [
+              "X"
+            ]
+          },
+          "RSSLDetector.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "X"
+            ],
+            "required": [
+              "X"
+            ]
+          },
+          "RSSLDetector.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "X"
+            ],
+            "required": [
+              "X"
+            ]
+          },
+          "RSSLDetector.n_subspaces": {
+            "kind": "attr"
+          },
+          "RSSLDetector.subspace_dim": {
+            "kind": "attr"
+          },
+          "RSSLDetector.bootstrap_fraction": {
+            "kind": "attr"
+          },
+          "RSSLDetector.cutoff_quantile": {
+            "kind": "attr"
+          },
+          "RSSLDetector.is_fitted": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "params.py": [
+            "N_CHANNELS",
+            "RSSL_BOOTSTRAP_FRACTION",
+            "RSSL_CUTOFF_QUANTILE",
+            "RSSL_N_SUBSPACES",
+            "RSSL_SUBSPACE_DIM"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "scipy"
+        ],
+        "interface": "\"\"\"Implements the Random Subspace Learning (RSSL) anomaly detector based on Liu et al. (2015): bootstrap sampling of observations, random attribute subsets, covariance-determinant subspace selection, and Mahalanobis-distance scoring with chi-squared thresholding.\"\"\"\nimport numpy as np\nimport scipy.stats\nfrom params import N_CHANNELS, RSSL_N_SUBSPACES, RSSL_SUBSPACE_DIM, RSSL_BOOTSTRAP_FRACTION, RSSL_CUTOFF_QUANTILE\nDEFAULT_N_SUBSPACES: int = RSSL_N_SUBSPACES\nDEFAULT_SUBSPACE_DIM: int = RSSL_SUBSPACE_DIM\nDEFAULT_BOOTSTRAP_FRACTION: float = RSSL_BOOTSTRAP_FRACTION\nDEFAULT_CUTOFF_QUANTILE: float = RSSL_CUTOFF_QUANTILE\n_DETERMINANT_EPSILON: float = 1e-10\n\nclass RSSLDetector:\n    \"\"\"An ensemble anomaly detector that builds multiple random-subspace Mahalanobis detectors on bootstrap resamples of normal training data and flags a test sample as anomalous when any subspace member exceeds its chi-squared cutoff.\"\"\"\n    n_subspaces: int\n    subspace_dim: int\n    bootstrap_fraction: float\n    cutoff_quantile: float\n    is_fitted: bool = False\n\n    def __init__(self, n_subspaces: int=DEFAULT_N_SUBSPACES, subspace_dim: int=DEFAULT_SUBSPACE_DIM, bootstrap_fraction: float=DEFAULT_BOOTSTRAP_FRACTION, cutoff_quantile: float=DEFAULT_CUTOFF_QUANTILE) -> None:\n        \"\"\"Constructs an RSSLDetector with the given hyper-parameters. Raises ValueError if n_subspaces < 1, subspace_dim < 1, subspace_dim exceeds the number of channels, bootstrap_fraction is not in (0, 1], or cutoff_quantile is not in (0, 1). Does not read or fit any data; call fit() before predict() or score().\"\"\"\n        raise NotImplementedError\n\n    def fit(self, X: list) -> None:\n        \"\"\"Fits the detector on a list of training observations.\"\"\"\n        raise NotImplementedError\n\n    def score(self, X: list) -> list:\n        \"\"\"Returns a list of length len(X) of float values, one per input sample, where each value is the maximum normalised Mahalanobis distance across all fitted subspaces. For a sample x and subspace s, the Mahalanobis distance is sqrt((x_s - mu_s)^T * Sigma_s^{-1} * (x_s - mu_s)), where mu_s is the mean of the bootstrap sample used for that subspace and Sigma_s^{-1} is the stored inverse (or pseudo-inverse) covariance matrix; the normalised distance is divided by sqrt(subspace_dim) so that under the chi-squared model the value approximates sqrt(d/k) for d degrees of freedom. Returns the maximum over all n_subspaces. If the detector has not been fitted (is_fitted is False), raises RuntimeError. If X is empty, returns an empty list. If a subspace covariance is perfectly singular despite the pseudo-inverse guard, that subspace contributes 0.0 for all samples. Values are >= 0; larger values indicate stronger deviation from normal training data.\"\"\"\n        raise NotImplementedError\n\n    def predict(self, X: list) -> list:\n        \"\"\"Returns a list of length len(X) of boolean values, one per input sample, where True means anomalous and False means normal. For each subspace, the chi-squared cutoff is scipy.stats.chi2.ppf(cutoff_quantile, df=subspace_dim); a sample is flagged by that subspace if its squared Mahalanobis distance (before normalisation) exceeds this cutoff. A sample is predicted anomalous (True) if at least one subspace flags it (union / max-vote aggregation). If the detector has not been fitted, raises RuntimeError. If X is empty, returns an empty list.\"\"\"\n        raise NotImplementedError\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:evaluation.py": {
+      "type": "I",
+      "members": {
+        "evaluation.py": "P",
+        "experiment.py": "C",
+        "tests/test_evaluation.py": "T"
+      },
+      "spec": {
+        "import": "evaluation",
+        "symbols": {
+          "evaluate": {
+            "kind": "func",
+            "params": [
+              "y_true",
+              "y_pred"
+            ],
+            "required": [
+              "y_true",
+              "y_pred"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "typing"
+        ],
+        "interface": "\"\"\"Computes anomaly detection metrics (precision, recall, F1) by comparing predicted anomaly labels against ground-truth positions, handling edge cases such as empty label arrays and zero-variance scenarios.\"\"\"\n\n\nfrom typing import List\n\n\ndef evaluate(y_true: List[int], y_pred: List[int]) -> dict:\n    \"\"\"Computes per-run anomaly detection metrics by comparing binary ground-truth labels against binary predicted labels. Both y_true and y_pred are binary integer lists (1 = anomaly, 0 = normal) of equal length. Returns a dict with exactly three keys: 'precision', 'recall', 'f1', each mapping to a float in [0.0, 1.0]. The keys match the metric names declared in the outline and the values in LABELS of params.py. Precision is TP / (TP + FP); when TP + FP == 0 (no positive predictions) precision is defined as 0.0. Recall is TP / (TP + FN); when TP + FN == 0 (no actual anomalies) recall is defined as 0.0. F1 is the harmonic mean 2 * precision * recall / (precision + recall); when precision + recall == 0, F1 is defined as 0.0. TP (true positive) is the count of positions where both y_true and y_pred are 1; FP (false positive) is the count where y_true is 0 but y_pred is 1; FN (false negative) is the count where y_true is 1 but y_pred is 0. Both lists must be the same non-zero length; the function raises ValueError if lengths differ or if lists are empty. Input lists are not modified.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "params.py": [
+            "ANOMALY_RATE",
+            "ANOMALY_TYPE_LEVELS",
+            "N_CHANNELS",
+            "N_REPETITIONS",
+            "N_SAMPLES_NORMAL",
+            "RANDOM_SEEDS",
+            "RSSL_BOOTSTRAP_FRACTION",
+            "RSSL_CUTOFF_QUANTILE",
+            "RSSL_CUTOFF_QUANTILE_GRID",
+            "RSSL_N_SUBSPACES",
+            "RSSL_N_SUBSPACES_GRID",
+            "RSSL_SUBSPACE_DIM",
+            "RSSL_SUBSPACE_DIM_GRID",
+            "SEVERITY_LEVELS",
+            "SMOKE_OVERRIDES",
+            "Z_SCORE_THRESHOLD"
+          ],
+          "data_generator.py": [
+            "generate_dataset"
+          ],
+          "baseline_zscore.py": [
+            "detect"
+          ],
+          "method_rssl.py": [
+            "RSSLDetector"
+          ],
+          "evaluation.py": [
+            "evaluate"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "pandas"
+        ],
+        "interface": "\"\"\"Orchestrates the full experiment: for each repetition, seed, anomaly type, and severity level generates data, runs both detectors, evaluates results; additionally sweeps RSSL hyperparameter grids to produce sensitivity analysis results, and writes all rows to tidy results.csv.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom params import N_CHANNELS\nfrom params import N_SAMPLES_NORMAL\nfrom params import ANOMALY_RATE\nfrom params import N_REPETITIONS\nfrom params import RANDOM_SEEDS\nfrom params import Z_SCORE_THRESHOLD\nfrom params import RSSL_N_SUBSPACES\nfrom params import RSSL_SUBSPACE_DIM\nfrom params import RSSL_BOOTSTRAP_FRACTION\nfrom params import RSSL_CUTOFF_QUANTILE\nfrom params import ANOMALY_TYPE_LEVELS\nfrom params import SEVERITY_LEVELS\nfrom params import RSSL_N_SUBSPACES_GRID\nfrom params import RSSL_SUBSPACE_DIM_GRID\nfrom params import RSSL_CUTOFF_QUANTILE_GRID\nfrom params import SMOKE_OVERRIDES\nfrom data_generator import generate_dataset\nfrom baseline_zscore import detect\nfrom method_rssl import RSSLDetector\nfrom evaluation import evaluate\n\n\ndef run_experiment() -> None:\n    \"\"\"Orchestrates the full anomaly-detection experiment and writes tidy results to results.csv in the workspace root. The conditions varied by the experiment are encoded as keys in the 'setting' column of results.csv: 'anomaly_type' (one of ANOMALY_TYPE_LEVELS), 'severity' (one of SEVERITY_LEVELS), and for the sensitivity sweep additionally 'n_subspaces', 'subspace_dim', 'cutoff_quantile'. The main comparison runs both detectors ('method' values: 'rssl' and 'zscore') over all combinations of N_REPETITIONS repetitions (seeded by RANDOM_SEEDS in round-robin fashion), every anomaly type, and every severity level. The sensitivity analysis runs only the RSSL detector, sweeping the three hyperparameter grids (RSSL_N_SUBSPACES_GRID, RSSL_SUBSPACE_DIM_GRID, RSSL_CUTOFF_QUANTILE_GRID) one factor at a time while keeping others at their default values, with anomaly_type and severity fixed to 'correlation_break' and 'medium' respectively. Each row in results.csv has columns: method (str: 'rssl' or 'zscore'), metric (str: 'precision', 'recall', or 'f1'), value (float), std_dev (float, standard deviation across repetitions, empty for sensitivity rows), n_runs (int, number of repetitions aggregated), setting (str: semicolon-delimited key=value pairs, empty for the aggregate row). For each method and metric there is one aggregate row (setting empty) that pools all repetitions across all anomaly types and severities, plus individual rows per condition. The metrics computed are precision, recall, and f1, each evaluated via the evaluate() function comparing ground-truth labels against detector predictions. The method 'rssl' corresponds to the proposed Random Subspace Learning detector and 'zscore' to the baseline univariate Z-score detector as stated in the hypothesis. SMOKE_OVERRIDES from params.py are applied at the start to reduce workload for smoke testing (fewer samples, fewer repetitions, fewer seeds). The function takes no arguments and returns None.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/f1_boxplot.png": "O",
+        "figures/f1_bar_chart.png": "O",
+        "figures/heatmap_rssl.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "create_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {},
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Reads results.csv from the workspace root and produces all thesis figures in figures/: bar charts comparing F1 by anomaly type and severity for both methods, box-plots showing per-repetition variability, RSSL parameter-sensitivity curves, and summary F1 heatmaps.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n\ndef create_figures() -> None:\n    \"\"\"Entrypoint for figure generation. Reads results.csv from the workspace root (columns: method, metric, value, optional std_dev, n_runs, setting). Creates the figures/ directory (removing it first to avoid stale files). Expects two methods ('rssl', 'zscore') and three metrics ('precision', 'recall', 'f1'). Parses the semicolon-delimited 'setting' column (keys: anomaly_type, severity for main experiments; subspace_dim, n_subspaces, cutoff_quantile for sensitivity sweeps) into separate columns. Rows with an empty setting are aggregate rows. Produces: (1) bar charts of f1 by anomaly_type grouped by severity comparing rssl vs zscore (figures/f1_bar_chart.png); (2) box-plots of f1 distributions per anomaly_type and method across repetitions (figures/f1_boxplot.png); (3) line plots of f1 vs each sensitivity parameter for rssl (figures/sensitivity_n_subspaces.png, sensitivity_subspace_dim.png, sensitivity_cutoff_quantile.png); (4) F1 heatmaps per method indexed by anomaly_type and severity (figures/heatmap_rssl.png, heatmap_zscore.png). All figure titles and axis labels use LABELS from params.py for human-readable Polish text. Uses matplotlib backend 'Agg'. Each figure is saved as PNG at 150 dpi. If results.csv is missing or lacks expected methods/metrics, raises FileNotFoundError or ValueError.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "baseline_zscore.py": "C",
+        "data_generator.py": "C",
+        "evaluation.py": "C",
+        "method_rssl.py": "C",
+        "params.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:run_experiment",
+        "metrics": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "plots": "figures.py:create_figures",
+        "parameters": "params.py"
+      },
+      "fingerprint": "14d9eb39b088de2f54c83bb22f94028d3cbb43d715fea650c7502246135e5338",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza, zakres badawczy i struktura pracy.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie monitorowania fizjologicznego, problem fałszywych alarmów i przeoczeń, wyzwanie wielokanałowych danych czasowych."
+          },
+          {
+            "title": "Cel pracy i teza",
+            "focus": "Sformułowanie tezy, kryterium sukcesu (F1), zakres eksperymentów i ograniczenia."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i logika wywodu."
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": []
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S"
+      },
+      "spec": {
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w danych wielowymiarowych, ze szczególnym uwzględnieniem metod podprzestrzeniowych i ich ograniczeń w kontekście telemetrii fizjologicznej.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Detekcja anomalii w danych wielowymiarowych",
+            "focus": "Klasyfikacja metod (odległościowe, oparte na gęstości, podprzestrzeniowe), pojęcia myopicity i curse of dimensionality."
+          },
+          {
+            "title": "Metody podprzestrzeniowe",
+            "focus": "Przegląd RSSL (Liu2015), V-GAN, GSAAL, k-NS, Gloss, LocOut — zasady działania, wirtualne porównanie zalet i wad."
+          },
+          {
+            "title": "Detekcja anomalii w telemetrii fizjologicznej",
+            "focus": "Metody stosowane w monitoringu pacjentów (DSTAN-Med, Leger2026, Roy2026), problemy: nieprzewidywalność sygnałów, rzadkie anomalie, wymagania w czasie rzeczywistym."
+          },
+          {
+            "title": "Luki badawcze i kierunki badań",
+            "focus": "Brak walidacji metod podprzestrzeniowych na danych fizjologicznych, potrzeba prostych, interpretowalnych metod bazowych, uzasadnienie wyboru RSSL."
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "params.py": "C"
+      },
+      "spec": {
+        "title": "Metodyka badawcza",
+        "focus": "Opis proponowanego detektora RSSL, metody bazowej Z-score, sposobu generowania danych syntetycznych, protokołu eksperymentu i metryk oceny.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator danych syntetycznych",
+            "focus": "Model generowania wielokanałowej telemetrii: rozkłady składowych, korelacje międzykanałowe, typy anomalii (skok amplitudy, dryf, zmiana korelacji, szum impulsowy) i ich parametry."
+          },
+          {
+            "title": "Detektor bazowy: wartość Z",
+            "focus": "Zasada działania jednowymiarowego detektora Z-score, dobór progu, ograniczenia w wykrywaniu anomalii korelacyjnych."
+          },
+          {
+            "title": "Detektor RSSL: komitet losowych podprzestrzeni",
+            "focus": "Algorytm: bootstrap, losowy wybór atrybutów, determinanta kowariancji, odległość Mahalanobisa, próg chi-kwadrat; parametry i uzasadnienie wyboru."
+          },
+          {
+            "title": "Metryki oceny i protokół eksperymentu",
+            "focus": "Precision, recall, F1; definicje przy znanym położeniu anomalii; liczba powtórzeń, ziarna losowości, warunek determinizmu."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{params.py:ANOMALY_RATE}\": \"0.1\", \"\\\\ref_ast{params.py:ANOMALY_TYPE_LEVELS}\": \"['amplitude_spike', 'drift', 'correlation_break', 'impulsive_noise']\", \"\\\\ref_ast{params.py:N_CHANNELS}\": \"5\", \"\\\\ref_ast{params.py:N_SAMPLES_NORMAL}\": \"500\", \"\\\\ref_ast{params.py:SEVERITY_LEVELS}\": \"['low', 'medium', 'high']\"}",
+      "observed": [
+        "params.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "thesis.md#ch4.5": "S"
+      },
+      "spec": {
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników porównawczych obu detektorów w zależności od typu anomalii, poziomu trudności i wariancji między powtórzeniami.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki dla anomalii typu skok amplitudy",
+            "focus": "Porównanie F1, precision i recall obu detektorów; analiza rozrzutu między powtórzeniami."
+          },
+          {
+            "title": "Wyniki dla anomalii korelacyjnych",
+            "focus": "Kluczowy eksperyment: anomalie widoczne tylko w zmianach współzależności między kanałów; przewaga RSSL nad Z-score."
+          },
+          {
+            "title": "Wyniki dla pozostałych typów anomalii",
+            "focus": "Dryf, szum impulsowy — wyniki uzupełniające obraz odporności metod."
+          },
+          {
+            "title": "Analiza wrażliwości na parametry",
+            "focus": "Wyniki analizy wrażliwości RSSL na liczbę podprzestrzeni, wymiar podprzestrzeni i próg chi-kwadrat; identyfikacja optymalnych zakresów parametrów."
+          },
+          {
+            "title": "Podsumowanie wyników porównawczych",
+            "focus": "Zestawienie głównych wyników, interpretacja w kontekście tezy, odniesienie do literatury."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "params.py": "C",
+        "figures/f1_boxplot.png": "C"
+      },
+      "spec": {
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę, ograniczenia badania, wnioski praktyczne i propozycje rozszerzeń.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy",
+            "focus": "Czy komitet RSSL osiąga wyższy F1 od detektora Z; w jakim stopniu; dla jakich typów anomalii."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Syntetyczny charakter danych, założenia rozkładów, rozmiar eksperymentu, brak testów na danych klinicznych."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Implementacja online, testy na rzeczywistych zbiorach (MIMIC, PhysioNet), rozszerzenie o metody adaptacyjne."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{params.py:N_REPETITIONS}\": \"10\", \"\\\\ref_ast{params.py:Z_SCORE_THRESHOLD}\": \"3.0\", \"\\\\ref_csv{results.csv:rssl+f1:std_dev}\": \"0.333147\", \"\\\\ref_csv{results.csv:rssl+f1:value}\": \"0.448946\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=amplitude_spike;severity=high:value}\": \"0.714286\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=amplitude_spike;severity=low:value}\": \"0.606061\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=amplitude_spike;severity=medium:value}\": \"0.714286\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=correlation_break;severity=high:value}\": \"0.833333\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=correlation_break;severity=low:value}\": \"0.8\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=impulsive_noise;severity=high:value}\": \"0.484848\", \"\\\\ref_csv{results.csv:rssl+f1@anomaly_type=impulsive_noise;severity=low:value}\": \"0.176471\", \"\\\\ref_csv{results.csv:rssl+precision@anomaly_type=amplitude_spike;severity=high:value}\": \"0.555556\", \"\\\\ref_csv{results.csv:rssl+precision@anomaly_type=correlation_break;severity=high:value}\": \"0.714286\", \"\\\\ref_csv{results.csv:rssl+precision@anomaly_type=impulsive_noise;severity=high:value}\": \"0.347826\", \"\\\\ref_csv{results.csv:rssl+recall@anomaly_type=amplitude_spike;severity=high:value}\": \"1.0\", \"\\\\ref_csv{results.csv:rssl+recall@anomaly_type=impulsive_noise;severity=high:value}\": \"0.8\", \"\\\\ref_csv{results.csv:zscore+f1:std_dev}\": \"0.411727\", \"\\\\ref_csv{results.csv:zscore+f1:value}\": \"0.549602\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=amplitude_spike;severity=high:value}\": \"0.947368\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=amplitude_spike;severity=low:value}\": \"0.588235\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=amplitude_spike;severity=medium:value}\": \"0.947368\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=correlation_break;severity=high:value}\": \"1.0\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=drift;severity=high:value}\": \"0.0\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=impulsive_noise;severity=high:value}\": \"0.470588\", \"\\\\ref_csv{results.csv:zscore+f1@anomaly_type=impulsive_noise;severity=low:value}\": \"0.266667\", \"\\\\ref_csv{results.csv:zscore+precision@anomaly_type=amplitude_spike;severity=high:value}\": \"1.0\", \"\\\\ref_csv{results.csv:zscore+precision@anomaly_type=correlation_break;severity=high:value}\": \"1.0\", \"\\\\ref_csv{results.csv:zscore+precision@anomaly_type=impulsive_noise;severity=high:value}\": \"0.571429\", \"\\\\ref_csv{results.csv:zscore+recall@anomaly_type=amplitude_spike;severity=high:value}\": \"0.9\", \"\\\\ref_csv{results.csv:zscore+recall@anomaly_type=impulsive_noise;severity=high:value}\": \"0.4\"}",
+      "observed": [
+        "figures/f1_boxplot.png",
+        "params.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:baseline_zscore.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:baseline_zscore.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:baseline_zscore.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:baseline_zscore.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:baseline_zscore.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:baseline_zscore.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:baseline_zscore.py",
+      "R:run"
+    ],
+    [
+      "I:data_generator.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:data_generator.py",
+      "R:run"
+    ],
+    [
+      "I:evaluation.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:evaluation.py",
+      "R:run"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:method_rssl.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:method_rssl.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:method_rssl.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:method_rssl.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:method_rssl.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:method_rssl.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:method_rssl.py",
+      "R:run"
+    ],
+    [
+      "I:params.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:params.py",
+      "I:figures.py"
+    ],
+    [
+      "I:params.py",
+      "I:method_rssl.py"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:params.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:params.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

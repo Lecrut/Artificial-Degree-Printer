@@ -1,0 +1,210 @@
+{
+  "modules": [
+    {
+      "file": "config.py",
+      "purpose": "Existing project module holding base configuration constants for the grid pathfinding project (unchanged).",
+      "depends_on": [],
+      "provides": []
+    },
+    {
+      "file": "core.py",
+      "purpose": "Existing project module providing obstacle grid generation and baseline Dijkstra shortest-path search on 8-connected grids with unit cardinal and √2 diagonal move costs (unchanged).",
+      "depends_on": [
+        "config.py"
+      ],
+      "provides": [
+        "generate_obstacle_grid(size, density, seed) -> grid",
+        "search_grid(grid, start, goal) -> (path, cost)"
+      ]
+    },
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository of every research parameter: grid sizes, obstacle densities, WA* weights, repetitions, seeds, metric labels, smoke overrides, and factor level lists for the experiment.",
+      "depends_on": [],
+      "provides": [
+        "GRID_SIZES",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPEATS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "DIAGONAL_COST",
+        "OCTILE_SQRT2",
+        "OPTIMALITY_TOLERANCE"
+      ]
+    },
+    {
+      "file": "heuristic.py",
+      "purpose": "Computation of the standard octile distance heuristic on an 8-connected grid for a given source and target position.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "octile_distance(pos1, pos2) -> float"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implementation of the Weighted A* pathfinding algorithm using f(n) = g(n) + w·h_octile(n) priority on 8-connected grids, returning the found path, its cost, and the count of expanded nodes.",
+      "depends_on": [
+        "parameters.py",
+        "heuristic.py"
+      ],
+      "provides": [
+        "weighted_astar(grid, start, goal, weight) -> (path, cost, expansions)"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint that iterates over all factor combinations, runs both Dijkstra (via core.search_grid) and Weighted A* on each generated grid, computes per-run metrics (expansions, cost ratio, optimality with tolerance from parameters.OPTIMALITY_TOLERANCE), aggregates results across repetitions, and writes results.csv.",
+      "depends_on": [
+        "core.py",
+        "parameters.py",
+        "weighted_astar.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv after the experiment and writes all thesis figures into the figures/ directory: expansion ratio vs density, cost ratio vs weight, optimality rate vs weight, and grid-size effect plots.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Teza: ważony algorytm A* z heurystyką oktylową i wagą w>1 rozwija istotnie mniej węzłów niż algorytm Dijkstry na gęstszych i większych siatkach, kosztem suboptymalności znalezionej ścieżki. Kryterium sukcesu: WA* przy w=1.5 redukuje średnią liczbę rozwiniętych węzłów o co najmniej 30% względem Dijkstry przy jednoczesnym zachowaniu wskaźnika kosztu ścieżki ≤ 1.05.",
+    "baseline_comparison": "Ważony A* porównywany z algorytmem Dijkstry zaimplementowanym w istniejącym projekcie (core.py::search_grid) na tych samych siatkach o tych samych parametrach.",
+    "baseline_source": "none: the baseline is the author's existing Dijkstra implementation in core.py, measured as-is",
+    "parameters": "parameters.py",
+    "metrics": [
+      "expansion_ratio",
+      "cost_ratio",
+      "optimality_rate",
+      "mean_expansions"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expansion_ratio",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu wyszukiwania ścieżek na siatkach z przeszkodami, sformułowanie tezy badawczej, celów i zakresu pracy.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i znaczenie problemu",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w grach, robotyce i GIS; problem skalowania algorytmów na dużych siatkach z dużą gęstością przeszkód."
+          },
+          {
+            "title": "Cel, teza i zakres badawczy",
+            "focus": "Sformułowanie tezy o kompromisie między liczbą rozwiniętych węzłów a optymalnością ścieżki; cel porównania WA* z Dijkstra na różnych siatkach."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki opis kolejnych sekcji artykułu i ich wzajemnych powiązań."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Charakterystyka algorytmów Dijkstry i A*, pojęcie heurystyki dopuszczalnej, przegląd istniejących podejść do przyspieszania wyszukiwania heurystycznego.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i algorytm A*",
+            "focus": "Podstawy teoretyczne obu algorytmów: funkcja priorytetu, gwarancje optymalności, złożoność; metryka oktylowa jako heurystyka dopuszczalna."
+          },
+          {
+            "title": "Heurystyki dopuszczalne i niedopuszczalne w wyszukiwaniu heurystycznym",
+            "focus": "Kryteria dopuszczalności i spójności heurystyk z przykładami; wpływ niedopuszczalności na utratę gwarancji optymalności; przykład metryki oktylowej jako heurystyki dopuszczalnej i jej zachowania."
+          },
+          {
+            "title": "Ważony A* i Kompromis Optymalność–Wydajność",
+            "focus": "Wyniki ananikian2026upath i kirilenko2022transpath dotyczące WA* i uczonych heurystyk; luka badawcza dotycząca wpływu gęstości przeszkód."
+          },
+          {
+            "title": "Istniejące podejścia uczone i hybrydowe",
+            "focus": "Przegląd metod uczących heurystyki (TransPath, UPath, SLOPE) i hybrydowych (przycinanie, mapy prawdopodobieństwa); wnioski z porównania podejść uczonych z klasycznym WA*."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis implementacji obu algorytmów, generatora siatek, protokołu eksperymentalnego i zdefiniowanych metryk.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja algorytmów i środowiska siatki",
+            "focus": "Opis istniejącej implementacji Dijkstry w core.py, nowej implementacji WA* z heurystyką oktylową, formatu siatki i reguł ruchu (kroki proste i po przekątnej)."
+          },
+          {
+            "title": "Generator siatek i parametry eksperymentalne",
+            "focus": "Protokół generowania siatek z przeszkodami (core.py), poziomy czynników eksperymentalnych (rozmiary siatek, gęstości przeszkód, wagi WA*), zarządzanie ziarnami losowości i liczbą powtórzeń."
+          },
+          {
+            "title": "Definicje metryk i kryterium sukcesu",
+            "focus": "Formalne definicje metryk: expansion_ratio, cost_ratio, optimality_rate, mean_expansions; wyprowadzenie kryterium sukcesu (redukcja rozwinięć ≥30% przy cost_ratio ≤ 1.05)."
+          },
+          {
+            "title": "Protokół eksperymentalny",
+            "focus": "Przebieg eksperymentu: iteracja po kombinacjach czynników, uruchamianie obu algorytmów na tej samej siatce, agregacja wyników po powtórzeniach, zapis do results.csv."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja i analiza wyników eksperymentu w postaci tabel i wykresów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki eksperymentu porównawczego",
+            "focus": "Tabelaryczne i graficzne wyniki porównania WA* i Dijkstry: redukcja rozwinięć, koszt ścieżki, wskaźnik optymalności w zależności od gęstości i wagi."
+          },
+          {
+            "title": "Wpływ wagi na kompromis optymalność–wydajność",
+            "focus": "Jak cost_ratio i optimality_rate zmieniają się wraz ze wzrostem wagi WA*; identyfikacja progu, powyżej którego optymalność gwałtownie spada."
+          },
+          {
+            "title": "Porównanie wydajności na różnych rozmiarach i gęstościach siatek",
+            "focus": "Jak expansion_ratio i mean_expansions zmieniają się wraz ze skalowaniem siatek i zagęszczaniem przeszkód; obserwacje potwierdzające lub zaprzeczające tezie."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Podsumowanie weryfikacji tezy, ograniczenia badań i kierunku dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie wyników eksperymentu; deklaracja potwierdzenia lub obalenia tezy."
+          },
+          {
+            "title": "Praktyczne implikacje wyników",
+            "focus": "Kiedy w praktyce warto preferować WA* nad Dijkstra na siatkach o danej gęstości i rozmiarze; rekomendowane zakresy wag przy akceptowalnej suboptymalności."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia metody (statyczne przeszkody, prostokątne siatki); propozycje dalszych badań: heurystyki uczone, nieregularne siatki, algorytmy anytime."
+          }
+        ]
+      }
+    ]
+  }
+}
