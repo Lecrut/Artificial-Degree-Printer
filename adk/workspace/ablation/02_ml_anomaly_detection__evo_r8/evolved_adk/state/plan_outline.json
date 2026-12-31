@@ -1,0 +1,248 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Centralny moduł parametrów badawczych: wszystkie stałe konfiguracyjne eksperymentu, poziomy czynników, nadpisania dla testu dymnego i etykiety wykresów.",
+      "depends_on": [],
+      "provides": [
+        "N_CHANNELS",
+        "T_NORMAL",
+        "N_ANOMALY_TYPES",
+        "ANOMALY_LENGTH_MIN",
+        "ANOMALY_LENGTH_MAX",
+        "ANOMALY_RATIO",
+        "N_SUBSPACES_LEVELS",
+        "SUBSPACE_FRACTION_LEVELS",
+        "N_REPETITIONS_LEVELS",
+        "RANDOM_SEEDS",
+        "N_RANDOM_NETS",
+        "N_ITREES",
+        "SUBSAMPLE_SIZE",
+        "DEVIATION_WEIGHT",
+        "ZSCORE_THRESHOLD",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Generowanie syntetycznej wielokanałowej telemetrii fizjologicznej (ECG-like, PPG, oddech) z kontrolowanymi anomaliami o znanym położeniu i typie.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_dataset(n_channels, t_length, anomaly_ratio, anomaly_type, rng) -> tuple",
+        "generate_multi_anomaly_dataset(n_channels, t_length, anomaly_ratio, n_types, rng) -> tuple"
+      ]
+    },
+    {
+      "file": "baseline_dif.py",
+      "purpose": "Reprodukcja metody Deep Isolation Forest (DIF) z pracy xu2022deep: losowo zainicjalizowane sieci neuronowe mapują dane do nowych reprezentacji, na których budowane są drzewa izolacyjne, a wynik anomalii liczony jest jako odległość od ścieżki z dodatkiem miary odchylenia (DEAS).",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "DeepIsolationForest",
+        "DeepIsolationForest.fit(train_data) -> None",
+        "DeepIsolationForest.score(test_data) -> list"
+      ]
+    },
+    {
+      "file": "subspace_detector.py",
+      "purpose": "Detektor bazowy działający na losowej podprzestrzeni kanałów z odległością Mahalanobisa jako miarą anomalii.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "MahalanobisSubspaceDetector",
+        "MahalanobisSubspaceDetector.fit(train_data) -> None",
+        "MahalanobisSubspaceDetector.score(test_data) -> list"
+      ]
+    },
+    {
+      "file": "ensemble.py",
+      "purpose": "Komitet losowych podprzestrzeni: budowa zespołu detektorów Mahalanobisa na losowych podzbiorach kanałów i agregacja wyników przez medianę.",
+      "depends_on": [
+        "parameters.py",
+        "subspace_detector.py"
+      ],
+      "provides": [
+        "RandomSubspaceEnsemble",
+        "RandomSubspaceEnsemble.fit(train_data) -> None",
+        "RandomSubspaceEnsemble.score(test_data) -> list"
+      ]
+    },
+    {
+      "file": "evaluation.py",
+      "purpose": "Mierzenie jakości detekcji: obliczanie precyzji, czułości, F1 i odchylenia standardowego F1 na podstawie predykcji i ground truth.",
+      "depends_on": [],
+      "provides": [
+        "compute_metrics(scores, ground_truth, threshold) -> dict",
+        "aggregate_metrics(all_runs) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Punkt wejścia eksperymentu: orkiestracja pełnego przebiegu badania — generowanie danych, uruchamianie detektorów, ocena, zapis wyników do results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "data_generator.py",
+        "baseline_dif.py",
+        "ensemble.py",
+        "evaluation.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Generowanie wykresów z results.csv: rozkład F1 wg metody, wpływ rozmiaru komitetu, wpływ rozkładu anomalii, stabilność między powtórzeniami.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
+    "thesis_statement": "Komitet detektorów działających na losowych podprzestrzeniach kanałów telemetrii wielokanałowej wykrywa anomalie skuteczniej (wyższy F1-score) i bardziej stabilnie (niższe odchylenie standardowe F1 między powtórzeniami) niż jednowymiarowy detektor oparty na wartości Z, szczególnie dla anomalii kontekstowych widocznych w kombinacjach kanałów.",
+    "baseline_comparison": "Deep Isolation Forest (DIF) z pracy xu2022deep — metoda oparta na losowo zainicjalizowanych sieciach neuronowych i drzewach izolacyjnych z odchyleniowo wzmocnioną miarą anomalii (DEAS), testowana na tych samych danych syntetycznych i z tymi samymi metrykami co komitet podprzestrzenny.",
+    "baseline_source": "xu2022deep",
+    "parameters": "parameters.py",
+    "metrics": [
+      "precision",
+      "recall",
+      "f1_score",
+      "f1_std"
+    ],
+    "hypothesis": {
+      "method": "random_subspace",
+      "baseline": "dif",
+      "metric": "f1_score",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Uzasadnienie tematu, sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, cel i zakres pracy, teza badawcza i kryterium sukcesu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i uzasadnienie tematu",
+            "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, wyzwanie wielokanałowej telemetrii, cel pracy magisterskiej."
+          },
+          {
+            "title": "Problem badawczy i teza",
+            "focus": "Sformułowanie problemu: czy komitet losowych podprzestrzeni przewyższa Deep Isolation Forest? Kryterium sukcesu (F1 i stabilność)."
+          },
+          {
+            "title": "Zakres i metodologia pracy",
+            "focus": "Zakres tematyczny, podejście eksperymentalne na danych syntetycznych, struktura pracy."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i danych wielowymiarowych, ze szczególnym uwzględnieniem podejść podprzestrzennych i zespołowych.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Metody detekcji anomalii w szeregach czasowych",
+            "focus": "Klasyfikacja metod: statystyczne (Z-score, IQR), rekonstrukcyjne (autoenkodery), prognostyczne, oparte na gęstości i najbliższych sąsiadach."
+          },
+          {
+            "title": "Detekcja anomalii w danych wielowymiarowych",
+            "focus": "Wyzwania wielokanałowych danych: korelacje między kanałami, anomalie kontekstowe, problemy z jednowymiarowymi metodami."
+          },
+          {
+            "title": "Komitety i podejścia podprzestrzenne",
+            "focus": "Przegląd metod zespołowych: Random Subspace, Isolation Forest, DIF, LENS, AAG — zasady działania i wyniki w literaturze."
+          },
+          {
+            "title": "Luki w badaniach i kierowania rozwoju",
+            "focus": "Brak testów na telemetrii fizjologicznej, potrzeba analizy wrażliwości na hiperparametry, motywacja podejścia proponowanego w pracy."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badania",
+        "focus": "Opis proponowanej metody (komitet losowych podprzestrzeni), metody bazowej (DIF), sposobu generowania danych syntetycznych oraz protokołu eksperymentu.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznej telemetrii fizjologicznej",
+            "focus": "Model kanałów (ECG-like, PPG, oddech), rodzaje wstrzykniętych anomalii (punktowe, kontekstowe, globalne), kontrola parametrami."
+          },
+          {
+            "title": "Detektor bazowy — Deep Isolation Forest",
+            "focus": "Zasada działania DIF: losowo zainicjalizowane sieci neuronowe jako losowe reprezentacje, drzewa izolacyjne w przestrzeni reprezentacji, miara odchylenia DEAS; reprodukcja z pracy xu2022deep."
+          },
+          {
+            "title": "Komitet losowych podprzestrzeni",
+            "focus": "Algorytm: losowy podzbiór kanałów, odległość Mahalanobisa, agregacja medianą; uzasadnienie wyboru technik bazowych."
+          },
+          {
+            "title": "Metryki oceny i protokół eksperymentu",
+            "focus": "Precyzja, czułość, F1, odchylenie standardowe F1; powtórzenia z różnymi ziarnami; warunki czynnikowe."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych: porównanie metod, wpływ parametrów komitetu, stabilność wyników.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Porównanie ogólnie: komitet vs Deep Isolation Forest",
+            "focus": "Tabela z F1, precyzją, czułością i odchyleniem F1 dla obu metod; weryfikacja tezy badawczej."
+          },
+          {
+            "title": "Wpływ rozmiaru komitetu i podprzestrzeni",
+            "focus": "Analiza jak liczba detektorów bazowych i frakcja kanałów wpływają na F1; identyfikacja optymalnego zakresu."
+          },
+          {
+            "title": "Wpływ rozkładu anomalii na skuteczność detekcji",
+            "focus": "Porównanie F1 dla różnych typów anomalii (punktowe, kontekstowe, globalne) i ich proporcji."
+          },
+          {
+            "title": "Stabilność wyników między powtórzeniami",
+            "focus": "Analiza rozrzutu F1 między ziarnami losowości, wykresy pudełkowe, porównanie wariancji obu metod."
+          },
+          {
+            "title": "Diskusja wyników w kontekście literatury",
+            "focus": "Konfrontacja uzyskanych wyników z doniesieniami DIF, LENS i AAG; interpretacja w świetle charakterystyki telemetrii fizjologicznej."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia badania, propozycje rozszerzenia.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy badawczej",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; potwierdzenie lub odrzucenie tezy."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia danych syntetycznych, jednorodności detektorów bazowych, zakresu testowanych czynników."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje: detektory nieliniowe, adaptacyjny dobór podprzestrzeni, testy na realnych danych klinicznych."
+          }
+        ]
+      }
+    ]
+  }
+}

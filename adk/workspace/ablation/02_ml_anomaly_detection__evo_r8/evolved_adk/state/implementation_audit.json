@@ -1,0 +1,1036 @@
+{
+  "failed": [
+    "baseline_dif.py",
+    "experiment.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "baseline_dif.py",
+        "data_generator.py",
+        "ensemble.py",
+        "experiment.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 26,
+      "fingerprint": "2577bfe4d0aa2f52473bb85605d4770b6a8ad3bd401d862672f0cd76eda08ec6",
+      "imports": [],
+      "constants": [
+        "N_CHANNELS",
+        "T_NORMAL",
+        "N_ANOMALY_TYPES",
+        "ANOMALY_LENGTH_MIN",
+        "ANOMALY_LENGTH_MAX",
+        "ANOMALY_RATIO",
+        "N_SUBSPACES_LEVELS",
+        "SUBSPACE_FRACTION_LEVELS",
+        "N_REPETITIONS_LEVELS",
+        "RANDOM_SEEDS",
+        "N_RANDOM_NETS",
+        "N_ITREES",
+        "SUBSAMPLE_SIZE",
+        "DEVIATION_WEIGHT",
+        "ZSCORE_THRESHOLD",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "ANOMALY_AMPLITUDE_SCALES",
+        "MAX_ANOMALY_ATTEMPTS",
+        "CHANNEL_SPECS",
+        "CONTEXT_ANOMALY_PARAM_RANGE",
+        "SPIKE_AMPLITUDE_RANGE",
+        "GLOBAL_SHIFT_RANGE"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 5,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_LENGTH_MAX",
+          "ANOMALY_LENGTH_MIN",
+          "N_ANOMALY_TYPES",
+          "T_NORMAL"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 154,
+      "fingerprint": "d4136192298533a10eee0e4a1dfc6b4ede304a24f048145b9e87c596529a1865",
+      "imports": [
+        "import numpy as np",
+        "from parameters import ANOMALY_AMPLITUDE_SCALES, MAX_ANOMALY_ATTEMPTS, CHANNEL_SPECS, CONTEXT_ANOMALY_PARAM_RANGE, SPIKE_AMPLITUDE_RANGE, GLOBAL_SHIFT_RANGE, N_ANOMALY_TYPES, ANOMALY_LENGTH_MIN, ANOMALY_LENGTH_MAX"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(n_channels: int, t_length: int, anomaly_ratio: float, anomaly_type: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Generuje jeden zbiór danych syntetycznej wielokanałowej telemetrii fizjologicznej z anomaliemi o znanym położeniu.",
+          "calls": [
+            "_compute_anomaly_mask",
+            "_generate_physiological_signals",
+            "_inject_contextual_anomaly",
+            "_inject_global_anomaly",
+            "_inject_point_anomaly",
+            "anomaly_mask.astype",
+            "float",
+            "np.any",
+            "np.mean",
+            "np.std",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_multi_anomaly_dataset",
+          "signature": "generate_multi_anomaly_dataset(n_channels: int, t_length: int, anomaly_ratio: float, n_types: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Generuje zbiór danych z wieloma typami anomalii jednocześnie.",
+          "calls": [
+            "ANOMALY_AMPLITUDE_SCALES.get",
+            "_compute_anomaly_mask",
+            "_generate_physiological_signals",
+            "_inject_contextual_anomaly",
+            "_inject_global_anomaly",
+            "_inject_point_anomaly",
+            "combined_mask.astype",
+            "float",
+            "np.any",
+            "np.mean",
+            "np.std",
+            "np.zeros"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_physiological_signals",
+          "signature": "_generate_physiological_signals(n_channels: int, t_length: int, rng: np.random.Generator) -> np.ndarray",
+          "docstring": "Generate baseline physiological waveform signals for n_channels over t_length time steps.",
+          "calls": [
+            "float",
+            "len",
+            "np.arange",
+            "np.cos",
+            "np.mean",
+            "np.sin",
+            "np.std",
+            "np.zeros",
+            "range",
+            "rng.normal",
+            "rng.uniform"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_anomaly_mask",
+          "signature": "_compute_anomaly_mask(t_length: int, anomaly_ratio: float, rng: np.random.Generator) -> np.ndarray",
+          "docstring": "Compute a boolean anomaly mask covering approximately anomaly_ratio fraction of interior time steps.",
+          "calls": [
+            "int",
+            "min",
+            "np.sum",
+            "np.zeros",
+            "rng.integers",
+            "round"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_inject_point_anomaly",
+          "signature": "_inject_point_anomaly(data: np.ndarray, anomaly_mask: np.ndarray, rng: np.random.Generator, amplitude_scale: float) -> None",
+          "docstring": "Inject sharp spike anomalies at anomalous time steps on a random channel for each occurrence.",
+          "calls": [
+            "float",
+            "int",
+            "np.where",
+            "rng.choice",
+            "rng.integers",
+            "rng.uniform"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_inject_contextual_anomaly",
+          "signature": "_inject_contextual_anomaly(data: np.ndarray, anomaly_mask: np.ndarray, rng: np.random.Generator, amplitude_scale: float) -> None",
+          "docstring": "Inject contextual anomalies by altering waveform pattern characteristics across multiple channels in anomalous regions.",
+          "calls": [
+            "float",
+            "max",
+            "min",
+            "np.sin",
+            "np.where",
+            "rng.choice",
+            "rng.uniform"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_inject_global_anomaly",
+          "signature": "_inject_global_anomaly(data: np.ndarray, anomaly_mask: np.ndarray, rng: np.random.Generator, amplitude_scale: float) -> None",
+          "docstring": "Inject global anomalies as constant level shifts on a random subset of channels over anomalous time regions.",
+          "calls": [
+            "float",
+            "len",
+            "max",
+            "np.where",
+            "rng.choice",
+            "rng.uniform"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Takes n_channels, t_length, anomaly_ratio, an anomaly_type index (0/1/2), and an rng; returns a tuple of data (n_channels x t_length float64, zero-mean unit-variance per channel on normal regions) and ground_truth (t_length int64, binary 0/1). It first generates baseline physiological signals via _generate_physiological_signals, then computes a boolean anomaly mask via _compute_anomaly_mask, conve",
+          "generate_multi_anomaly_dataset": "Takes n_channels, t_length, anomaly_ratio, n_types, and rng; returns the same (data, ground_truth) tuple shape as generate_dataset with binary ground_truth. It divides anomaly_ratio equally among n_types anomaly types (cycled via i % N_ANOMALY_TYPES), generates a separate mask and injects each type sequentially, then OR-combines all segment masks into a single combined ground_truth. If n_types<=0 ",
+          "_generate_physiological_signals": "Takes n_channels, t_length, and rng; returns a float64 ndarray of shape (n_channels, t_length). For each channel it builds a waveform from three sinusoidal/cosine components (using CHANNEL_SPECS if available, otherwise random parameters), adds Gaussian noise, then normalizes the raw signal to zero-mean unit-variance before storing it.",
+          "_compute_anomaly_mask": "Takes t_length, anomaly_ratio, and rng; returns a boolean ndarray of length t_length. It computes the target number of anomalous steps as round(anomaly_ratio*t_length), then greedily places random-length segments (length drawn from [ANOMALY_LENGTH_MIN, ANOMALY_LENGTH_MAX], start drawn from [1, t_length-2]) into the mask until the target is met or MAX_ANOMALY_ATTEMPTS is reached, never setting the ",
+          "_inject_point_anomaly": "Takes a mutable data array, a boolean anomaly_mask, rng, and amplitude_scale; modifies data in-place by adding a sharp spike (random channel, random sign, magnitude from SPIKE_AMPLITUDE_RANGE scaled by amplitude_scale) at each anomalous time-step index. It iterates over every index in the mask individually rather than treating contiguous regions as single spikes.",
+          "_inject_contextual_anomaly": "Takes a mutable data array, a boolean anomaly_mask, rng, and amplitude_scale; modifies data in-place by selecting n_channels-1 (at least 2) channels at once, then for each anomalous time index adds a sinusoidal perturbation (random frequency factor, amplitude factor, phase offset, all drawn from CONTEXT_ANOMALY_PARAM_RANGE) scaled by amplitude_scale to each affected channel. The frequency factor i",
+          "_inject_global_anomaly": "Takes a mutable data array, a boolean anomaly_mask, rng, and amplitude_scale; modifies data in-place by selecting half the channels (at least 1) without replacement, computing a single constant shift per selected channel (from GLOBAL_SHIFT_RANGE, random sign, scaled by amplitude_scale), and adding that shift to all anomalous indices of that channel. Returns immediately if anomaly_indices is empty."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_compute_anomaly_mask: overlapping segments can cause the actual anomalous fraction to exceed anomaly_ratio, and if MAX_ANOMALY_ATTEMPTS is reached the mask may cover far fewer steps than requested with no warning to the caller.",
+          "_inject_point_anomaly: injects a spike at every single anomalous time step on a randomly chosen channel (one channel per step), which may differ from the plan's description of a single sharp spike; a contiguous anomaly region of length 10 produces 10 separate spikes on potentially 10 different chann",
+          "_inject_contextual_anomaly: the amplitude_factor multiplication is applied to the already-normalized signal rather than being a standalone modification, so the interaction with the amplitude_scale parameter and the subsequent per-channel normalization in the caller can partially cancel or amplify th",
+          "generate_multi_anomaly_dataset: when n_types > N_ANOMALY_TYPES, the cyclic assignment via modulo reuses the same injection function, but each reuse gets an independent mask of size anomaly_ratio/n_types; the combined mask (union) can cover far more than anomaly_ratio of the timeline.",
+          "_inject_global_anomaly: the shift is constant across all anomalous indices for a given channel (drawn once), which is faithful to 'global', but if a caller expects per-region shifts this would be unexpected."
+        ]
+      }
+    },
+    "baseline_dif.py": {
+      "file": "baseline_dif.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 13,
+      "uses": {
+        "parameters.py": [
+          "DEVIATION_WEIGHT",
+          "N_ITREES",
+          "N_RANDOM_NETS",
+          "SUBSAMPLE_SIZE"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline_dif.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "change_method -- FINAL_REVIEW: the reviewer of the whole thesis found that the work cannot support its claim as built: The thesis statement compares the committee against 'jednowymiarowy detektor oparty na wartości Z' (unidimensional z-score detector), but the experiment uses Deep Isolation Forest a"
+      ],
+      "parses": true,
+      "lines": 162,
+      "fingerprint": "e36bdedb8b432c5449b397689a8de904fdf70251dbba958b2a5b1b351f2d0943",
+      "imports": [
+        "import numpy as np",
+        "import torch",
+        "from parameters import N_RANDOM_NETS, N_ITREES, SUBSAMPLE_SIZE, DEVIATION_WEIGHT"
+      ],
+      "constants": [
+        "_DEVIATION_SIGMOID_STEEPNESS",
+        "_DEVIATION_SIGMOID_MIDPOINT"
+      ],
+      "classes": [
+        {
+          "name": "DeepIsolationForest",
+          "bases": [],
+          "attributes": [
+            "n_nets: int = N_RANDOM_NETS",
+            "n_itrees: int = N_ITREES",
+            "subsample_size: int = SUBSAMPLE_SIZE",
+            "deviation_weight: float = DEVIATION_WEIGHT",
+            "is_fitted: bool = False"
+          ]
+        },
+        {
+          "name": "_IsoTreeNode",
+          "bases": [],
+          "attributes": [
+            "feature: int",
+            "threshold: float",
+            "left: object",
+            "right: object",
+            "freq: int"
+          ]
+        },
+        {
+          "name": "_IsoTreeLeaf",
+          "bases": [],
+          "attributes": [
+            "size: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "_build_isolation_tree",
+          "signature": "_build_isolation_tree(data: np.ndarray, current_size: int, max_depth: int, rng: np.random.Generator) -> object",
+          "docstring": "Recursively build an isolation tree on a subsample of data up to max_depth or until current_size <= 1.",
+          "calls": [
+            "(~mask).sum",
+            "_IsoTreeLeaf",
+            "_IsoTreeNode",
+            "_build_isolation_tree",
+            "data[:, feature].max",
+            "data[:, feature].min",
+            "float",
+            "int",
+            "mask.sum",
+            "rng.integers",
+            "rng.uniform"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_path_length",
+          "signature": "_path_length(node: object, point: np.ndarray, current_length: int=0) -> float",
+          "docstring": "Compute the path length for a single point through the isolation tree.",
+          "calls": [
+            "_harmonic_number",
+            "_path_length",
+            "isinstance"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_harmonic_number",
+          "signature": "_harmonic_number(n: int) -> float",
+          "docstring": "Compute c(n): the average unsuccessful search path length in a BST for normalising isolation path lengths (Liu et al.).",
+          "calls": [
+            "np.log"
+          ],
+          "raises": []
+        },
+        {
+          "name": "DeepIsolationForest.__init__",
+          "signature": "__init__(self, n_nets: int=N_RANDOM_NETS, n_itrees: int=N_ITREES, subsample_size: int=SUBSAMPLE_SIZE, deviation_weight: float=DEVIATION_WEIGHT, random_state: int=0)",
+          "docstring": "Initialize the DIF detector. n_nets is the number of randomly initialized neural network projections. n_itrees is the number of isolation tr",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "DeepIsolationForest.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Fit the DIF model on training data consisting exclusively of normal (non-anomalous) samples.",
+          "calls": [
+            "_build_isolation_tree",
+            "float",
+            "int",
+            "len",
+            "max",
+            "min",
+            "net",
+            "net(torch.tensor(train_data, dtype=torch.float32)).numpy",
+            "net(torch.tensor(train_data, dtype=torch.float32)).numpy().a",
+            "net.parameters",
+            "net_seeds[i].generate_state",
+            "np.ceil"
+          ],
+          "raises": []
+        },
+        {
+          "name": "DeepIsolationForest.score",
+          "signature": "score(self, test_data: np.ndarray) -> list[float]",
+          "docstring": "Compute an anomaly score for each sample in test_data.",
+          "calls": [
+            "RuntimeError",
+            "_harmonic_number",
+            "_path_length",
+            "combined_scores.tolist",
+            "len",
+            "np.asarray",
+            "np.clip",
+            "np.power",
+            "np.sqrt",
+            "np.sum",
+            "np.zeros",
+            "range"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "name": "_IsoTreeNode.__init__",
+          "signature": "__init__(self, feature: int, threshold: float, left: object, right: object, freq: int)",
+          "docstring": "Create an internal split node.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "_IsoTreeLeaf.__init__",
+          "signature": "__init__(self, size: int)",
+          "docstring": "Create a leaf node with the given subtree size.",
+          "calls": [],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_build_isolation_tree": "Recursively splits a subsampled dataset along randomly chosen features at uniformly random thresholds between the column min and max, stopping when current_size <= 2 or max_depth <= 0, or when the chosen feature has zero variance. Returns either a leaf node (with size 2*current_size) or an internal node with left/right subtrees. Uses the provided rng for feature selection and threshold; no randomn",
+          "_path_length": "Walks a single point down the isolation tree from a given node, incrementing current_length at each split until reaching a leaf, then returns current_length plus the harmonic number of (leaf.size - 1). Returns a float representing the total path length used for anomaly scoring. Recursion depth is bounded by max_depth set during tree construction.",
+          "_harmonic_number": "Approximates c(n), the average unsuccessful search path length in a BST, using the formula 2*(ln(n-1) + Euler-Mascheroni constant) - 2*(n-1)/n for n >= 2, and returns 0.0 for n <= 1 or 1.0 for n == 2. Used as the normalizing denominator in the anomaly score conversion. The formula differs slightly from the standard Liu et al. approximation (which is typically 2*H(n-1) - 2*(n-1)/n).",
+          "DeepIsolationForest.__init__": "Stores n_nets, n_itrees, subsample_size, deviation_weight, and random_state as instance attributes, initializes _max_train_deviations as an empty list, and sets is_fitted to False. No heavy computation or state is created here.",
+          "DeepIsolationForest.fit": "For each of n_nets networks, creates a single-hidden-layer PyTorch network (Linear + ReLU) with uniform (Glorot-style) weight initialization and zero biases, projects train_data through it, then builds n_itrees isolation trees on random subsamples of size min(subsample_size, n_samples) drawn without replacement. Also stores the projected training mean, per-feature standard deviation (floor-clamped",
+          "DeepIsolationForest.score": "Projects test_data through each stored network, computes per-tree path-length scores via 2^(-path_length/c(n)), averages across trees per network, then clips and blends with a normalized deviation score using deviation_weight. Averages combined scores across all n_nets, clips final results to [1e-7, 1-1e-7], and returns a list of floats. Raises RuntimeError if fit has not been called. The deviatio",
+          "_IsoTreeNode.__init__": "Stores feature (column index), threshold (split value), left and right subtree references, and freq (subtree size at this node). No computation.",
+          "_IsoTreeLeaf.__init__": "Stores the subtree size (number of external nodes, set to 2*current_size at leaf creation). No computation."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "DeepIsolationForest.score: The plan's docstring says scores near 0.5 indicate normal behaviour, but typical DIF anomaly scores for normal points are near 0.5 and for anomalies near 1.0 only if the blend and deviation normalization cooperate; in practice, bounded_path is typically near 0.5 for normal",
+          "DeepIsolationForest.score: The plan describes a sigmoid-based normalization for the deviation component (constants _DEVIATION_SIGMOID_STEEPNESS and _DEVIATION_SIGMOID_MIDPOINT are defined at module level but never used); the actual code uses simple division by max_train_deviations and clipping, whic",
+          "DeepIsolationForest.fit: Bias parameters are zeroed rather than initialized via PyTorch's default, which differs from the plan's mention of 'uniform weight initialization' without specifying bias handling; this is a minor deviation but consistent with common practice.",
+          "DeepIsolationForest.score: The deviation normalization divides by max_train_deviations[i], which is the maximum deviation seen during training (floored to 1.0). A test point farther than any training point gets deviation clipped to 1.0, compressing the upper range and potentially reducing discrimina",
+          "_harmonic_number: The formula uses 2*(ln(n-1) + gamma) - 2*(n-1)/n, but the standard Liu et al. c(n) approximation is 2*H(n-1) - 2*(n-1)/n where H(k) ≈ ln(k) + gamma, i.e., 2*(ln(n-1) + gamma) - 2*(n-1)/n — these are actually the same, so this is consistent."
+        ]
+      }
+    },
+    "subspace_detector.py": {
+      "file": "subspace_detector.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "ensemble.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_subspace_detector.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 69,
+      "fingerprint": "b04c70bd74609deeb68732d35ae8a8b5a780af3a976fd096da1f45cd28b71de5",
+      "imports": [
+        "import numpy as np",
+        "from typing import Optional",
+        "from parameters import SUBSPACE_FRACTION_LEVELS, RANDOM_SEEDS"
+      ],
+      "constants": [
+        "DEFAULT_SUBSPACE_FRACTION",
+        "DEFAULT_RNG_SEED",
+        "COVARIANCE_REGULARIZATION"
+      ],
+      "classes": [
+        {
+          "name": "MahalanobisSubspaceDetector",
+          "bases": [],
+          "attributes": [
+            "subspace_fraction: float = DEFAULT_SUBSPACE_FRACTION",
+            "rng_seed: int = DEFAULT_RNG_SEED",
+            "_n_channels: Optional[int] = None",
+            "_channel_indices: Optional[np.ndarray] = None",
+            "_mean: Optional[np.ndarray] = None",
+            "_cov_inv: Optional[np.ndarray] = None"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "MahalanobisSubspaceDetector.__init__",
+          "signature": "__init__(self, subspace_fraction: float=DEFAULT_SUBSPACE_FRACTION, rng_seed: int=DEFAULT_RNG_SEED) -> None",
+          "docstring": "Initialises the detector with the fraction of channels to use as the random subspace and the random seed for reproducibility. subspace_fract",
+          "calls": [
+            "ValueError"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "MahalanobisSubspaceDetector.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Accepts a 2D numpy array of shape (n_samples, n_channels) representing training data (normal, non-anomalous samples). Randomly selects a sub",
+          "calls": [
+            "ValueError",
+            "channel_indices.sort",
+            "math.ceil",
+            "np.cov",
+            "np.eye",
+            "np.linalg.inv",
+            "np.mean",
+            "np.random.default_rng",
+            "rng.choice"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "MahalanobisSubspaceDetector.score",
+          "signature": "score(self, test_data: np.ndarray) -> np.ndarray",
+          "docstring": "Accepts a 2D numpy array of shape (n_samples, n_channels) where n_channels matches the training data. Projects each sample onto the previous",
+          "calls": [
+            "RuntimeError",
+            "ValueError",
+            "np.empty",
+            "np.maximum",
+            "np.sqrt",
+            "np.sum"
+          ],
+          "raises": [
+            "RuntimeError",
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "MahalanobisSubspaceDetector.__init__": "Takes a float `subspace_fraction` and an integer `rng_seed`; raises ValueError if subspace_fraction is not in (0, 1]. Stores both on the instance and resets all internal fitted state (_n_channels, _channel_indices, _mean, _cov_inv) to None.",
+          "MahalanobisSubspaceDetector.fit": "Accepts a 2D array of shape (n_samples, n_channels) and validates it has at least 2 columns and at least n_channels rows. Uses a seeded numpy Generator to randomly select ceil(subspace_fraction * n_channels) channels (sorted), extracts those columns, computes the column-wise mean and covariance matrix (via np.cov), regularises the covariance by adding COVARIANCE_REGULARIZATION * I to the diagonal,",
+          "MahalanobisSubspaceDetector.score": "Accepts a 2D test array with the same number of channels as training data. Projects each sample onto the fitted subspace using stored _channel_indices, then computes the Mahalanobis distance as the square root of the quadratic form (diff @ cov_inv · diff per row), clamping intermediate values to be non-negative before taking the square root. Returns a 1D array of shape (n_samples,) with non-negati"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "__init__: DEFAULT_SUBSPACE_FRACTION is sourced from parameters.SUBSPACE_FRACTION_LEVELS[1] and DEFAULT_RNG_SEED from parameters.RANDOM_SEEDS[0] rather than the literal values (0.5 and 42) the plan declares, so the effective defaults depend on an external file not shown here.",
+          "score: returns np.empty(0, dtype=np.float64) when n_samples == 0, which has shape (0,) as the docstring says, but the planned interface says the plan expects an empty array — the dtype is fixed to float64 which is fine, but a caller checking .size == 0 would work; no real breakage observed.",
+          "__init__: the plan declares subspace_fraction default as 0.5 and rng_seed as 42 as plain constants; the actual code pulls them from an external parameters module, meaning changing that module silently changes detector defaults without any code change here."
+        ]
+      }
+    },
+    "ensemble.py": {
+      "file": "ensemble.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "N_SUBSPACES_LEVELS",
+          "SUBSPACE_FRACTION_LEVELS"
+        ],
+        "subspace_detector.py": [
+          "MahalanobisSubspaceDetector"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_ensemble.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 53,
+      "fingerprint": "9c2afeef0cc770684fbdd873e042b9e590fc4cece760d242f56c84963bd17bd9",
+      "imports": [
+        "import numpy as np",
+        "import math",
+        "from parameters import N_SUBSPACES_LEVELS, SUBSPACE_FRACTION_LEVELS, RANDOM_SEEDS",
+        "from subspace_detector import MahalanobisSubspaceDetector"
+      ],
+      "constants": [
+        "DEFAULT_N_SUBSPACES",
+        "DEFAULT_SUBSPACE_FRACTION",
+        "DEFAULT_RNG_SEED"
+      ],
+      "classes": [
+        {
+          "name": "RandomSubspaceEnsemble",
+          "bases": [],
+          "attributes": [
+            "n_subspaces: int",
+            "subspace_fraction: float",
+            "rng_seed: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "RandomSubspaceEnsemble.__init__",
+          "signature": "__init__(self, n_subspaces: int=DEFAULT_N_SUBSPACES, subspace_fraction: float=DEFAULT_SUBSPACE_FRACTION, rng_seed: int=DEFAULT_RNG_SEED) -> None",
+          "docstring": "Initialises the ensemble with the number of subspace detectors, the fraction of channels each detector uses (must be in (0, 1]), and the ran",
+          "calls": [
+            "ValueError"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceEnsemble.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Accepts a 2D numpy array of shape (n_samples, n_channels) containing normal (non-anomalous) training data. Creates n_subspaces independent M",
+          "calls": [
+            "MahalanobisSubspaceDetector",
+            "RuntimeError",
+            "child_seeds[i].generate_state",
+            "detector.fit",
+            "isinstance",
+            "np.random.SeedSequence",
+            "range",
+            "seed_sequence.spawn",
+            "self._detectors.append"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "name": "RandomSubspaceEnsemble.score",
+          "signature": "score(self, test_data: np.ndarray) -> list",
+          "docstring": "Accepts a 2D numpy array of shape (n_samples, n_channels). Each sample is scored independently by all fitted detectors in the ensemble; each",
+          "calls": [
+            "RuntimeError",
+            "det.score",
+            "np.column_stack",
+            "np.median",
+            "np.median(all_scores, axis=1).tolist"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "RandomSubspaceEnsemble.__init__": "Accepts n_subspaces (int, default DEFAULT_N_SUBSPACES), subspace_fraction (float in (0,1], default DEFAULT_SUBSPACE_FRACTION), and rng_seed (int, default DEFAULT_RNG_SEED). Validates that subspace_fraction is in (0,1] and n_subspaces >= 1, raising ValueError otherwise. Stores the three parameters as public attributes and initialises an empty _detectors list and a _fitted flag set to False.",
+          "RandomSubspaceEnsemble.fit": "Accepts a 2D numpy array of shape (n_samples, n_channels); raises RuntimeError if not 2D or has fewer than 2 samples. Spawns n_subspaces child seeds from np.random.SeedSequence(self.rng_seed), creates one MahalanobisSubspaceDetector per child seed (each given the shared subspace_fraction and a deterministic seed derived via child_seeds[i].generate_state(1)[0]), fits each on the full train_data, an",
+          "RandomSubspaceEnsemble.score": "Accepts a 2D numpy array of shape (n_samples, n_channels); raises RuntimeError if fit() has not been called. Returns an empty list for zero-row input or a list of 0.0 if no detectors are present. Otherwise collects each detector's 1D score array via det.score(test_data), stacks them column-wise with np.column_stack, computes the row-wise median with np.median(axis=1), and returns it as a Python li"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "RandomSubspaceEnsemble.__init__: DEFAULT_RNG_SEED is sourced from RANDOM_SEEDS[0] (imported from parameters) rather than being a hardcoded literal 42 as the planned interface specifies; the actual default seed value depends on the parameters module.",
+          "module-level: `math` is imported but never used anywhere in the file.",
+          "module-level: RANDOM_SEEDS is imported from parameters but is absent from the planned interface's import list and from the card's `uses` for this file.",
+          "score: the docstring acknowledges that individual subspace Mahalanobis scores may not be on an identical scale, yet the median is applied directly without any normalisation step; callers comparing scores across different parameter configurations could receive misleading rankings.",
+          "score: the empty-detector edge case (returns zeros) is documented but unreachable in practice because fit() always creates exactly n_subspaces >= 1 detectors and __init__ enforces n_subspaces >= 1; no code path can produce an empty _detectors list after a successful fit()."
+        ]
+      }
+    },
+    "evaluation.py": {
+      "file": "evaluation.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 67,
+      "fingerprint": "82a030332706aaa1c4f3613e313abe699c8105dbb87334ec953a01ca2e7427a0",
+      "imports": [
+        "from typing import Any",
+        "import numpy as np"
+      ],
+      "constants": [
+        "F1_SCORE",
+        "F1_STD",
+        "PRECISION",
+        "RECALL",
+        "METHOD",
+        "SETTING",
+        "N_RUNS",
+        "STD_DEV",
+        "VALUE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_metrics",
+          "signature": "compute_metrics(scores: list[float] | np.ndarray, ground_truth: list[int] | np.ndarray, threshold: float) -> dict[str, float]",
+          "docstring": "Compute point-wise anomaly detection quality metrics by comparing continuous detector scores against a binary ground-truth array at the give",
+          "calls": [
+            "(scores_arr >= threshold).astype",
+            "ValueError",
+            "float",
+            "int",
+            "np.asarray",
+            "np.sum"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "aggregate_metrics",
+          "signature": "aggregate_metrics(all_runs: list[dict[str, Any]]) -> list[dict[str, Any]]",
+          "docstring": "Aggregate per-repetition metric dicts (as returned by compute_metrics) together with method labels and experimental settings into tidy resul",
+          "calls": [
+            "all_metric_names.add",
+            "defaultdict",
+            "float",
+            "groups.items",
+            "groups[method, setting].append",
+            "len",
+            "method_runs.items",
+            "method_runs[method].extend",
+            "np.mean",
+            "np.std",
+            "results.append",
+            "run.items"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_metrics": "Takes a list or ndarray of continuous detector scores, a list or ndarray of binary ground-truth labels, and a float threshold; returns a dict with keys 'precision', 'recall', and 'f1_score', each a float in [0, 1]. Converts inputs to numpy arrays, raises ValueError if either is empty or lengths mismatch, binarises scores at the threshold (>= threshold), counts true/false positives and negatives vi",
+          "aggregate_metrics": "Takes a list of per-repetition dicts (each with 'method', 'setting', and metric keys) and returns a list of tidy summary dicts with keys 'method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'. Groups runs by (method, setting), computes mean and sample standard deviation (ddof=1; 0.0 for single-run groups) per metric within each group, then additionally computes the same statistics pooled acro"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "compute_metrics: The docstring claims the dict has 'exactly four keys' but the implementation returns only three ('precision', 'recall', 'f1_score'); the fourth ('f1_std') is not present, which contradicts the docstring and could confuse a caller expecting it.",
+          "aggregate_metrics: The 'metric' key in output rows is a hard-coded string literal rather than using a defined constant like the other keys, creating a minor inconsistency in how key names are managed.",
+          "aggregate_metrics: When the same metric appears across different settings and method-level aggregation pools them, the mean and std_dev are computed over heterogeneous settings, which may produce misleading summary statistics if settings represent fundamentally different conditions."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 7,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_RATIO",
+          "N_CHANNELS",
+          "N_REPETITIONS_LEVELS",
+          "N_SUBSPACES_LEVELS",
+          "RANDOM_SEEDS",
+          "SMOKE_OVERRIDES",
+          "SUBSPACE_FRACTION_LEVELS",
+          "T_NORMAL",
+          "ZSCORE_THRESHOLD"
+        ],
+        "data_generator.py": [
+          "generate_multi_anomaly_dataset"
+        ],
+        "baseline_dif.py": [
+          "DeepIsolationForest"
+        ],
+        "ensemble.py": [
+          "RandomSubspaceEnsemble"
+        ],
+        "evaluation.py": [
+          "F1_SCORE",
+          "F1_STD",
+          "PRECISION",
+          "RECALL",
+          "aggregate_metrics",
+          "compute_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): DIF results in results.csv are identical across a"
+      ],
+      "parses": true,
+      "lines": 79,
+      "fingerprint": "aeb332141aadd1a6a55d0aaa8766728b867ac9b05d2b7d31efa635e898c1617a",
+      "imports": [
+        "import pandas as pd",
+        "import numpy as np",
+        "from parameters import N_CHANNELS, T_NORMAL, ANOMALY_RATIO, RANDOM_SEEDS, N_SUBSPACES_LEVELS, SUBSPACE_FRACTION_LEVELS, N_REPETITIONS_LEVELS, SMOKE_OVERRIDES, ZSCORE_THRESHOLD",
+        "from data_generator import generate_multi_anomaly_dataset",
+        "from baseline_dif import DeepIsolationForest",
+        "from ensemble import RandomSubspaceEnsemble",
+        "from evaluation import compute_metrics, aggregate_metrics, PRECISION, RECALL, F1_SCORE, F1_STD"
+      ],
+      "constants": [
+        "DIF_THRESHOLD",
+        "METRIC_NAMES",
+        "RESULT_COLUMNS",
+        "RESULTS_PATH"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Orchestrate the full experiment on synthetic multi-channel physiological telemetry and write results.csv to the workspace root.",
+          "calls": [
+            "DeepIsolationForest",
+            "RandomSubspaceEnsemble",
+            "aggregate_metrics",
+            "all_rows.append",
+            "compute_metrics",
+            "df.to_csv",
+            "dif_model.fit",
+            "dif_model.score",
+            "dif_runs.append",
+            "generate_multi_anomaly_dataset",
+            "list",
+            "np.random.default_rng"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments and returns None; it writes results.csv as a side-effect. The function has two sequential loops: the first loop varies only n_repetitions (iterating N_REPETITIONS_LEVELS × RANDOM_SEEDS × rep_idx), trains both DeepIsolationForest and RandomSubspaceEnsemble (hardcoded at n_subspaces=10, subspace_fraction=0.5), and appends to dif_runs and rs_runs with setting strings like 'n_repeti"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: RandomSubspaceEnsemble is always instantiated with hardcoded n_subspaces=10 and subspace_fraction=0.5 in the first loop, completely ignoring the N_SUBSPACES_LEVELS and SUBSPACE_FRACTION_LEVELS parameters for those runs; this means baseline RS runs are not parameterized and may produc",
+          "run_experiment: the rs_runs list is polluted — it contains both the first-loop entries (with setting='', hardcoded parameters) and the second-loop entries (with compound settings and varied parameters); aggregate_metrics mixes them, so the overall aggregate for 'random_subspace' blends data from two",
+          "run_experiment: the planned interface says conditions varied are (n_subspaces, subspace_fraction, n_repetitions) together per setting string; in reality n_repetitions is varied independently of (n_subspaces, subspace_fraction) in the first loop and again jointly in the second loop, creating overlapp",
+          "run_experiment: N_ANOMALY_TYPES is imported inside the function body from parameters rather than at the module level, which is a deviation from the planned interface that imports all constants at the top; this is not flagged by lacks_planned but means the import can fail at runtime if N_ANOMALY_TYPE",
+          "run_experiment: the setting tag for DIF in the first loop is 'n_repetitions=X' but for RS in the same loop it is an empty string, so there is no per-setting DIF baseline corresponding to the varied RS settings in the second loop; callers or consumers expecting matched DIF baselines per compound sett"
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "LABELS",
+          "ZSCORE_THRESHOLD"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 277,
+      "fingerprint": "b746d1596969868fa097a3e8284ddc0c9fc56c09af23b2c6799e9735d9a070cf",
+      "imports": [
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import pandas as pd",
+        "import seaborn as sns",
+        "import os",
+        "from parameters import LABELS, ZSCORE_THRESHOLD"
+      ],
+      "constants": [
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_DPI",
+        "_FIGURES_DIR",
+        "_RESULTS_FILE",
+        "_F1_METRIC"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_label",
+          "signature": "_label(name: str) -> str",
+          "docstring": "Return the thesis-language label for *name*, falling back to a human-readable form.",
+          "calls": [
+            "LABELS.get",
+            "name.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_method_label",
+          "signature": "_method_label(method: str) -> str",
+          "docstring": "Return the display label for a method identifier.",
+          "calls": [
+            "_label"
+          ],
+          "raises": []
+        },
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Czyta results.csv z katalogu roboczego, filtruje wiersze agregatowe (puste setting), generuje cztery wykresy PNG zapisywane do katalogu figu",
+          "calls": [
+            "_plot_anomaly_type_effect",
+            "_plot_f1_by_method",
+            "_plot_stability_comparison",
+            "_plot_subspace_size_effect",
+            "df['setting'].fillna",
+            "os.makedirs",
+            "os.path.exists",
+            "pd.read_csv",
+            "print",
+            "required_cols.issubset",
+            "set"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(setting_str: str) -> dict[str, str]",
+          "docstring": "Parse a semicolon-joined key=value setting string into a dict.",
+          "calls": [
+            "k.strip",
+            "part.split",
+            "part.strip",
+            "pd.isna",
+            "str",
+            "str(setting_str).split",
+            "v.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_f1_by_method",
+          "signature": "_plot_f1_by_method(df: pd.DataFrame) -> None",
+          "docstring": "Generate f1_by_method.png — barplot of F1 across methods with std_dev error bars.",
+          "calls": [
+            "_label",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ax.set_ylim",
+            "df[df['metric'] == _F1_METRIC].copy",
+            "f1_df['method'].map",
+            "f1_df['method'].unique",
+            "f1_df['value'].max",
+            "f1_df['value'].sum",
+            "fig.savefig",
+            "fig.tight_layout",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_subspace_size_effect",
+          "signature": "_plot_subspace_size_effect(df: pd.DataFrame) -> None",
+          "docstring": "Generate subspace_size_effect.png — F1 vs n_subspaces for each method.",
+          "calls": [
+            "_label",
+            "_method_label",
+            "ax.get_legend_handles_labels",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ax.set_ylim",
+            "d.get",
+            "df[df['metric'] == _F1_METRIC].copy",
+            "f1_df.dropna",
+            "f1_df['setting'].apply"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_anomaly_type_effect",
+          "signature": "_plot_anomaly_type_effect(df: pd.DataFrame) -> None",
+          "docstring": "Generate anomaly_type_effect.png — F1 by anomaly type or anomaly ratio setting.",
+          "calls": [
+            "_label",
+            "_method_label",
+            "ax.bar",
+            "ax.get_legend_handles_labels",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ax.set_ylim",
+            "d.get",
+            "df[df['metric'] == _F1_METRIC].copy",
+            "f1_df.dropna"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_stability_comparison",
+          "signature": "_plot_stability_comparison(df: pd.DataFrame) -> None",
+          "docstring": "Generate stability_comparison.png — std_dev of F1 across methods.",
+          "calls": [
+            "_label",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ax.set_ylim",
+            "data['method'].map",
+            "data['std_dev'].astype",
+            "data['std_value'].max",
+            "data['std_value'].sum",
+            "df[df['metric'] == 'f1_std'].copy",
+            "df[df['metric'] == _F1_METRIC].copy",
+            "f1_df.copy",
+            "f1_std_df.copy"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_label": "Takes a string identifier and looks it up in the LABELS dictionary imported from parameters.py; if found, returns the mapped thesis-language label, otherwise returns the input with underscores replaced by spaces.",
+          "_method_label": "A thin wrapper around _label that takes a method identifier string and delegates entirely to _label for display-name resolution.",
+          "create_figures": "Reads results.csv from the current working directory, validates that required columns (method, metric, value, setting) are present, fills NaN settings with empty strings, creates a figures/ directory if needed, then calls four private plotting functions in sequence. Returns None; if results.csv is missing, unreadable, or lacks required columns, it prints a message and returns early without produci",
+          "_parse_setting": "Takes a semicolon-delimited key=value string (e.g. 'n_subspaces=5;anomaly_type=1'), splits on semicolons, then splits each token on '=' into key and value pairs, and returns them as a dictionary. Returns an empty dict for None/NaN/empty input.",
+          "_plot_f1_by_method": "Filters the dataframe for rows where metric equals 'f1_score', then draws a seaborn barplot of F1 values per method (mapped to display labels via _method_label) with error bars if a std_dev column exists. Saves the figure as f1_by_method.png; skips with a printed message if no F1 data or all values are zero.",
+          "_plot_subspace_size_effect": "Filters for f1_score rows, parses the setting column to extract n_subspaces, groups mean F1 by n_subspaces per method, and plots each method as a line with circle markers. Saves subspace_size_effect.png; skips if no n_subspaces data or all values are zero.",
+          "_plot_anomaly_type_effect": "Filters for f1_score rows, attempts to extract anomaly_type from the setting column; if found, plots grouped bar charts of mean F1 per anomaly type per method. If anomaly_type is absent but anomaly_ratio exists, falls back to line plots of F1 vs anomaly_ratio. Saves anomaly_type_effect.png; skips if neither key is present or all values are zero.",
+          "_plot_stability_comparison": "First looks for rows with metric 'f1_std'; if found, uses their values as stability measures. Otherwise falls back to the std_dev column from f1_score rows. Draws a seaborn barplot of the stability measure per method and saves stability_comparison.png; skips if neither source is available or all values are zero."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_plot_f1_by_method: when std_dev column exists, seaborn barplot errorbar=('sd',1) interprets the column as raw standard deviation per row, but if multiple rows share the same method the error bar shows the spread of individual values rather than a pre-computed aggregate std.",
+          "_plot_subspace_size_effect: n_subspaces is cast to int via astype(int); if the setting string contains a non-integer value this will raise an unhandled ValueError.",
+          "_plot_anomaly_type_effect: anomaly_type is cast to int via astype(int); same risk of unhandled ValueError on non-integer strings.",
+          "create_figures: ZSCORE_THRESHOLD is imported from parameters but never used anywhere in the file.",
+          "_plot_stability_comparison: when using the std_dev fallback column, the barplot aggregates across all rows per method without grouping or averaging, so multiple rows for the same method produce multiple unaggregated bars rather than a single bar per method."
+        ]
+      }
+    }
+  }
+}

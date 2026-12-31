@@ -1,0 +1,2331 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Centralny moduł parametrów badawczych: wszystkie stałe konfiguracyjne eksperymentu, poziomy czynników, nadpisania dla testu dymnego i etykiety wykresów.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and parameters.py wrong: The parameters.py interface is coherent and already declares all constants that the audit findings say data_generator.py hard-codes: MAX_ANOMALY_ATTEMPTS=200, ANOMALY_AMPLITUDE_SCALES={0:1.0,1:0.5,2:1.0}, CHANNEL_SPECS, CONTEXT_ANOMALY_PARAM_RANGE, SPIKE_AMPLITUDE_RANGE, and GLOBAL_SHIFT_RANGE. The implementation simply does not do what it promises—data_generator.py defines these values locally instead of importing them from parameters.py. No change to the interface is needed; data_generator.py must be fixed to import and use the already-declared constants."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "data_generator.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement data_generator.py: Generowanie syntetycznej wielokanałowej telemetrii fizjologicznej (ECG-like, PPG, oddech) z kontrolowanymi anomaliami o znanym położeniu i typie.. Implement every name its interface declares: generate_dataset, generate_multi_anomaly_dataset.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "Interface of parameters.py amended by the arbiter: The interface for data_generator.py specifies that anomaly amplitude scales and channel signal-generation parameters are experiment tuning constants that should be centrally controlled, but parameters.py declares none of them. The coder correctly identified the need (all repeated findings and previous attempts flag this), attempted to import the necessary constants from parameters.py, and was rejected by IMPORT_OUTSIDE_SPEC because parameters.py does not declare them. The fix is to amend parameters.py to declare the missing constants: ANOMALY_AMPLITUDE_SCALES (per anomaly type), MAX_ANOMALY_ATTEMPTS (placement retry cap), CHANNEL_SPECS (per-channel signal frequencies/amplitudes/noise), and CONTEXT_ANOMALY_PARAM_RANGE (ranges for contextual anomaly injection). data_generator.py's own interface is coherent and unchanged."
+          ]
+        },
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > _compute_anomaly_mask]: The variable `max_attempts = 200` on line 114 caps the number of anomaly-placement attempts but is not read from the parameters module, making it an experiment setting that cannot be changed centrally. Fix: Define the maximum-attempts value in parameters.py and read it there instead of hard-coding 200. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > generate_dataset]: The amplitude scale `0.5` passed to `_inject_contextual_anomaly` on line 14 is an experiment tuning constant for anomaly strength, not a property of the problem; similarly the scales `1.0` on lines 13 and 16 control anomaly visibility. These values are not read from the parameters module. Fix: Move amplitude scale constants into parameters.py (e.g., ANOMALY_AMPLITUDE_SCALE dict or individual parameters) and read them from there. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > generate_multi_anomaly_dataset]: The `_amplitude_scales` dict `{0: 1.0, 1: 0.5, 2: 1.0}` on line 45 hard-codes the same experiment tuning constants as `generate_dataset`, outside the parameters module, so changing anomaly amplitude requires editing source rather than updating parameters. Fix: Read amplitude scales from the parameters module instead of defining them locally. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "56e9f8b97248"
+        },
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [data_generator.py > _generate_physiological_signals]: The else-branch on lines 82–87 hard-codes fallback frequency ranges (3.0–12.0, 1.0–5.0), amplitude ranges (1.0–4.0), and noise range (0.3–1.5) for channels beyond CHANNEL_SPECS; these are experiment design settings, not problem-inherent constants, and are not read from parameters. Fix: Define the fallback parameter ranges in parameters.py and read them from there, or ensure CHANNEL_SPECS always covers all requested channels so the fallback is never reached. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: The planned interface states anomaly_ratio determines the proportion of non-anomalous time steps, but the code (via _compute_anomaly_mask) treats anomaly_ratio as the proportion of anomalous steps (target_anomalous = anomaly_ratio * t_length), inverting the relationship. Fix: Either update the planned interface to reflect that anomaly_ratio is the anomalous fraction, or change _compute_anomaly_mask to compute target_anomalous as (1 - anomaly_ratio) * t_length so the semantics match the docstring. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "5e8bfedf8071"
+        },
+        {
+          "task_id": "T3",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ TestGenerateDataset.test_single_channel __________________________________________________________________________________________________________________________________\ntests/test_data_generator.py:96: in test_single_channel\ndata, gt = generate_dataset(1, 200, ANOMALY_RATIO, 1, rng)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ndata_generator.py:14: in generate_dataset\n_inject_contextual_anomaly(data, anomaly_mask, rng, amplitude_scale=ANOMALY_AMPLITUDE_SCALES[1])\ndata_generator.py:135: in _inject_contextual_anomaly\naffected = rng.choice(n_channels, size=n_channels_affected, replace=False)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nnumpy/random/_generator.pyx:925: in numpy.random._generator.Generator.choice\n???\nE ValueE"
+          ],
+          "version": "5e8bfedf8071"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_1"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "baseline_dif.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement baseline_dif.py: Reprodukcja metody Deep Isolation Forest (DIF) z pracy xu2022deep: losowo zainicjalizowane sieci neuronowe mapują dane do nowych reprezentacji, na których budowane są drzewa izolacyjne, a wynik anomalii liczony jest jako odległość od ścieżki z dodatkiem miary odchylenia (DEAS).. Implement every name its interface declares: DeepIsolationForest, DeepIsolationForest.__init__, DeepIsolationForest.fit, DeepIsolationForest.score.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "V2_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): DIF results are identical across all 27 configurations of (n_subspaces ∈ {5,10,20}, subspace_fraction ∈ {0.3,0.5,0.8}): f1_score is exactly 0.725151…, 0.761303…, or 0.789801… depending only on n_repetitions (3→15 runs, 5→25 runs, 10→50 runs), with the same std and precision/recall in every case. Subspace method parameters should not affect DIF (which operates on full-dimensional random representations), but the identical aggregate values across all 27 groups suggest the experiment harness is computing DIF metrics once per n_repetitions and duplicating them into every configuration row rather than running independent experiments. What is neede"
+          ],
+          "version": "9e3b93868ae3"
+        },
+        {
+          "task_id": "V2_M2",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): W results.csv wyniki DIF są identyczne (te same wartości średnie i odchylenia) dla wszystkich kombinacji parametrów n_subspaces (5, 10, 20) i subspace_fraction (0.3, 0.5, 0.8). Dla n_runs=15: F1=0.7252 w każdej konfiguracji; dla n_runs=25: F1=0.7613; dla n_runs=50: F1=0.7898. Parametry n_subspaces i subspace_fraction są parametrami metody komitetu podprzestrzennego (random_subspace), nie DIF — DIF nie ma tych parametrów. Jeśli kod eksperymentu przekazuje te parametry do DIF, jest to błąd lub martwy kod. Jeśli DIF jest niezmienne i poprawnie nie reaguje na nie, to wyniki są w porządku, ale eksperyment powinien jasno komunikować, że te warianty"
+          ],
+          "version": "9e3b93868ae3"
+        },
+        {
+          "task_id": "V2_M3",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): DIF results are byte-for-byte identical across all parameter settings (n_subspaces=5/10/20 × subspace_fraction=0.3/0.5/0.8 × n_repetitions=3/5/10), producing exactly the same f1_score (e.g., 0.725151436779274 for every setting with n_repetitions=3). This is impossible for a stochastic method that involves random neural network initialization and isolation trees — different random seeds should yield different results for each configuration. What is needed: Audit the random-seed handling in baseline_dif.py. The seed should change between different experimental configurations so each setting receives an independent realization. If DIF genuinely "
+          ],
+          "version": "9e3b93868ae3"
+        },
+        {
+          "task_id": "V2_M4",
+          "issues": [
+            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: The thesis statement compares the committee against 'jednowymiarowy detektor oparty na wartości Z' (unidimensional z-score detector), but the experiment uses Deep Isolation Forest as baseline. The baseline_comparison input confirms DIF as the intended baseline, so the thesis_statement wording is inconsistent with the actual experimental design. The text in Chapter 1 and elsewhere refers to 'detektor wartości Z' as a third method (in section 2.4's goals: 'komitet podprzestrzenny, DIF i detektor wartości Z'), implying it should also appear in results, but it does not appear in results.csv at all. What is needed: If the z-score detector was part of the planned experiment, add it to the experimental pipeline and results. If only DIF is the baseline (as per baseline_comparison"
+          ],
+          "version": "9e3b93868ae3"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R5_1"
+      },
+      "files": [],
+      "failures": 13,
+      "debt": []
+    },
+    "subspace_detector.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement subspace_detector.py: Detektor bazowy działający na losowej podprzestrzeni kanałów z odległością Mahalanobisa jako miarą anomalii.. Implement every name its interface declares: MahalanobisSubspaceDetector, MahalanobisSubspaceDetector.__init__, MahalanobisSubspaceDetector.fit, MahalanobisSubspaceDetector.score.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [subspace_detector.py > MahalanobisSubspaceDetector.__init__]: The constructor defaults subspace_fraction to 0.5 and rng_seed to 42, which are module-level constants DEFAULT_SUBSPACE_FRACTION and DEFAULT_RNG_SEED not sourced from parameters.py; these are experiment settings that determine the detector's behaviour and the results it produces, so the experiment's actual settings are invisible to the parameters module and the thesis cannot cite them from there. Fix: Read subspace_fraction and rng_seed from parameters.py (either as module-level settings or via the constructor reading the parameters module) rather than hard-coding them as module constants with default fallbacks. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [subspace_detector.py > MahalanobisSubspaceDetector.fit]: COVARIANCE_REGULARIZATION = 1e-06 is defined as a module-level constant outside parameters.py and used directly in fit(); this is a numerical hyperparameter that materially affects the inverse covariance and therefore all scores, yet it is not governed by the project's settings module. Fix: Read the regularisation value from parameters.py so the experiment's settings are centralised and the value is auditable from the thesis's configuration. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "3b35e39a931d"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [subspace_detector.py > MahalanobisSubspaceDetector.fit]: COVARIANCE_REGULARIZATION = 1e-06 is defined as a module-level constant outside parameters.py and used directly in fit(); this is a numerical hyperparameter that materially affects the inverse covariance and therefore all scores, yet it is not governed by the project's settings module. Fix: Read the regularisation value from parameters.py so the experiment's settings are centralised and the value is auditable from the thesis's configuration. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "25c2f227e5fd"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T6_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "ensemble.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement ensemble.py: Komitet losowych podprzestrzeni: budowa zespołu detektorów Mahalanobisa na losowych podzbiorach kanałów i agregacja wyników przez medianę.. Implement every name its interface declares: RandomSubspaceEnsemble, RandomSubspaceEnsemble.__init__, RandomSubspaceEnsemble.fit, RandomSubspaceEnsemble.score.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [ensemble.py > RandomSubspaceEnsemble.__init__]: DEFAULT_RNG_SEED = 42 (line 8) is hardcoded in the module rather than read from parameters.py; it controls experiment reproducibility and should be a managed setting so that changing the seed in the thesis configuration propagates correctly. Fix: Move the RNG seed (e.g. RNG_SEED) into parameters.py and import it here instead of defining a local constant. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "4957e3dcf41c"
+        },
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [ensemble.py > RandomSubspaceEnsemble.score]: The docstring promises that when the ensemble contains zero fitted detectors it returns a list of zeros of length n_samples, but the guard `if not self._detectors: raise RuntimeError(...)` fires first unconditionally, making the zero-return edge-case branch dead code. If `fit()` were ever called with an empty detector list (e.g., a future refactor), or if the zero-detector case were meant to be reachable, the method raises instead of returning zeros. Fix: Reorder the guards so that the zero-row check and the zero-detector edge case are evaluated before the 'not fitted' RuntimeError, or distinguish 'never fitted' from 'fitted with zero detectors' using a separate flag (e.g., self._fitted). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "a49c25139e90"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T8_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "evaluation.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement evaluation.py: Mierzenie jakości detekcji: obliczanie precyzji, czułości, F1 i odchylenia standardowego F1 na podstawie predykcji i ground truth.. Implement every name its interface declares: compute_metrics, aggregate_metrics.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement experiment.py: Punkt wejścia eksperymentu: orkiestracja pełnego przebiegu badania — generowanie danych, uruchamianie detektorów, ocena, zapis wyników do results.csv.. Implement every name its interface declares: run_experiment.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "T13",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: DIF_THRESHOLD is hardcoded as a module-level constant (0.55) instead of being imported from the parameters module; the thesis or configuration file cannot override this value without editing experiment.py directly. Fix: Move DIF_THRESHOLD into the parameters module and import it from there, alongside ZSCORE_THRESHOLD and other experimental settings. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: The loop variable n_repetitions from N_REPETITIONS_LEVELS is recorded in the setting string but never passed to generate_multi_anomaly_dataset or either model, so varying n_repetitions has zero effect on the produced data or results while falsely implying it was varied. Fix: Pass n_repetitions to whichever component should use it (e.g., generate_multi_anomaly_dataset or the models) so that the experimental factor actually influences the outcome, or remove it from N_REPETITIONS_LEVELS if it is not a real experimental parameter. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "9ca365d31886"
+        },
+        {
+          "task_id": "V1_M5",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): DIF results in results.csv are identical across all n_subspaces and subspace_fraction settings (e.g. f1_score=0.725151 for every setting with n_repetitions=3, regardless of n_subspaces∈{5,10,20} and subspace_fraction∈{0.3,0.5,0.8}). The DIF code (baseline_dif.py) uses none of these parameters and is invariant to them. The triple loop (n_subspaces × subspace_fraction × n_repetitions × seeds) regenerates the same DIF datasets and produces the same DIF scores 27 times per n_repetitions level, creating false redundancy: n_runs=15 instead of a genuine 5, and std_dev is inflated to 0.182 because the same 5 unique F1 values are counted 3 times each."
+          ],
+          "version": "9b1892b3efa6"
+        },
+        {
+          "task_id": "R4_2",
+          "issues": [
+            "The experiment did not measure every planned level (`n_repetitions` = 3, 5, 10). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "c9d1b40e9296"
+        },
+        {
+          "task_id": "V2_M5",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): DIF results in results.csv are identical across all n_subspaces and subspace_fraction settings (e.g. f1_score=0.725151 for every setting with n_repetitions=3, regardless of n_subspaces∈{5,10,20} and subspace_fraction∈{0.3,0.5,0.8}). The DIF code (baseline_dif.py) uses none of these parameters and is invariant to them. The triple loop (n_subspaces × subspace_fraction × n_repetitions × seeds) regenerates the same DIF datasets and produces the same DIF scores 27 times per n_repetitions level, creating false redundancy: n_runs=15 instead of a genuine 5, and std_dev is inflated to 0.182 because the same 5 unique F1 values are counted 3 times each."
+          ],
+          "version": "68795cf63818"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R5_2"
+      },
+      "files": [],
+      "failures": 7,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Generowanie wykresów z results.csv: rozkład F1 wg metody, wpływ rozmiaru komitetu, wpływ rozkładu anomalii, stabilność między powtórzeniami.. Implement every name its interface declares: create_figures.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T12"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_data_generator.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_dataset, generate_multi_anomaly_dataset from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_baseline_dif.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of DeepIsolationForest from baseline_dif.py in tests/test_baseline_dif.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T5_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_subspace_detector.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of MahalanobisSubspaceDetector from subspace_detector.py in tests/test_subspace_detector.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_ensemble.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of RandomSubspaceEnsemble from ensemble.py in tests/test_ensemble.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_evaluation.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of compute_metrics, aggregate_metrics from evaluation.py in tests/test_evaluation.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T11",
+          "issues": [
+            "Pytest failure:\n_______________________________________________________________________________________________________________________________ TestComputeMetrics.test_all_false_positives ________________________________________________________________________________________________________________________________\ntests/test_evaluation.py:123: in test_all_false_positives\nassert np.isclose(result[RECALL], 1.0)\nE assert np.False_\nE + where np.False_ = <function isclose at 0x7654d99735b0>(0.0, 1.0)\nE + where <function isclose at 0x7654d99735b0> = np.isclose\nFAILED tests/test_evaluation.py::TestComputeMetrics::test_all_false_positives - assert np.False_\n1 failed, 111 passed in 2.66s"
+          ],
+          "version": "32e8ba90c81d"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T11_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Uzasadnienie tematu, sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, cel i zakres pracy, teza badawcza i kryterium sukcesu.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i uzasadnienie tematu — Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, wyzwanie wielokanałowej telemetrii, cel pracy magisterskiej.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Language error in section 1.1: 'Wielokanałowa telemetriia fizjologiczna' — 'telemetriia' is a misspelling (should be 'telemetria'). — Replace 'telemetriia' with 'telemetria'."
+          ]
+        },
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Section 1.2 states: 'jednym z 19 [zhou2025mtsbench] typów — punktowym, kontekstowym lub globalnym'. This conflates two unrelated facts: the 19 is the number of domains in the MTSBench benchmark cited earlier in Section 1.1, while the anomaly experiment uses N_ANOMALY_TYPES=3 (point, contextual, global), as set in parameters.py and confirmed in the results. The number 19 has nothing to do with the anomaly typology. — Replace 'jednym z 19 [zhou2025mtsbench] typów' with 'jednym z trzech typów' to correctly state that three anomaly types are used in the experiment, without erroneously referencing the 19 domains from the benchmark."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Language error in section 1.1: 'Wielokanałowa telemetriia fizjologiczna' — 'telemetriia' is a misspelling (should be 'telemetria'). — Replace 'telemetriia' with 'telemetria'."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 states: 'jednym z 19 [zhou2025mtsbench] typów — punktowym, kontekstowym lub globalnym'. This conflates two unrelated facts: the 19 is the number of domains in the MTSBench benchmark cited earlier in Section 1.1, while the anomaly experiment uses N_ANOMALY_TYPES=3 (point, contextual, global), as set in parameters.py and confirmed in the results. The number 19 has nothing to do with the anomaly typology. — Replace 'jednym z 19 [zhou2025mtsbench] typów' with 'jednym z trzech typów' to correctly state that three anomaly types are used in the experiment, without erroneously referencing the 19 domains from the benchmark."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Problem badawczy i teza — Sformułowanie problemu: czy komitet losowych podprzestrzeni przewyższa Deep Isolation Forest? Kryterium sukcesu (F1 i stabilność).",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Section 1.2 states: 'jednym z 19 [zhou2025mtsbench] typów — punktowym, kontekstowym lub globalnym'. This conflates two unrelated facts: the 19 is the number of domains in the MTSBench benchmark cited earlier in Section 1.1, while the anomaly experiment uses N_ANOMALY_TYPES=3 (point, contextual, global), as set in parameters.py and confirmed in the results. The number 19 has nothing to do with the anomaly typology. — Replace 'jednym z 19 [zhou2025mtsbench] typów' with 'jednym z trzech typów' to correctly state that three anomaly types are used in the experiment, without erroneously referencing the 19 domains from the benchmark."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 states: 'jednym z 19 [zhou2025mtsbench] typów — punktowym, kontekstowym lub globalnym'. This conflates two unrelated facts: the 19 is the number of domains in the MTSBench benchmark cited earlier in Section 1.1, while the anomaly experiment uses N_ANOMALY_TYPES=3 (point, contextual, global), as set in parameters.py and confirmed in the results. The number 19 has nothing to do with the anomaly typology. — Replace 'jednym z 19 [zhou2025mtsbench] typów' with 'jednym z trzech typów' to correctly state that three anomaly types are used in the experiment, without erroneously referencing the 19 domains from the benchmark."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 states the thesis claim against 'jednowymiarowy detektor oparty na wartości Z' (unidimensional z-score detector), but the actual experiment (baseline_comparison, results.csv) uses Deep Isolation Forest as the sole baseline, and the thesis_statement input also names DIF. The introduction promises a comparison the thesis does not deliver. — Rewrite the thesis claim in section 1.2 to name Deep Isolation Forest as the baseline, matching the experiment actually conducted and the rest of the thesis (Chapters 3–5). Remove the reference to a z-score detector as the comparator. If the z-score detector was planned, mention it in section 5.2 as a limitation (not conducted), not as the primary comparison."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Zakres i metodologia pracy — Zakres tematyczny, podejście eksperymentalne na danych syntetycznych, struktura pracy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T14"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd metod detekcji anomalii — Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i danych wielowymiarowych, ze szczególnym uwzględnieniem podejść podprzestrzennych i zespołowych.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "LANGUAGE [thesis.md, Chapter 2]: the document is in Polish (`language` in the payload) and these passages are not: «Metoda Comp-Efficient Representation Ensemble (CERE)»; «— Feature Bagging, High-Contrast Subspace Selection, ENCLUS, EWKM, AFG-k-means, CMI, 4S oraz Isolation Forest». Write them in Polish; a title or a term kept in its original language goes in quotes or `\\emph{}`.",
+            "LANGUAGE_WORDS [thesis.md, Chapter 2]: words of the other language stand in Polish sentences: methods, ground, truth. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places."
+          ],
+          "sections": [],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metody detekcji anomalii w szeregach czasowych — Klasyfikacja metod: statystyczne (Z-score, IQR), rekonstrukcyjne (autoenkodery), prognostyczne, oparte na gęstości i najbliższych sąsiadach.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_2",
+          "issues": [
+            "Multiple language errors in Chapter 2: (1) Section 2.1: 'Każdy z tych podejściu charakteryzuje się odmiennymi założeniami' — 'podejściu' is wrong case after 'z tych'; should be 'Każde z tych podejść' or 'Każdy z tych podejść'. (2) Section 2.4: 'wstrzykiwanymi anomaliemi o znanym położeniu' — 'anomaliemi' is a non-existent Polish word form; should be 'anomaliami'. — (1) Replace 'Każdy z tych podejściu charakteryzuje się odmiennymi założeniami' with 'Każde z tych podejść charakteryzuje się odmiennymi założeniami'. (2) Replace 'wstrzykiwanymi anomaliemi o znanym położeniu' with 'wstrzykiwanymi anomaliami o znanym położeniu'."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.1 states: 'Detektor oparty na wartości Z oblicza liczbę odstępów standardowych, o ile obserwacja odbiega od średniej'. The phrase 'o ile' means 'to the extent that' / 'as long as', which does not fit the context. The intended meaning is that the Z-score measures how many standard deviations an observation is from the mean. The correct Polish phrasing should use 'którą' or restructure the sentence entirely. — Replace 'oblicza liczbę odstępów standardowych, o ile obserwacja odbiega od średniej' with 'oblicza liczbę odstępów standardowych, o które obserwacja odbiega od średniej'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detekcja anomalii w danych wielowymiarowych — Wyzwania wielokanałowych danych: korelacje między kanałami, anomalie kontekstowe, problemy z jednowymiarowymi metodami.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.2 contains: 'STAGER \\cite{lee2026scalerobust} łączy enkoder temporalny z enkoderem zależności międzyseriowych'. The phrase 'zależności międzyseriowych' is grammatically incorrect — 'zależności' is feminine genitive singular but 'międzyseriowych' is genitive/locative plural adjective form. The intended meaning is 'inter-series dependency encoder'. Should be 'enkoderem zależności międzyseriowych' → 'enkoderem zależności międzyserii' (genitive singular) or better 'enkoderem zależności między szeregami'. — Replace 'enkoderem zależności międzyseriowych' with 'enkoderem zależności między szeregowymi' or more naturally 'enkoderem zależności międzyseriowym' (instrumental singular, matching 'enkoderem')."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Komitety i podejścia podprzestrzenne — Przegląd metod zespołowych: Random Subspace, Isolation Forest, DIF, LENS, AAG — zasady działania i wyniki w literaturze.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.3 contains two language errors: (1) 'Liczbę składowych głównych wyznacza się adaptacyjnie' — should be 'Liczbę składowych głównych wyznacza się' → 'Liczba składowych głównych jest wyznaczana' (wrong case: 'Liczbę' is accusative but the sentence uses a passive/impersonal construction that requires nominative); (2) 'wypełniają rolę synergistycznie' — 'wypełniają rolę' is a calque from English 'play a role'; Polish uses 'odgrywają rolę' or simply 'działają synergistycznie'. — (1) Replace 'Liczbę składowych głównych wyznacza się adaptacyjnie' with 'Liczba składowych głównych jest wyznaczana adaptacyjnie'. (2) Replace 'oba mechanizmy wypełniają rolę synergistycznie' with 'oba mechanizmy działają synergistycznie'."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "The diagram block in Section 2.3 classifies DIF under 'Losowa podprzestrzeń' (Random Subspace) with the path 'Podejścia zespołowe -> Losowa podprzestrzeń -> DIF'. The prose in the same section correctly states that DIF operates via 'losowych transformacji pełnego wymiaru, a nie na jawnie wybranym podzbiorze kanałów' — it uses random full-dimensional projections, not explicit random channel subsets. The code confirms this: baseline_dif.py applies randomly-initialized Linear(n_channels, n_channels) networks that project ALL channels simultaneously, unlike subspace_detector.py which explicitly selects ceil(fraction * n_channels) channels. The diagram contradicts both the prose and the code. — Add a separate branch in the diagram for DIF, e.g. 'Podejścia zespołowe -> Losowa transformacja pełnego wymiaru -> DIF', to distinguish DIF's random full-dimensional projections from explicit random subspace selection. This aligns the diagram with the prose's distinction between 'losowa transformacja angażuje wszystkie wymiary jednocześnie' and 'jawny dobór podzbioru kanałów'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Luki w badaniach i kierowania rozwoju — Brak testów na telemetrii fizjologicznej, potrzeba analizy wrażliwości na hiperparametry, motywacja podejścia proponowanego w pracy.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.4 states that the planned experiment includes a univariate Z-score detector as a third baseline ('komitet podprzestrzennego, DIF i detektora wartości Z') and lists it as part of the research gap filling (luka trzecia). However, experiment.py only runs DIF and random_subspace — no univariate Z-score detector is implemented or tested. The ZSCORE_THRESHOLD constant in parameters.py is used only as the threshold for the multivariate Mahalanobis detector, not for a standalone univariate Z-score method. — Either remove the reference to a standalone univariate Z-score detector from the experimental plan description (if the decision was to not implement it as a separate baseline), or implement it as a third baseline in experiment.py. If removed, the passage about 'luka trzecia' should describe only the two-method comparison (random_subspace vs DIF) actually carried out."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.4 contains an incomplete citation reference: 'FCM-wDTW \\cite{yuan2024unsupervised} nie wskazują liczby powtórzeń' — the subject 'FCM-wDTW' is singular (one method) but the verb 'nie wskazują' is plural. Should be 'FCM-wDTW \\cite{yuan2024unsupervised} nie wskazuje' or restructured as 'prace o FCM-wDTW [...] nie wskazują'. — Replace 'FCM-wDTW \\cite{yuan2024unsupervised} nie wskazują liczby powtórzeń' with 'metoda FCM-wDTW \\cite{yuan2024unsupervised} nie podaje liczby powtórzeń'."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.4, luka trzecia, states: 'jeśli komitet wielokanałowy nie przewyższa istotnie detektora jednowymiarowego na danych o kontrolowanych anomaliach, jego dodatkowa złożoność obliczeniowa nie jest uzasadniona.' This implies a univariate detector comparison was planned. The thesis_statement also mentions 'jednowymiarowy detektor oparty na wartości Z'. However, the results only contain DIF and random_subspace — no univariate Z-score detector. While open finding R35 addresses the experimental plan mismatch, this specific passage in section 2.4 frames the research motivation around a comparison that was not carried out. The motivational argument about univariate detectors being insufficient should be reframed to motivate the comparison actually performed (random_subspace vs DIF), or the univariate Z-score gap should be acknowledged as a limitation left for future work in the conclusions. — Reframe the passage: instead of 'jeśli komitet wielokanałowy nie przewyższa istotnie detektora jednowymiarowego', write about comparing the subspace committee with DIF as a team-based method. Retain the motivational argument about univariate detectors being insufficient but present it as motivation for the subspace approach rather than for a specific Z-score comparison. The univariate Z-score comparison can be mentioned as a direction for future work."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Section 2.4 (luka druga) lists methods that do not report variance (CLEANet, RSM-GAN, HIFI, FCM-wDTW) but does not mention pietro2024efficient, which is in the literature pool and also reports only single-run F1 scores without variance (as noted in state_of_the_art: 'No repetitions, confidence intervals, or standard deviations are reported'). The omission means the literature review's critique of insufficient variance reporting is incomplete. — Add pietro2024efficient to the list of methods that do not report variance in section 2.4, luka druga: 'Podobnie CLEANet \\cite{zhang2025cleanet}, RSM-GAN \\cite{khoshnevisan2019rsmgan}, HIFI \\cite{deng2021hifi}, FCM-wDTW \\cite{yuan2024unsupervised} i praca o kompresji autoenkoderów \\cite{pietro2024efficient} nie wskazują liczby powtórzeń dla głównych eksperymentów.'"
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metodyka badania — Opis proponowanej metody (komitet losowych podprzestrzeni), metody bazowej (DIF), sposobu generowania danych syntetycznych oraz protokołu eksperymentu.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Generator syntetycznej telemetrii fizjologicznej — Model kanałów (ECG-like, PPG, oddech), rodzaje wstrzykniętych anomalii (punktowe, kontekstowe, globalne), kontrola parametrami.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.1: zapis liczb dziesiętnych z przecinkiem zamiast kropki jako separatorem: '[1;5, 4;0]' powinno być '[1,5; 4,0]', '[1;5, 3;0]' → '[1,5; 3,0]', '[1;0, 3;0]' → '[1,0; 3,0]'. — Poprawić zapis wszystkich przedziałów liczbowych na poprawny format polski z przecinkiem dziesiętnym i średnikiem jako separatorem zakresów, np. '[1,5; 4,0]'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.1: 'typ {0: 1.0, 1: 0.5, 2: 1.0}' powtarza się trzy razy przy każdym typie anomalii — wygląda na surowy słownik Pythona wpleciony w tekst. Brakuje opisu, co te wartości oznaczają (chyba że to wagi anomalii lub typy wstrzykiwania). — Zastąpić surowe słowniki opisem słownym, np. 'Anomalia punktowa (kod typu 0, waga 1.0; kod 1, waga 0.5; kod 2, waga 1.0)' lub wyjaśnić, co oznaczają te pary klucz–wartość."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.1: 'proporcja anomalii 0.1' — brak czasu i przyimka; powinno być 'proporcja anomalii wynosząca 0.1' lub 'proporcja anomalii równa 0.1'. — Dodać czasownik: 'proporcja anomalii wynosząca 0.1'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.1 repeatedly renders ANOMALY_AMPLITUDE_SCALES (a dictionary {0: 1.0, 1: 0.5, 2: 1.0}) as '(typ {0: 1.0, 1: 0.5, 2: 1.0})' in the descriptions of all three anomaly types. This exposes internal Python dict notation in the thesis text instead of stating the per-type amplitude scaling factor in prose. Additionally, the contextual anomaly description states 'Częstotliwość kanału jest mnożona przez współczynnik' (channel frequency is multiplied by a factor), but the code does not modify frequency; it adds a sinusoidal perturbation with frequency scaled by freq_factor to the existing signal, amplified by amp_factor, and scaled by phase_offset_scale. — Replace each occurrence of '(typ {0: 1.0, 1: 0.5, 2: 1.0})' with a plain-language statement of the amplitude scale for that anomaly type (e.g., 'Skala amplitudy dla tego typu wynosi 1.0/0.5/1.0'). Correct the contextual anomaly description: the code adds an additional sinusoidal component (not modifies frequency) to the data value, with amplitude determined by amp_factor × phase_offset_scale × sin(freq_factor × t × 0.1 + phase_shift) × amplitude_scale."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Detektor bazowy — Deep Isolation Forest — Zasada działania DIF: losowo zainicjalizowane sieci neuronowe jako losowe reprezentacje, drzewa izolacyjne w przestrzeni reprezentacji, miara odchylenia DEAS; reprodukcja z pracy xu2022deep.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.2: 'Wynik końcowy $s(\\mathbf{x})$ uzyskany przez uśrednienie' — brakuje czasownika głównego 'jest'. Powinno być 'uzyskiwany jest przez' lub 'Wynik końcowy … uzyskuje się przez'. — Dodać czasownik: 'Wynik końcowy $s(\\mathbf{x})$ uzyskiwany jest przez uśrednienie'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.2: tekst nieciągły po równaniu sigmoidy — 'Wynik łączony dla pojedynczej sieci jest ważoną sumą zmapowanych składowych:' kończy się dwukropkiem, a następnie następuje zdanie 'gdzie $w$ = 0.3 jest wagą składowej odchylenia.' bez podania wzoru. Brakuje równania łączącej składowe. — Dodać brakujące równanie łączącej składowe (np. $\\tilde{s}^{(k)}(\\mathbf{x}) = (1-w)\\, b^{(k)}(s_{\\text{path}}^{(k)}) + w\\, b^{(k)}(\\widetilde{\\text{DEAS}}^{(k)})$) przed zdaniem 'gdzie $w$ = 0.3'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.2: równanie sigmoidy definiuje $\\kappa = 10$, ale tekst wprowadza ją jako 'o zaostrzeniu 0.3' — to niespójne: 0.3 jest wagą DEAS w finalnej sumie, nie zaostrzeniem sigmoidy. — Usunąć 'o zaostrzeniu 0.3' z opisu sigmoidy lub przekazać je we właściwym miejscu (przy opisie wagi w końcowym sumowaniu)."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.2 states that both the path-length score and the DEAS deviation score are mapped through a sigmoid function with steepness 0.3 and midpoint 0.5 (equation b^(k)(u) = 1/(1+e^{-κ(u-0.5)}), κ=10). The code in baseline_dif.py never calls a sigmoid. Path scores are averaged across trees then clipped to [1e-7, 1-1e-7]; DEAS is normalized by dividing by the max training DEAS then clipped to [0,1]. The constants _DEVIATION_SIGMOID_STEEPNESS=10.0 and _DEVIATION_SIGMOID_MIDPOINT=0.5 are defined at the module level but are dead code, never used in any computation. — Remove the sigmoid equation and its description from the DEAS section. Replace with the actual two-step process: (1) the path score is the average of 2^{-ℓ/c(n)} across all trees per network, clipped to [ε, 1-ε]; (2) the DEAS deviation is normalized by the maximum training DEAS value, clipped to [0,1]. Also remove the unused constants from baseline_dif.py or apply the sigmoid in code."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Komitet losowych podprzestrzeni — Algorytm: losowy podzbiór kanałów, odległość Mahalanobisa, agregacja medianą; uzasadnienie wyboru technik bazowych.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.3: 'anomalie, które odchyniają od wzorca normalnego' — literówka 'odchyniają', powinno być 'odchylają'. — Zastąpić 'odchyniają' przez 'odchylają'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.3: 'Zpunktu widzenia' — brakuje spacji, powinno być 'Z punktu widzenia'. — Zastąpić 'Zpunktu widzenia' przez 'Z punktu widzenia'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.3: 'Wynik komitetu $s(\\mathbf{x})$ jest nieograniczoną z dodatniego liczbą odległością Mahalanobisa' — niegramatyczna konstrukcja. Powinno być: 'jest nieograniczoną odległością Mahalanobisa przyjmującą wartości nieujemne'. — Przepisać zdanie: 'Wynik komitetu $s(\\mathbf{x})$ jest nieujemną, nieograniczoną odległością Mahalanobisa.'"
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.3 contains a duplicated subheading: '#### Model kanałów fizjologicznych' appears twice consecutively. — Remove the duplicate '#### Model kanałów fizjologicznych' heading."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metryki oceny i protokół eksperymentu — Precyzja, czułość, F1, odchylenie standardowe F1; powtórzenia z różnymi ziarnami; warunki czynnikowe.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.4: 'przy jednoczesnym niższym odchyleniu standardowym F1, co oznacza nie tylko lepszą średnią skuteczność' — 'lepszą średnią skuteczność' powinno być 'lepszą średnią skutecznością' (narzędnik po 'oznacza'). — Zastąpić 'lepszą średnią skuteczność' przez 'lepszą średnią skutecznością'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.4: 'Porównanie to przeprowadzane jest' — brak czasownika głównego, powinno być 'Porównanie to jest przeprowadzane' lub 'Porównanie to przeprowadzane jest' (ale ostatnie jest potoczne; lepiej: 'Porównanie przeprowadzane jest'). — Zastąpić przez 'Porównanie to jest przeprowadzane'."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Sekcja 3.4: Placeholder 'METRYKI_OBIE_METHODY' pozostawiony w tekście — nie jest to treść pracy dyplomowej. — Usunąć placeholder 'METRYKI_OBIE_METHODY' lub zastąpić go właściwą treścią (jeśli miał zawierać tabelę lub równanie metryk)."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 contains a missing space: 'przy czymmethoda DIF nie zależy' — two words are fused together. — Correct to 'przy czym metoda DIF nie zależy'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki eksperymentów — Prezentacja i analiza wyników numerycznych oraz graficznych: porównanie metod, wpływ parametrów komitetu, stabilność wyników.",
+      "attempts": 5,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:dif+f1_score:value}: 0.7711098073004762 -> 0.8031191258489373",
+            "\\ref_csv{results.csv:dif+f1_std:value}: 0.1822930027907931 -> 0.06726717654278642",
+            "\\ref_csv{results.csv:dif+precision:value}: 0.758137340498247 -> 0.684187998228402",
+            "\\ref_csv{results.csv:dif+recall:value}: 0.7929667986667732 -> 0.9808866050312119",
+            "\\ref_csv{results.csv:random_subspace+f1_score:value}: 0.863068109821761 -> 0.8987278322",
+            "\\ref_csv{results.csv:random_subspace+f1_std:value}: 0.15475846676715913 -> 0.055905975422753114",
+            "\\ref_csv{results.csv:random_subspace+precision:value}: 0.9911738216948087 -> 0.9955238572",
+            "\\ref_csv{results.csv:random_subspace+recall:value}: 0.7950703936170418 -> 0.8368597462"
+          ],
+          "sections": [
+            1,
+            3,
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:std_dev}: Row selector 'random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5:value}: Row selector 'random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8:std_dev}: Row selector 'random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8:value}: Row selector 'random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5, random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+precision@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+precision@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+precision@n_subspaces=5;subspace_fraction=0.3, random_subspace+precision@n_subspaces=5;subspace_fraction=0.8, random_subspace+precision@n_subspaces=5;subspace_fraction=0.5.",
+            "\\ref_csv{results.csv:random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+recall@n_subspaces=5;subspace_fraction=0.3, random_subspace+recall@n_subspaces=5;subspace_fraction=0.8, random_subspace+recall@n_subspaces=5;subspace_fraction=0.5.",
+            "\\ref_csv{results.csv:random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5:value}: Row selector 'random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5' not found in 'results.csv'. Closest rows now: random_subspace+recall@n_subspaces=5;subspace_fraction=0.5, random_subspace+recall@n_subspaces=5;subspace_fraction=0.8, random_subspace+recall@n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8:value}: Row selector 'random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+recall@n_subspaces=5;subspace_fraction=0.8, random_subspace+recall@n_subspaces=5;subspace_fraction=0.5, random_subspace+recall@n_subspaces=5;subspace_fraction=0.3."
+          ],
+          "sections": [
+            1,
+            2
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:dif+f1_score:value}: 0.8031191258489373 -> 0.8979079002469172",
+            "\\ref_csv{results.csv:dif+f1_std:value}: 0.06726717654278642 -> 0.056988742587812016",
+            "\\ref_csv{results.csv:dif+precision:value}: 0.684187998228402 -> 0.8996837849252077",
+            "\\ref_csv{results.csv:dif+recall:value}: 0.9808866050312119 -> 0.9039688138432611",
+            "\\ref_csv{results.csv:random_subspace+f1_score:value}: 0.8987278322 -> 0.863068109821761",
+            "\\ref_csv{results.csv:random_subspace+f1_std:value}: 0.055905975422753114 -> 0.15475846676715915",
+            "\\ref_csv{results.csv:random_subspace+precision:value}: 0.9955238572 -> 0.9911738216948087",
+            "\\ref_csv{results.csv:random_subspace+recall:value}: 0.8368597462 -> 0.7950703936170418"
+          ],
+          "sections": [
+            1,
+            3,
+            4,
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5:value}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.5' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.5, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.5, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8:value}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+precision@n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+precision@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+precision@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+precision@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+precision@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+recall@n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+recall@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+recall@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+recall@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+recall@n_subspaces=5;subspace_fraction=0.5:value}: Row selector 'random_subspace+recall@n_subspaces=5;subspace_fraction=0.5' not found in 'results.csv'. Closest rows now: random_subspace+recall@n_repetitions=5;n_subspaces=5;subspace_fraction=0.5, random_subspace+recall@n_repetitions=3;n_subspaces=5;subspace_fraction=0.5, random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5.",
+            "\\ref_csv{results.csv:random_subspace+recall@n_subspaces=5;subspace_fraction=0.8:value}: Row selector 'random_subspace+recall@n_subspaces=5;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+recall@n_repetitions=5;n_subspaces=5;subspace_fraction=0.8, random_subspace+recall@n_repetitions=3;n_subspaces=5;subspace_fraction=0.8, random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8."
+          ],
+          "sections": [
+            1,
+            2
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Porównanie ogólnie: komitet vs Deep Isolation Forest — Tabela z F1, precyzją, czułością i odchyleniem F1 dla obu metod; weryfikacja tezy badawczej.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.1: \"wysoka precyzja\" (mała litera) na początku zdania po kropce — brak wielkiej litery. — Zmienić \"wysoka precyzja\" na \"Wysoka precyzja\"."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Chapter 4 section 4.1: 'Wyniki zagrego' — appears to be a truncated or garbled word/phrase. Additionally, the chapter references 'Tabela~\\ref{tab:results}' but does not confirm that all results (including per-configuration breakdowns) are presented in tabular form as needed. — Fix the garbled text 'Wyniki zagrego' to the intended complete phrase. Ensure the results table presents both aggregate and per-configuration results clearly."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Section 4.4 claims the committee has a larger spread of F1-score results between repetitions than the baseline ('Komitet losowych podprzestrzeni cechuje się szerszym rozrzutem wyników niż detektor bazowy'), and describes box-plots in the stability figure. The actual results show the opposite: the committee's F1 std_dev is 0.155 versus DIF's 0.182. The figure (stability_comparison.png) is a bar chart of std_dev (figures.py, _plot_stability_comparison), not box-plots. The text contradicts the reported numbers. — Correct the claim to state that the committee has a smaller overall F1 std_dev (0.155) than DIF (0.182), consistent with Section 4.1's stability conclusion. Replace the box-plot descriptions with descriptions of a bar chart comparing std_dev values across methods. Note that DIF's std_dev is artificially inflated by the triple-counting issue (see code_bug finding) and should be re-examined after the experiment is corrected."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 claims the committee has a larger spread of F1-score results between repetitions than the baseline ('Komitet losowych podprzestrzeni cechuje się szerszym rozrzutem wyników niż detektor bazowy'), and describes box-plots in the stability figure. The actual results show the opposite: the committee's F1 std_dev is 0.155 versus DIF's 0.182. The figure (stability_comparison.png) is a bar chart of std_dev (figures.py, _plot_stability_comparison), not box-plots. The text contradicts the reported numbers. — Correct the claim to state that the committee has a smaller overall F1 std_dev (0.155) than DIF (0.182), consistent with Section 4.1's stability conclusion. Replace the box-plot descriptions with descriptions of a bar chart comparing std_dev values across methods. Note that DIF's std_dev is artificially inflated by the triple-counting issue (see code_bug finding) and should be re-examined after the experiment is corrected."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wpływ rozmiaru komitetu i podprzestrzeni — Analiza jak liczba detektorów bazowych i frakcja kanałów wpływają na F1; identyfikacja optymalnego zakresu.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.3: Tekst twierdzi, że \"komitet losowych podprzestrzeni osiąga najwyższą skuteczność przy frakcjach kanałów bliskich wartości maksymalnej z badanego zakresu 0.3, 0.5, 0.8\" — ale 0.8 JEST maksymalną wartością, nie \"bliską\". Ponadto zdanie odsyła do podrozdziału 4.2 jako \"potwierdzającego\" ten fakt, podczas gdy 4.2 mówi o \"maksimum w pośrednim zakresie wartości\" (tj. 0.5 jest optimalne wg Fig.). Sekcje 4.2 i 4.3 wzajemnie sobie przeczytają co do tego, która frakcja jest najlepsza. — Ujednolicić: wg results.csv F1 rośnie monotonicznie z frakcją (0.3→0.5→0.8 we wszystkich konfiguracjach n_subspaces). Poprawić 4.3 na \"przy największej badanej frakcji kanałów (0.8)\" i skorygować 4.2 tak, aby opis faktyczny results.csv (rosnący F1 z frakcją) nie był zaprzeczany przez zdanie o \"maksimum w pośrednim zakresie\". Jeśli Fig. pokazuje maksimum przy 0.5, wyjaśnić dlaczego (np.precision spada przy 0.8 i równowaga F1 jest inna dla precision vs recall)."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.2: \"wszystkie podprzestrzeni stają się wtedy identyczne\" — brak końcówki odmiany (powinno być \"wszystkie podprzestrzenie\") lub ukończenia zdania \"identyczne\" jako przymiotnika w mianowniku l.mn. — brakujące słowo lub zła forma. — Poprawić na \"wszystkie podprzestrzenie stają się wtedy identyczne\" lub \"wszystkie podprzestrzeni stają się identyczne\" (jeśli dopełniacz po przeczeniu) — najlepiej: \"wszystkie podprzestrzenie stają się wtedy tożsame\"."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wpływ rozkładu anomalii na skuteczność detekcji — Porównanie F1 dla różnych typów anomalii (punktowe, kontekstowe, globalne) i ich proporcji.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.3: Tekst twierdzi, że \"komitet losowych podprzestrzeni osiąga najwyższą skuteczność przy frakcjach kanałów bliskich wartości maksymalnej z badanego zakresu 0.3, 0.5, 0.8\" — ale 0.8 JEST maksymalną wartością, nie \"bliską\". Ponadto zdanie odsyła do podrozdziału 4.2 jako \"potwierdzającego\" ten fakt, podczas gdy 4.2 mówi o \"maksimum w pośrednim zakresie wartości\" (tj. 0.5 jest optimalne wg Fig.). Sekcje 4.2 i 4.3 wzajemnie sobie przeczytają co do tego, która frakcja jest najlepsza. — Ujednolicić: wg results.csv F1 rośnie monotonicznie z frakcją (0.3→0.5→0.8 we wszystkich konfiguracjach n_subspaces). Poprawić 4.3 na \"przy największej badanej frakcji kanałów (0.8)\" i skorygować 4.2 tak, aby opis faktyczny results.csv (rosnący F1 z frakcją) nie był zaprzeczany przez zdanie o \"maksimum w pośrednim zakresie\". Jeśli Fig. pokazuje maksimum przy 0.5, wyjaśnić dlaczego (np.precision spada przy 0.8 i równowaga F1 jest inna dla precision vs recall)."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.3 nie zawiera choć jednej liczby z results.csv dla osobnych zbiorów testowych z dominującym typem anomalii. Tekst formuluje wnioski o wpływie typu anomalii na skuteczność (anomalie punktowe łatwiej wychwytywane przy niskich frakcjach, kontekstowe trudniejsze, globalne pośrednie), ale nic w results.csv nie potwierdza — results.csv nie rozróżnia typów anomalii. Cała sekcja pozostaje w sferze spekulacji bez żadnego odniesienia do danych. — Albo (a) dodać do eksperymentu wyniki osobno dla każdego typu anomalii (nowy eksperyment w data_generator.py + experiment.py), albo (b) wyraźnie zaznaczyć, że analiza wpływu typu anomalii jest rozważaniem jakościowym/koncepcyjnym opartym na charakterze generatora danych, a nie na osobnych pomiarach, i usunąć sformułowania sugerujące, że są to wyniki eksperymentalne (\"Wyniki eksperymentu wskazują...\" → \"Można przypuszczać na podstawie charakteru generatora...\")."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.3: \"opieki krytycznej u kluczowe jest pytanie\" — zbędne \"u\", zdanie jest niegramatyczne. — Usunąć \"u\": \"opieki krytycznej kluczowe jest pytanie\"."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Section 4.3 describes an experiment generating separate test sets with a dominant single anomaly type ('Generator danych pozwala na wygenerowanie osobnych zbiorów testowych z dominującym udziałem jednego z trzech typów anomalii') and analysing F1 per anomaly type. No such experiment was run: experiment.py always calls generate_multi_anomaly_dataset with n_types=N_ANOMALY_TYPES=3, and results.csv contains no per-anomaly-type breakdown or per-type setting key. The anomaly_type_effect figure is silently skipped because no anomaly_type or anomaly_ratio key exists in any setting string (figures.py _plot_anomaly_type_effect prints a skip message). All qualitative claims about differential sensitivity to point, contextual and global anomalies are unsupported by the results. — Either (a) add the per-anomaly-type experiment (varying anomaly_type parameter in generate_multi_anomaly_dataset or using generate_dataset with single types) and report the results, or (b) rewrite Section 4.3 to acknowledge that the experiment only tested the three types jointly and that per-type analysis remains a limitation and future work."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Stabilność wyników między powtórzeniami — Analiza rozrzutu F1 między ziarnami losowości, wykresy pudełkowe, porównanie wariancji obu metod.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 claims the committee has a larger spread of F1-score results between repetitions than the baseline ('Komitet losowych podprzestrzeni cechuje się szerszym rozrzutem wyników niż detektor bazowy'), and describes box-plots in the stability figure. The actual results show the opposite: the committee's F1 std_dev is 0.155 versus DIF's 0.182. The figure (stability_comparison.png) is a bar chart of std_dev (figures.py, _plot_stability_comparison), not box-plots. The text contradicts the reported numbers. — Correct the claim to state that the committee has a smaller overall F1 std_dev (0.155) than DIF (0.182), consistent with Section 4.1's stability conclusion. Replace the box-plot descriptions with descriptions of a bar chart comparing std_dev values across methods. Note that DIF's std_dev is artificially inflated by the triple-counting issue (see code_bug finding) and should be re-examined after the experiment is corrected."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Sekcja 4.4: Tekst opisuje Rysunek stability_comparison.png jako wykresy pudełkowe ('wykresemy pudełkowe obrazujące rozkład wartości metryki F1-score', 'szerokość pudełka, odpowiadająca zakresowi międzykwartylowemu', 'położenie mediany wewnątrz pudełka', 'wartości odstające wykraczające poza wąsy wykresu'). Zgodnie z wcześniejszym ustaleniem (finding R40) moduł figures.py (_plot_stability_comparison) generuje wykres słupkowy porównujący odchylenia standardowe, nie wykresy pudełkowe. Opis na wykresy pudełkowe jest niezgodny z faktycznie wygenerowanym rysunkiem. — Zamienić opis 'wykresów pudełkowych' na opis faktycznie użytego typu wykresu (wykres słupkowy porównujący odchylenie standardowe F1-score między metodami). Usunąć lub przeredagować dwa akapity opisujące 'szerokość pudełka', 'położenie mediany' i 'wartości odstające' jako elementy nieobecne na rysunku."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 claims 'Komitet losowych podprzestrzeni cechuje się szerszym rozrzutem wyników niż detektor bazowy oparty na jednym drzewie izolacyjnym' (the committee has a wider spread of results than the baseline based on a single isolation tree). The results.csv shows the opposite: random_subspace f1_std = 0.055906 versus DIF f1_std = 0.067267 — the committee is actually more stable. Furthermore, the text describes 'wykresy pudełkowe obrazujące rozkład wartości metryki F1-score' (box-plots showing the F1 distribution), but figures.py generates a bar chart of std_dev values (_plot_stability_comparison), not box-plots. The entire qualitative discussion in 4.4 about the committee having greater variability and needing variance-reduction mechanisms is inverted relative to the data. — Reverse the comparative claim: the committee achieves lower F1 std_dev (0.056) than DIF (0.067), meaning it is more stable at the aggregate level. Redesign the discussion to explain this finding (e.g., the median aggregation across subspaces dampens per-detector variance even though individual subspace scores vary). Also correct the figure description from 'wykresy pudełkowe' to a bar chart comparing standard deviations, matching what figures.py actually produces."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.4 states 'Detektor bazowy, operujący na pełnym wymiarze wejściowym, nie posiada tego źródła zmienności — jego wynik zależy wyłącznie od ziarna losowości użytego przy generowaniu danych, a nie od losowego podziału cech.' DIF operates on 5 randomly initialized neural networks with 100 isolation trees each (baseline_dif.py: n_nets=5, n_itrees=100), introducing substantial randomness from network initialization and tree construction. It has many stochastic components, not zero. The claim that DIF has no source of variability beyond data generation is factually incorrect about the method and contradicts the results where DIF's std_dev (0.067) is higher than the committee's (0.056). — Acknowledge that DIF also has substantial randomness (random network initialization, random subsample selection for tree building), and explain why its observed variability is nonetheless higher than the committee's aggregate variability (e.g., the committee's median aggregation is more effective at damping variance than DIF's simple averaging across networks)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Diskusja wyników w kontekście literatury — Konfrontacja uzyskanych wyników z doniesieniami DIF, LENS i AAG; interpretacja w świetle charakterystyki telemetrii fizjologicznej.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.5 zawiera liczne zniekształcone cytaty numeryczne z literatury: \"na poziomie istotności 99% [xu2022deep]\" (brak odniesienia), \"AUROC 71.67 (±0.18)\" (powinno być 71.67% ± 0.18%), \"57 [kim2026lens] zbiorach\" (liczba wpleciona w zdanie w niewłaściwym miejscu), \"11% [xu2022deep]\" (poprawne), \"75.76% [kim2026lens]\" (powinno być AUROC 75.76%), \"0.18 [pietron2023adnev] dni\" (z pracy wynika 0.18 improve, nie dni), \"15% [zhou2025mtsbench] detektorów\" (24 detektory, nie 15%). — Przejrzeć cały tekst sekcji 4.5 i poprawić każdy cytowany fakt numeryczny, usuwając przypadkowe wplecenie kluczy cytacyjnych w środek liczb. Zweryfikować każdy fact against state_of_the_art: AUROC LENS to 75.76% (nie \"AUROC 71.67 (±0.18)\" — to DIF z ADBench wg kim2026lens); AD-NEv outperforms second-best by 0.18 F1 on SMAP (nie \"0.18 dni\"); mTSBench ma 24 detektory (nie 15%)."
+          ]
+        },
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Sekcja 4.5: \"DIF jest niezwrażliwy na frakcję kanałów i liczbę podprzestrzeni komitetu\" — \"niezwrażliwy\" to kalka z rosyjskiego/anglicyzmu; nie ma takiego słowa w polszczyźnie. — Zastąpić na \"DIF jest niezależny od frakcji kanałów i liczby podprzestrzeni komitetu\" lub \"parametry komitetu nie wpływają na DIF\"."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wnioski i kierunki dalszych badań — Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia badania, propozycje rozszerzenia.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:dif+f1_score:value}: 0.8031191258489373 -> 0.8979079002469172",
+            "\\ref_csv{results.csv:dif+f1_std:value}: 0.06726717654278642 -> 0.056988742587812016",
+            "\\ref_csv{results.csv:dif+precision:value}: 0.684187998228402 -> 0.8996837849252077",
+            "\\ref_csv{results.csv:dif+recall:value}: 0.9808866050312119 -> 0.9039688138432611",
+            "\\ref_csv{results.csv:random_subspace+f1_score:value}: 0.8987278322 -> 0.863068109821761",
+            "\\ref_csv{results.csv:random_subspace+f1_std:value}: 0.055905975422753114 -> 0.15475846676715915",
+            "\\ref_csv{results.csv:random_subspace+precision:value}: 0.9955238572 -> 0.9911738216948087",
+            "\\ref_csv{results.csv:random_subspace+recall:value}: 0.8368597462 -> 0.7950703936170418"
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8:std_dev}: Row selector 'random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8:value}: Row selector 'random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3:std_dev}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8:std_dev}: Row selector 'random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8:value}: Row selector 'random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3:std_dev}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8:std_dev}: Row selector 'random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8:value}: Row selector 'random_subspace+f1_score@n_subspaces=20;subspace_fraction=0.8' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=3;n_subspaces=20;subspace_fraction=0.8, random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3:std_dev}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3.",
+            "\\ref_csv{results.csv:random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3:value}: Row selector 'random_subspace+f1_score@n_subspaces=5;subspace_fraction=0.3' not found in 'results.csv'. Closest rows now: random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=3;n_subspaces=5;subspace_fraction=0.3, random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": [
+        "LANGUAGE [thesis.md, Chapter 5]: the document is in Polish (`language` in the payload) and these passages are not: «F1-score niż Deep Isolation Forest, co». Write them in Polish; a title or a term kept in its original language goes in quotes or `\\emph{}`."
+      ]
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Weryfikacja tezy badawczej — Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; potwierdzenie lub odrzucenie tezy.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1, paragraph on F1-score: the text says 'Deep Isolation Forest wykrywa wszystkie anomalie' (DIF detects all anomalies). With recall = 0.793, DIF misses about 21% of anomalies. This is a false claim that contradicts the reported numbers. — Replace 'wykrywa wszystkie anomalie' with accurate language such as 'wykrywa większość anomalii (czułość 0.793)' — detects the majority of anomalies (recall 0.793)."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1, paragraph on parameter ranges: the text says 'największa frakcja kanałów 0.3, 0.5, 0.8' — listing all three tested fractions as 'the largest'. Per results.csv, the committee's performance varies dramatically by fraction: at 0.3 the overall F1 is ~0.71, at 0.5 ~0.94, at 0.8 ~0.97. The claim that all three fractions are equally 'largest' is inaccurate; only the highest values (0.5 and especially 0.8) yield the best F1-score. — State that the highest fraction (0.8) yields the best F1-score and stability, with 0.5 as a secondary good setting, while 0.3 results in substantially lower performance. Cite specific per-fraction results to support this."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1, paragraph on stability: the text says \"przy odpowiednio dużej frakcji kanałów rozrzut F1-score komitetu istotnie się zmniejsza — stabilność rośnie monotonicznie wraz z frakcją i jest najlepsza przy największej badanej frakcji 0.3, 0.5, 0.8, gdzie odchylenie standardowe spada do wartości bliskich zeru.\" Two issues: (1) 'największej badanej frakcji' (singular) followed by three values is grammatically wrong; (2) at fraction 0.8 the committee's F1 std_dev is 0.022–0.038, not 'bliskich zeru' (near zero). Only at the very best setting (n_subspaces=20, subspace_fraction=0.8) does std_dev reach 0.022, which is small but not 'near zero'. The correct statement is that stability improves monotonically with fraction and is best at fraction 0.8. — Rewrite to refer to the single largest tested fraction (0.8) rather than listing all three. Describe the std_dev at 0.8 accurately (0.022–0.038 depending on n_subspaces) as 'low' or 'significantly reduced' rather than 'near zero'. Use \\ref_csv for the actual values."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Section 5.1, paragraph on verification of contextual anomaly advantage: the text states that the committee's advantage for contextual anomalies is confirmed 'w zakresie porównywalnych warunków eksperymentalnych' (within comparable experimental conditions). However, the experiment in experiment.py always uses n_types=N_ANOMALY_TYPES=3 (all three anomaly types simultaneously) via generate_multi_anomaly_dataset, and results.csv contains no per-anomaly-type breakdown. The setting strings contain only n_subspaces, subspace_fraction, and n_repetitions — no anomaly_type field. The text's reference to 'analiza per typ anomalii (rozdział 4.3)' cannot be substantiated by the current experimental results, which pool all anomaly types into a single run. — Either (a) acknowledge in the text that the experiment evaluates detection performance on mixed-type anomaly datasets and that per-type isolation was not performed in this experimental setup, or (b) remove the claim that per-type analysis was conducted and instead frame the advantage for contextual anomalies as a theoretical expectation supported by the subspace mechanism, not by per-type experimental results."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Ograniczenia badania — Ograniczenia danych syntetycznych, jednorodności detektorów bazowych, zakresu testowanych czynników.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Rozdział 5 jako całość (693 słowa) nie zawiera sekcji 5.2 \"Ograniczenia badania\" mimo że wstęp rozdziału deklaruje, że rozdział \"identyfikuje ograniczenia prowadzonych eksperymentów\". Brakuje omówienia: (1) wykorzystania danych syntetycznych zamiast rzeczywistej telemetrii — co ogranicza przenoszenie wyników na realne warunki kliniczne; (2) braku istotności statystycznej różnic między metodami; (3) rozbieżności między thesis_statement (porównanie z jednowymiarowym detektorem Z) a rzeczywistym baseline (DIF); (4) nierozwiązania problemu zmienności wyników. Sekcja kierunków dalszych badań również jest pominięta. — Dodać sekcję 5.2 \"Ograniczenia badania\" omawiając powyższe punkty na podstawie danych z \\\\ref_csv i \\\\ref_lit oraz sekcję 5.3 \"Kierunki dalszych badań\" (np. walidacja na danych klinicznych, mechanizmy ograniczania zmienności, alternatywne strategie doboru podprzestrzeni — nawiązanie do AAG \\\\ref_lit{bacher2021nonparametri})."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Rozdział 5 jako całość (693 słowa) nie zawiera sekcji 5.2 \"Ograniczenia badania\" mimo że wstęp rozdziału deklaruje, że rozdział \"identyfikuje ograniczenia prowadzonych eksperymentów\". Brakuje omówienia: (1) wykorzystania danych syntetycznych zamiast rzeczywistej telemetrii — co ogranicza przenoszenie wyników na realne warunki kliniczne; (2) braku istotności statystycznej różnic między metodami; (3) rozbieżności między thesis_statement (porównanie z jednowymiarowym detektorem Z) a rzeczywistym baseline (DIF); (4) nierozwiązania problemu zmienności wyników. Sekcja kierunków dalszych badań również jest pominięta. — Dodać sekcję 5.2 \"Ograniczenia badania\" omawiając powyższe punkty na podstawie danych z \\\\ref_csv i \\\\ref_lit oraz sekcję 5.3 \"Kierunki dalszych badań\" (np. walidacja na danych klinicznych, mechanizmy ograniczania zmienności, alternatywne strategie doboru podprzestrzeni — nawiązanie do AAG \\\\ref_lit{bacher2021nonparametri})."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Kierunki dalszych badań — Propozycje: detektory nieliniowe, adaptacyjny dobór podprzestrzeni, testy na realnych danych klinicznych.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Rozdział 5 jako całość (693 słowa) nie zawiera sekcji 5.2 \"Ograniczenia badania\" mimo że wstęp rozdziału deklaruje, że rozdział \"identyfikuje ograniczenia prowadzonych eksperymentów\". Brakuje omówienia: (1) wykorzystania danych syntetycznych zamiast rzeczywistej telemetrii — co ogranicza przenoszenie wyników na realne warunki kliniczne; (2) braku istotności statystycznej różnic między metodami; (3) rozbieżności między thesis_statement (porównanie z jednowymiarowym detektorem Z) a rzeczywistym baseline (DIF); (4) nierozwiązania problemu zmienności wyników. Sekcja kierunków dalszych badań również jest pominięta. — Dodać sekcję 5.2 \"Ograniczenia badania\" omawiając powyższe punkty na podstawie danych z \\\\ref_csv i \\\\ref_lit oraz sekcję 5.3 \"Kierunki dalszych badań\" (np. walidacja na danych klinicznych, mechanizmy ograniczania zmienności, alternatywne strategie doboru podprzestrzeni — nawiązanie do AAG \\\\ref_lit{bacher2021nonparametri})."
+          ]
+        },
+        {
+          "task_id": "V2_5",
+          "issues": [
+            "Rozdział 5 jako całość (693 słowa) nie zawiera sekcji 5.2 \"Ograniczenia badania\" mimo że wstęp rozdziału deklaruje, że rozdział \"identyfikuje ograniczenia prowadzonych eksperymentów\". Brakuje omówienia: (1) wykorzystania danych syntetycznych zamiast rzeczywistej telemetrii — co ogranicza przenoszenie wyników na realne warunki kliniczne; (2) braku istotności statystycznej różnic między metodami; (3) rozbieżności między thesis_statement (porównanie z jednowymiarowym detektorem Z) a rzeczywistym baseline (DIF); (4) nierozwiązania problemu zmienności wyników. Sekcja kierunków dalszych badań również jest pominięta. — Dodać sekcję 5.2 \"Ograniczenia badania\" omawiając powyższe punkty na podstawie danych z \\\\ref_csv i \\\\ref_lit oraz sekcję 5.3 \"Kierunki dalszych badań\" (np. walidacja na danych klinicznych, mechanizmy ograniczania zmienności, alternatywne strategie doboru podprzestrzeni — nawiązanie do AAG \\\\ref_lit{bacher2021nonparametri})."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/f1_by_method.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/subspace_size_effect.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/stability_comparison.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "data_generator.py": "C",
+        "baseline_dif.py": "C",
+        "ensemble.py": "C",
+        "experiment.py": "C",
+        "figures.py": "C",
+        "subspace_detector.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "N_CHANNELS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "T_NORMAL": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_ANOMALY_TYPES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_LENGTH_MIN": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_LENGTH_MAX": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_RATIO": {
+            "kind": "const",
+            "type": "float"
+          },
+          "N_SUBSPACES_LEVELS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "SUBSPACE_FRACTION_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "N_REPETITIONS_LEVELS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "RANDOM_SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "N_RANDOM_NETS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_ITREES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SUBSAMPLE_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEVIATION_WEIGHT": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ZSCORE_THRESHOLD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict"
+          },
+          "ANOMALY_AMPLITUDE_SCALES": {
+            "kind": "const",
+            "type": "dict"
+          },
+          "MAX_ANOMALY_ATTEMPTS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "CHANNEL_SPECS": {
+            "kind": "const",
+            "type": "list"
+          },
+          "CONTEXT_ANOMALY_PARAM_RANGE": {
+            "kind": "const",
+            "type": "dict"
+          },
+          "SPIKE_AMPLITUDE_RANGE": {
+            "kind": "const",
+            "type": "tuple"
+          },
+          "GLOBAL_SHIFT_RANGE": {
+            "kind": "const",
+            "type": "tuple"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Centralny moduł parametrów badawczych: wszystkie stałe konfiguracyjne eksperymentu, poziomy czynników, nadpisania dla testu dymnego i etykiety wykresów.\"\"\"\n\n\nN_CHANNELS: int = 5\nT_NORMAL: int = 500\nN_ANOMALY_TYPES: int = 3\nANOMALY_LENGTH_MIN: int = 5\nANOMALY_LENGTH_MAX: int = 50\nANOMALY_RATIO: float = 0.1\nN_SUBSPACES_LEVELS: list[int] = [5, 10, 20]\nSUBSPACE_FRACTION_LEVELS: list[float] = [0.3, 0.5, 0.8]\nN_REPETITIONS_LEVELS: list[int] = [3, 5, 10]\nRANDOM_SEEDS: list[int] = [42, 43, 44, 45, 46]\nN_RANDOM_NETS: int = 5\nN_ITREES: int = 100\nSUBSAMPLE_SIZE: int = 256\nDEVIATION_WEIGHT: float = 0.3\nZSCORE_THRESHOLD: float = 3.0\nSMOKE_OVERRIDES: dict = {'T_NORMAL': 100, 'N_RANDOM_NETS': 2, 'N_ITREES': 25, 'SUBSAMPLE_SIZE': 64}\nLABELS: dict = {'precision': 'Precyzja', 'recall': 'Czułość', 'f1_score': 'F1-score', 'f1_std': 'Odchylenie standardowe F1', 'dif': 'Deep Isolation Forest', 'random_subspace': 'Komitet losowych podprzestrzeni', 'n_subspaces': 'Liczba podprzestrzeni', 'subspace_fraction': 'Frakcja kanałów', 'n_repetitions': 'Liczba powtórzeń'}\n\nANOMALY_AMPLITUDE_SCALES: dict = {0: 1.0, 1: 0.5, 2: 1.0}\nMAX_ANOMALY_ATTEMPTS: int = 200\nCHANNEL_SPECS: list = [\n    (8.0, 4.5, 2.0, 1.5, 6.0, 0.5),\n    (12.0, 3.0, 1.5, 8.0, 2.0, 1.0),\n    (3.5, 6.0, 4.0, 1.0, 3.0, 2.0),\n    (2.0, 5.0, 3.0, 7.0, 1.0, 1.5),\n    (6.0, 8.0, 5.0, 2.0, 4.0, 0.8),\n]\nCONTEXT_ANOMALY_PARAM_RANGE: dict = {\n    'freq_factor': (1.5, 4.0),\n    'amp_factor': (1.5, 3.0),\n    'phase_offset_scale': (1.0, 3.0),\n}\nSPIKE_AMPLITUDE_RANGE: tuple = (4.0, 10.0)\nGLOBAL_SHIFT_RANGE: tuple = (3.0, 6.0)"
+      },
+      "fingerprint": null,
+      "observed": [
+        "subspace_detector.py"
+      ]
+    },
+    "I:data_generator.py": {
+      "type": "I",
+      "members": {
+        "data_generator.py": "P",
+        "experiment.py": "C",
+        "tests/test_data_generator.py": "T"
+      },
+      "spec": {
+        "import": "data_generator",
+        "symbols": {
+          "generate_dataset": {
+            "kind": "func",
+            "params": [
+              "n_channels",
+              "t_length",
+              "anomaly_ratio",
+              "anomaly_type",
+              "rng"
+            ],
+            "required": [
+              "n_channels",
+              "t_length",
+              "anomaly_ratio",
+              "anomaly_type",
+              "rng"
+            ]
+          },
+          "generate_multi_anomaly_dataset": {
+            "kind": "func",
+            "params": [
+              "n_channels",
+              "t_length",
+              "anomaly_ratio",
+              "n_types",
+              "rng"
+            ],
+            "required": [
+              "n_channels",
+              "t_length",
+              "anomaly_ratio",
+              "n_types",
+              "rng"
+            ]
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ANOMALY_LENGTH_MAX",
+            "ANOMALY_LENGTH_MIN",
+            "N_ANOMALY_TYPES",
+            "T_NORMAL"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Generowanie syntetycznej wielokanałowej telemetrii fizjologicznej (kanały ECG-like, PPG, oddech, SpO2, MAP) z kontrolowanymi anomaliami o znanym położeniu i typie (punktowa, kontekstowa, globalna).\"\"\"\n\n\nimport numpy as np\nfrom parameters import T_NORMAL, N_ANOMALY_TYPES, ANOMALY_LENGTH_MIN, ANOMALY_LENGTH_MAX\n\n\ndef generate_dataset(n_channels: int, t_length: int, anomaly_ratio: float, anomaly_type: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generuje jeden zbiór danych syntetycznej wielokanałowej telemetrii fizjologicznej z anomaliemi o znanym położeniu. Zwraca krotkę (data, ground_truth), gdzie data ma kształt (n_channels, t_length) typu float64, a ground_truth ma kształt (t_length,) typu int z wartościami 0 (normalny) lub 1 (anomia). anomaly_type identyfikuje typ anomalii: 0 — punktowa (sharp spike na losowym kanale i pozycji), 1 — kontekstowa (zmiana wzorca na wielu kanałach — faza, amplituda, częstotliwość), 2 — globalna (stałe przesunięcie poziomu na losowym podzbiorze kanałów). anomaly_ratio (float w (0, 1)) determinuje proporcję nieanomalowych kroków czasowych. Długość każdej anomali jest losowana z zakresu [ANOMALY_LENGTH_MIN, ANOMALY_LENGTH_MAX] (inkluzynnie). Zwrócone dane są normalizowane per kanał (zero mean, unit variance dla kanału normalnego). Deterministyczny przy tym samym rng. Edge cases: anomaly_ratio=0 zwraca same zera w ground_truth; anomaly_ratio bliskie 1.0 może dać nakładające się anomaliem — są dozwolone. Anomalia nigdy nie obejmuje pierwszego ani ostatniego kroku czasowego.\"\"\"\n    ...\n\n\ndef generate_multi_anomaly_dataset(n_channels: int, t_length: int, anomaly_ratio: float, n_types: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generuje zbiór danych z wieloma typami anomalii jednocześnie. Zwraca krotkę (data, ground_truth), gdzie data ma kształt (n_channels, t_length) typu float64, a ground_truth ma kształt (t_length,) typu int z wartościami binarnymi {0, 1}: 0 oznacza brak anomalii, 1 oznacza obecność co najmniej jednej anomalii dowolnego typu. Ground_truth jest zawsze binarny — nie zawiera surowych etykiet typu anomalii. anomaly_ratio (float w (0, 1)) determinuje łączną proporcję kroków czasowych objętych co najmniej jedną anomalią. Anomalie różnych typów (cyklicznie 0..n_types-1 mapowanych na: punktowa, kontekstowa, globalna) mogą się nakładać na tych samych krokach czasowych; jeśli na danym kroku wystąpi co najmniej jedna anomalia, ground_truth[t]=1. Kanały normalne i wzorce (ECG-like, PPG, oddech, SpO2, MAP) generowane są tak jak w generate_dataset. Deterministyczny przy tym samym rng. Edge cases: n_types=0 lub anomaly_ratio=0 zwraca same zera w ground_truth (brak anomali); jeśli n_types > N_ANOMALY_TYPES, typy są cyklicznie przypisywane.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:baseline_dif.py": {
+      "type": "I",
+      "members": {
+        "baseline_dif.py": "P",
+        "experiment.py": "C",
+        "tests/test_baseline_dif.py": "T"
+      },
+      "spec": {
+        "import": "baseline_dif",
+        "symbols": {
+          "DeepIsolationForest": {
+            "kind": "class"
+          },
+          "DeepIsolationForest.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "n_nets",
+              "n_itrees",
+              "subsample_size",
+              "deviation_weight",
+              "random_state"
+            ],
+            "required": []
+          },
+          "DeepIsolationForest.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "train_data"
+            ],
+            "required": [
+              "train_data"
+            ]
+          },
+          "DeepIsolationForest.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "test_data"
+            ],
+            "required": [
+              "test_data"
+            ]
+          },
+          "DeepIsolationForest.n_nets": {
+            "kind": "attr"
+          },
+          "DeepIsolationForest.n_itrees": {
+            "kind": "attr"
+          },
+          "DeepIsolationForest.subsample_size": {
+            "kind": "attr"
+          },
+          "DeepIsolationForest.deviation_weight": {
+            "kind": "attr"
+          },
+          "DeepIsolationForest.is_fitted": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "DEVIATION_WEIGHT",
+            "N_ITREES",
+            "N_RANDOM_NETS",
+            "SUBSAMPLE_SIZE"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "torch"
+        ],
+        "interface": "\"\"\"Reprodukcja metody Deep Isolation Forest (DIF): losowo zainicjalizowane sieci neuronowe mapują dane do reprezentacji, na których budowane są drzewa izolacyjne; wynik anomalii liczony jako odległość od ścieżki z dodatkiem miary odchylenia DEAS.\"\"\"\n\n\nimport numpy as np\nimport torch\nfrom parameters import N_RANDOM_NETS, N_ITREES, SUBSAMPLE_SIZE, DEVIATION_WEIGHT\n\n\nclass DeepIsolationForest:\n    \"\"\"Detektor anomalii Deep Isolation Forest: losowo zainicjalizowane sieci neuronowe tworzą space transformacji, na których zbudowane są drzewa izolacyjne; wynik łączony średnią z wariantem DEAS.\"\"\"\n    n_nets: int = N_RANDOM_NETS\n    n_itrees: int = N_ITREES\n    subsample_size: int = SUBSAMPLE_SIZE\n    deviation_weight: float = DEVIATION_WEIGHT\n    is_fitted: bool = False\n\n    def __init__(self, n_nets: int=N_RANDOM_NETS, n_itrees: int=N_ITREES, subsample_size: int=SUBSAMPLE_SIZE, deviation_weight: float=DEVIATION_WEIGHT, random_state: int=0):\n        \"\"\"Initialize the DIF detector. n_nets is the number of randomly initialized neural network projections. n_itrees is the number of isolation trees per network. subsample_size is the number of training samples used to build each tree (smaller than the full training set). deviation_weight (DEVIATION_WEIGHT from parameters.py) controls the blend between path-length-based anomaly score and Euclidean distance from the training mean in the representation space; the weight of the path-length component is 1 - deviation_weight. random_state is the master seed for reproducibility of network initialization and tree construction. Two calls with the same random_state produce identical models after fit.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Fit the DIF model on training data consisting exclusively of normal (non-anomalous) samples. train_data has shape (n_samples, n_channels) where n_channels matches the dimensionality of the physiological telemetry channels. The method performs the following steps: (1) constructs n_nets randomly initialized single-hidden-layer neural networks using PyTorch, with hidden dimension equal to n_channels, uniform weight initialization, and ReLU activation, each with an independent random seed; (2) for each network, projects train_data through the network to obtain a representation, then builds n_itrees isolation trees on random subsamples of size subsample_size drawn without replacement from the training set; (3) stores the training mean and per-feature standard deviation in each network's representation space for DEAS computation. Calling fit resets any previously fitted state and reinitializes all internal structures. After fit, is_fitted is True.\"\"\"\n        ...\n\n    def score(self, test_data: np.ndarray) -> list[float]:\n        \"\"\"Compute an anomaly score for each sample in test_data. test_data has shape (n_samples, n_channels) with the same dimensionality as data passed to fit. Returns a list of n_samples floats, each in the open interval (0, 1), aligned one-to-one with the rows of test_data. A value near 0.5 indicates normal behaviour; values near 1.0 indicate strong anomaly; values near 0.0 indicate very normal. For each sample, the score is computed as: (1) project the sample through each of the n_nets networks to obtain representation vectors; (2) for each network's isolation tree ensemble, compute the average path length across all trees and convert to an anomaly score using s = 2^(-average_path_length / c(n)), where c(n) is the average unsuccessful-search path length of an unsuccessful search in a Binary Search Tree; (3) compute a DEAS deviation measure as the Euclidean distance from the stored training mean in that network's representation space, normalized by the stored per-feature standard deviations; (4) combine path-length score and deviation using deviation_weight: combined = (1 - deviation_weight) * path_score + deviation_weight * normalized_deviation; (5) average combined scores across all n_nets. Calling score before fit raises RuntimeError. An empty test_data returns an empty list. Note: scores are bounded in (0, 1) and must be compared against a DIF-specific threshold (e.g. DIF_THRESHOLD from parameters.py, default 0.55), not the ZSCORE_THRESHOLD which is designed for unbounded Mahalanobis-distance-based scores.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:subspace_detector.py": {
+      "type": "I",
+      "members": {
+        "subspace_detector.py": "P",
+        "ensemble.py": "C",
+        "tests/test_subspace_detector.py": "T"
+      },
+      "spec": {
+        "import": "subspace_detector",
+        "symbols": {
+          "DEFAULT_SUBSPACE_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_RNG_SEED": {
+            "kind": "const",
+            "type": "int"
+          },
+          "COVARIANCE_REGULARIZATION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MahalanobisSubspaceDetector": {
+            "kind": "class"
+          },
+          "MahalanobisSubspaceDetector.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "subspace_fraction",
+              "rng_seed"
+            ],
+            "required": []
+          },
+          "MahalanobisSubspaceDetector.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "train_data"
+            ],
+            "required": [
+              "train_data"
+            ]
+          },
+          "MahalanobisSubspaceDetector.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "test_data"
+            ],
+            "required": [
+              "test_data"
+            ]
+          },
+          "MahalanobisSubspaceDetector.subspace_fraction": {
+            "kind": "attr"
+          },
+          "MahalanobisSubspaceDetector.rng_seed": {
+            "kind": "attr"
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy",
+          "typing"
+        ],
+        "interface": "\"\"\"Detektor bazowy działający na losowej podprzestrzeni kanałów z odległością Mahalanobisa jako miarą anomalii.\"\"\"\n\n\nimport numpy as np\nfrom typing import Optional\n\n\nDEFAULT_SUBSPACE_FRACTION: float = 0.5\nDEFAULT_RNG_SEED: int = 42\nCOVARIANCE_REGULARIZATION: float = 1e-06\n\n\nclass MahalanobisSubspaceDetector:\n    \"\"\"Detektor anomalii działający na losowym podzbiorze kanałów; uczy się rozkładu danych normalnych (średnia i macierz kowariancji) na wybranej podprzestrzeni i scoringuje nowe próbki odległością Mahalanobisa. Scores are non-negative floats with no upper bound; a threshold such as ZSCORE_THRESHOLD from parameters.py is applied externally by the caller.\"\"\"\n    subspace_fraction: float = DEFAULT_SUBSPACE_FRACTION\n    rng_seed: int = DEFAULT_RNG_SEED\n    _n_channels: Optional[int] = None\n    _channel_indices: Optional[np.ndarray] = None\n    _mean: Optional[np.ndarray] = None\n    _cov_inv: Optional[np.ndarray] = None\n\n    def __init__(self, subspace_fraction: float = DEFAULT_SUBSPACE_FRACTION, rng_seed: int = DEFAULT_RNG_SEED) -> None:\n        \"\"\"Initialises the detector with the fraction of channels to use as the random subspace and the random seed for reproducibility. subspace_fraction must be in (0, 1]; the actual number of selected channels is ceil(subspace_fraction * n_channels), determined at fit time. Two calls to fit() with the same rng_seed and same data dimensions produce the same channel subset.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Accepts a 2D numpy array of shape (n_samples, n_channels) representing training data (normal, non-anomalous samples). Randomly selects a subset of channels of size ceil(subspace_fraction * n_channels) using a numpy Generator seeded with rng_seed, computes the mean vector and covariance matrix on that subspace, and stores the inverse of the regularised covariance matrix (regularised by adding COVARIANCE_REGULARIZATION * I to the diagonal). Overwrites any previous fit. After fit, _n_channels, _channel_indices, _mean, and _cov_inv are set. Raises ValueError if train_data has fewer than n_channels rows or fewer than 2 columns.\"\"\"\n        ...\n\n    def score(self, test_data: np.ndarray) -> np.ndarray:\n        \"\"\"Accepts a 2D numpy array of shape (n_samples, n_channels) where n_channels matches the training data. Projects each sample onto the previously fitted subspace using _channel_indices, then computes the Mahalanobis distance of each projected sample using the stored mean and inverse covariance (sqrt of the quadratic form). Returns a 1D numpy array of shape (n_samples,) with non-negative float scores; higher scores indicate higher anomaly likelihood. Raises RuntimeError if called before fit(). Returns an empty array (shape (0,)) if test_data has zero rows.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:ensemble.py": {
+      "type": "I",
+      "members": {
+        "ensemble.py": "P",
+        "experiment.py": "C",
+        "tests/test_ensemble.py": "T"
+      },
+      "spec": {
+        "import": "ensemble",
+        "symbols": {
+          "DEFAULT_N_SUBSPACES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_SUBSPACE_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_RNG_SEED": {
+            "kind": "const",
+            "type": "int"
+          },
+          "RandomSubspaceEnsemble": {
+            "kind": "class"
+          },
+          "RandomSubspaceEnsemble.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "n_subspaces",
+              "subspace_fraction",
+              "rng_seed"
+            ],
+            "required": []
+          },
+          "RandomSubspaceEnsemble.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "train_data"
+            ],
+            "required": [
+              "train_data"
+            ]
+          },
+          "RandomSubspaceEnsemble.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "test_data"
+            ],
+            "required": [
+              "test_data"
+            ]
+          },
+          "RandomSubspaceEnsemble.n_subspaces": {
+            "kind": "attr"
+          },
+          "RandomSubspaceEnsemble.subspace_fraction": {
+            "kind": "attr"
+          },
+          "RandomSubspaceEnsemble.rng_seed": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "N_SUBSPACES_LEVELS",
+            "SUBSPACE_FRACTION_LEVELS"
+          ],
+          "subspace_detector.py": [
+            "MahalanobisSubspaceDetector"
+          ]
+        },
+        "packages": [
+          "math",
+          "numpy"
+        ],
+        "interface": "\"\"\"Komitet losowych podprzestrzeni: budowa zespołu detektorów Mahalanobisa na losowych podzbiorach kanałów i agregacja wyników przez medianę.\"\"\"\n\n\nimport numpy as np\nimport math\nfrom parameters import N_SUBSPACES_LEVELS, SUBSPACE_FRACTION_LEVELS\nfrom subspace_detector import MahalanobisSubspaceDetector\n\n\nDEFAULT_N_SUBSPACES: int = N_SUBSPACES_LEVELS[1]\nDEFAULT_SUBSPACE_FRACTION: float = SUBSPACE_FRACTION_LEVELS[1]\nDEFAULT_RNG_SEED: int = 42\n\n\nclass RandomSubspaceEnsemble:\n    \"\"\"Komitet detektorów Mahalanobisa działających na losowych podzbiorach kanałów; uczy każdego detektora na osobnym podzbiorze kanałów i agreguje wyniki przez medianę, co zwiększa odporność detekcji anomalii w wielokanałowej telemetrii fizjologicznej.\"\"\"\n    n_subspaces: int\n    subspace_fraction: float\n    rng_seed: int\n\n    def __init__(self, n_subspaces: int=DEFAULT_N_SUBSPACES, subspace_fraction: float=DEFAULT_SUBSPACE_FRACTION, rng_seed: int=DEFAULT_RNG_SEED) -> None:\n        \"\"\"Initialises the ensemble with the number of subspace detectors, the fraction of channels each detector uses (must be in (0, 1]), and the random seed for reproducibility. Two ensembles constructed with the same rng_seed and data produce identical detectors and identical scores. Stores n_subspaces, subspace_fraction, and rng_seed as public attributes. Creates an empty list of detector slots; detectors are instantiated during fit(). Raises ValueError if subspace_fraction is not in (0, 1] or if n_subspaces < 1.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Accepts a 2D numpy array of shape (n_samples, n_channels) containing normal (non-anomalous) training data. Creates n_subspaces independent MahalanobisSubspaceDetector instances, each initialised with a distinct deterministic rng_seed derived from rng_seed via np.random.SeedSequence(rng_seed).spawn(n_subspaces), and each with the given subspace_fraction. Each detector is then fitted on the full train_data (the detector selects its own random channel subspace internally during fit). Stores the fitted detectors for subsequent scoring. Overwrites any previous fit. After fit(), the ensemble holds n_subspaces fitted MahalanobisSubspaceDetector instances. Raises RuntimeError if train_data is not a 2D array or has fewer than 2 samples.\"\"\"\n        ...\n\n    def score(self, test_data: np.ndarray) -> list:\n        \"\"\"Accepts a 2D numpy array of shape (n_samples, n_channels). Each sample is scored independently by all fitted detectors in the ensemble; each detector returns a 1D array of Mahalanobis distances computed in its own distinct channel subspace. The final anomaly score for each sample is the element-wise median of all detector scores for that sample. Although individual subspace Mahalanobis scores may not be on an identical scale (each detector operates on a distinct random subset of channels with its own mean and covariance), taking the median is a standard and robust ensemble strategy — analogous to random-forest voting — that reduces variance and improves outlier resilience without requiring perfectly calibrated sub-scores. Returns a list of non-negative float scores of length n_samples; higher values indicate higher anomaly likelihood. Raises RuntimeError if called before fit(). Returns an empty list if test_data has zero rows. If the ensemble contains zero fitted detectors (edge case), returns a list of zeros of length n_samples.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:evaluation.py": {
+      "type": "I",
+      "members": {
+        "evaluation.py": "P",
+        "experiment.py": "C",
+        "tests/test_evaluation.py": "T"
+      },
+      "spec": {
+        "import": "evaluation",
+        "symbols": {
+          "F1_SCORE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "F1_STD": {
+            "kind": "const",
+            "type": "str"
+          },
+          "PRECISION": {
+            "kind": "const",
+            "type": "str"
+          },
+          "RECALL": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METHOD": {
+            "kind": "const",
+            "type": "str"
+          },
+          "SETTING": {
+            "kind": "const",
+            "type": "str"
+          },
+          "N_RUNS": {
+            "kind": "const",
+            "type": "str"
+          },
+          "STD_DEV": {
+            "kind": "const",
+            "type": "str"
+          },
+          "VALUE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "compute_metrics": {
+            "kind": "func",
+            "params": [
+              "scores",
+              "ground_truth",
+              "threshold"
+            ],
+            "required": [
+              "scores",
+              "ground_truth",
+              "threshold"
+            ]
+          },
+          "aggregate_metrics": {
+            "kind": "func",
+            "params": [
+              "all_runs"
+            ],
+            "required": [
+              "all_runs"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy",
+          "typing"
+        ],
+        "interface": "\"\"\"Mierzenie jakości detekcji anomalii: obliczanie precyzji, czułości, F1-score i odchylenia standardowego F1 na podstawie predykcji binarnych i wektora ground truth.\"\"\"\n\n\nfrom typing import Any\nimport numpy as np\n\n\nF1_SCORE: str = 'f1_score'\nF1_STD: str = 'f1_std'\nPRECISION: str = 'precision'\nRECALL: str = 'recall'\nMETHOD: str = 'method'\nSETTING: str = 'setting'\nN_RUNS: str = 'n_runs'\nSTD_DEV: str = 'std_dev'\nVALUE: str = 'value'\n\n\ndef compute_metrics(scores: list[float] | np.ndarray, ground_truth: list[int] | np.ndarray, threshold: float) -> dict[str, float]:\n    \"\"\"Compute point-wise anomaly detection quality metrics by comparing continuous detector scores against a binary ground-truth array at the given threshold. Both scores and ground_truth are array-like (either a Python list or a numpy ndarray) of the same length, one entry per time point. Scores above or equal to the threshold are predicted as anomalies (1); scores below are predicted as normal (0). Returns a dict with exactly four keys: 'precision' (float in [0, 1], the fraction of predicted anomalies that are true anomalies; 0.0 when no points are predicted positive), 'recall' (float in [0, 1], the fraction of true anomalies that are correctly detected; 0.0 when ground_truth contains no positive samples), 'f1_score' (float in [0, 1], the harmonic mean of precision and recall; 0.0 when both precision and recall are zero). The dict does not contain 'f1_std'; that value is populated by aggregate_metrics across repetitions. Both inputs must have the same length; an empty input raises ValueError.\"\"\"\n    ...\n\n\ndef aggregate_metrics(all_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:\n    \"\"\"Aggregate per-repetition metric dicts (as returned by compute_metrics) together with method labels and experimental settings into tidy result rows suitable for writing to results.csv. Each element of all_runs is a dict with keys: 'method' (str, detector name such as 'random_subspace' or 'dif'), 'setting' (str, semicolon-joined key=value pairs describing the experimental condition, e.g. 'n_subspaces=20;subspace_fraction=0.5', or empty string for the aggregate row), and one key per metric name used in the experiment (e.g. 'precision', 'recall', 'f1_score'). For each unique (method, setting) group the function: (1) produces one aggregate row per metric with keys 'method', 'metric' (the metric name string), 'value' (float, the mean across repetitions), 'std_dev' (float, the sample standard deviation with ddof=1 across repetitions; 0.0 when the group has only one repetition), 'n_runs' (int, the number of repetitions), and 'setting' (the group's setting string); (2) additionally produces one aggregate row per metric for the overall summary with setting set to the empty string, pooling all runs of that method across every setting. Within a group, rows with missing metric keys are skipped for that metric. Returns a list of dicts with keys 'method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'. An empty all_runs returns an empty list.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "DIF_THRESHOLD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "METRIC_NAMES": {
+            "kind": "const",
+            "type": "list[str]"
+          },
+          "RESULT_COLUMNS": {
+            "kind": "const",
+            "type": "list[str]"
+          },
+          "RESULTS_PATH": {
+            "kind": "const",
+            "type": "str"
+          },
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ANOMALY_RATIO",
+            "N_CHANNELS",
+            "N_REPETITIONS_LEVELS",
+            "N_SUBSPACES_LEVELS",
+            "RANDOM_SEEDS",
+            "SMOKE_OVERRIDES",
+            "SUBSPACE_FRACTION_LEVELS",
+            "T_NORMAL",
+            "ZSCORE_THRESHOLD"
+          ],
+          "data_generator.py": [
+            "generate_multi_anomaly_dataset"
+          ],
+          "baseline_dif.py": [
+            "DeepIsolationForest"
+          ],
+          "ensemble.py": [
+            "RandomSubspaceEnsemble"
+          ],
+          "evaluation.py": [
+            "F1_SCORE",
+            "F1_STD",
+            "PRECISION",
+            "RECALL",
+            "aggregate_metrics",
+            "compute_metrics"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "pandas"
+        ],
+        "interface": "\"\"\"Punkt wejścia eksperymentu: orkiestracja pełnego przebiegu badania — generowanie danych syntetycznej wielokanałowej telemetrii fizjologicznej, uruchamianie detektorów (DIF i komitet losowych podprzestrzeni), ocena i zapis wyników do results.csv.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom parameters import N_CHANNELS, T_NORMAL, ANOMALY_RATIO, RANDOM_SEEDS, N_SUBSPACES_LEVELS, SUBSPACE_FRACTION_LEVELS, N_REPETITIONS_LEVELS, SMOKE_OVERRIDES, ZSCORE_THRESHOLD\nfrom data_generator import generate_multi_anomaly_dataset\nfrom baseline_dif import DeepIsolationForest\nfrom ensemble import RandomSubspaceEnsemble\nfrom evaluation import compute_metrics, aggregate_metrics, PRECISION, RECALL, F1_SCORE, F1_STD\n\n\nDIF_THRESHOLD: float = 0.55\nMETRIC_NAMES: list[str] = [PRECISION, RECALL, F1_SCORE]\nRESULT_COLUMNS: list[str] = ['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting']\nRESULTS_PATH: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Orchestrate the full experiment on synthetic multi-channel physiological telemetry and write results.csv to the workspace root. Conditions varied by the experiment: n_subspaces (from N_SUBSPACES_LEVELS), subspace_fraction (from SUBSPACE_FRACTION_LEVELS), and n_repetitions (from N_REPETITIONS_LEVELS); these appear as semicolon-joined key=value pairs in the 'setting' column (e.g. 'n_subspaces=10;subspace_fraction=0.5;n_repetitions=5'), never as part of the method name. Methods compared are 'random_subspace' (RandomSubspaceEnsemble, the method of the thesis hypothesis) and 'dif' (DeepIsolationForest, the baseline), spelled exactly as the 'method' values corresponding to the hypothesis's method and baseline fields. All metrics named literally: precision (for both methods), recall (for both methods), f1_score (for both methods), f1_std (for both methods). Before execution, the function reads module-level T_NORMAL and SMOKE_OVERRIDES from parameters and applies any SMOKE_OVERRIDES entries (key 'T_NORMAL' replaces the local t_length), so that a smoke run uses reduced workload without modifying parameters.py. For each combination of (n_subspaces, subspace_fraction, seed), the function: (1) generates a dataset via generate_multi_anomaly_dataset(n_channels=N_CHANNELS, t_length, anomaly_ratio=ANOMALY_RATIO, n_types=3, rng) where rng is np.random.default_rng(seed); (2) transposes the generated data array from shape (n_channels, t_length) to shape (t_length, n_channels) so that each row is a time-step sample with feature columns; (3) partitions the transposed data into a training set (rows where ground_truth==0) and uses the full transposed dataset as the test set for scoring; (4) fits DeepIsolationForest on the training set and scores the full test set to obtain DIF anomaly scores (each in (0, 1)), then computes metrics using DIF_THRESHOLD (not ZSCORE_THRESHOLD) because DIF scores are bounded in (0,1) and ZSCORE_THRESHOLD=3.0 would classify every point as normal; (5) fits RandomSubspaceEnsemble on the same training set with the current n_subspaces and subspace_fraction parameters, scores the full test set, then computes metrics using ZSCORE_THRESHOLD because Mahalanobis-based ensemble scores are unbounded non-negative floats whose natural threshold is 3.0 standard deviations; (6) tags each metric dict with 'method' and 'setting' strings and appends to per-method run collections. After all seeds and settings are exhausted, per-method run lists are passed to aggregate_metrics, which produces tidy rows with keys 'method', 'metric', 'value', 'std_dev', 'n_runs', 'setting' — both per-setting rows and overall aggregate rows with empty setting. The f1_std metric is then appended: for each method, one row with metric='f1_std', value equal to the std_dev from the f1_score overall aggregate row, std_dev and n_runs set to empty strings. The resulting list of dicts is converted to a pandas DataFrame with columns in order: method, metric, value, std_dev, n_runs, setting, and written to results.csv (RESULTS_PATH) in the workspace root. All numeric metrics (precision, recall, f1_score, f1_std) are reported for both methods ('random_subspace' and 'dif').\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/f1_by_method.png": "O",
+        "figures/subspace_size_effect.png": "O",
+        "figures/stability_comparison.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "create_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "LABELS",
+            "ZSCORE_THRESHOLD"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Generowanie wykresów z results.csv: rozkład F1 wg metody, wpływ rozmiaru komitetu, wpływ rozkładu anomalii, stabilność między powtórzeniami.\"\"\"\n\n\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport seaborn as sns\nimport os\nfrom parameters import LABELS, ZSCORE_THRESHOLD\n\n\ndef create_figures() -> None:\n    \"\"\"Czyta results.csv z katalogu roboczego, filtruje wiersze agregatowe (puste setting), generuje cztery wykresy PNG zapisywane do katalogu figures/ (tworzonego jeśli nie istnieje): f1_by_method.png, subspace_size_effect.png, anomaly_type_effect.png, stability_comparison.png. Zwraca None. Przy braku results.csv lub braku wymaganych danych dla danego wykresu ten wykres jest pomijany (komunikat na stdout), pozostałe są generowane.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "baseline_dif.py": "C",
+        "data_generator.py": "C",
+        "ensemble.py": "C",
+        "evaluation.py": "C",
+        "parameters.py": "C",
+        "subspace_detector.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:run_experiment",
+        "metrics": [
+          "precision",
+          "recall",
+          "f1_score",
+          "f1_std"
+        ],
+        "plots": "figures.py:create_figures",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "1277f641602e487c664365bf321c19890e5cf6b7d74cd4124d44f04d2e0aa012",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Uzasadnienie tematu, sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, cel i zakres pracy, teza badawcza i kryterium sukcesu.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i uzasadnienie tematu",
+            "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, wyzwanie wielokanałowej telemetrii, cel pracy magisterskiej."
+          },
+          {
+            "title": "Problem badawczy i teza",
+            "focus": "Sformułowanie problemu: czy komitet losowych podprzestrzeni przewyższa Deep Isolation Forest? Kryterium sukcesu (F1 i stabilność)."
+          },
+          {
+            "title": "Zakres i metodologia pracy",
+            "focus": "Zakres tematyczny, podejście eksperymentalne na danych syntetycznych, struktura pracy."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ANOMALY_LENGTH_MAX}\": \"50\", \"\\\\ref_ast{parameters.py:ANOMALY_LENGTH_MIN}\": \"5\", \"\\\\ref_ast{parameters.py:ANOMALY_RATIO}\": \"0.1\", \"\\\\ref_ast{parameters.py:N_CHANNELS}\": \"5\", \"\\\\ref_ast{parameters.py:N_REPETITIONS_LEVELS}\": \"[3, 5, 10]\", \"\\\\ref_ast{parameters.py:N_SUBSPACES_LEVELS}\": \"[5, 10, 20]\", \"\\\\ref_ast{parameters.py:RANDOM_SEEDS}\": \"[42, 43, 44, 45, 46]\", \"\\\\ref_ast{parameters.py:SUBSPACE_FRACTION_LEVELS}\": \"[0.3, 0.5, 0.8]\", \"\\\\ref_ast{parameters.py:T_NORMAL}\": \"500\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i danych wielowymiarowych, ze szczególnym uwzględnieniem podejść podprzestrzennych i zespołowych.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Metody detekcji anomalii w szeregach czasowych",
+            "focus": "Klasyfikacja metod: statystyczne (Z-score, IQR), rekonstrukcyjne (autoenkodery), prognostyczne, oparte na gęstości i najbliższych sąsiadach."
+          },
+          {
+            "title": "Detekcja anomalii w danych wielowymiarowych",
+            "focus": "Wyzwania wielokanałowych danych: korelacje między kanałami, anomalie kontekstowe, problemy z jednowymiarowymi metodami."
+          },
+          {
+            "title": "Komitety i podejścia podprzestrzenne",
+            "focus": "Przegląd metod zespołowych: Random Subspace, Isolation Forest, DIF, LENS, AAG — zasady działania i wyniki w literaturze."
+          },
+          {
+            "title": "Luki w badaniach i kierowania rozwoju",
+            "focus": "Brak testów na telemetrii fizjologicznej, potrzeba analizy wrażliwości na hiperparametry, motywacja podejścia proponowanego w pracy."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:N_REPETITIONS_LEVELS}\": \"[3, 5, 10]\", \"\\\\ref_ast{parameters.py:N_SUBSPACES_LEVELS}\": \"[5, 10, 20]\", \"\\\\ref_ast{parameters.py:SUBSPACE_FRACTION_LEVELS}\": \"[0.3, 0.5, 0.8]\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "parameters.py": "C",
+        "subspace_detector.py": "C",
+        "experiment.py": "C"
+      },
+      "spec": {
+        "title": "Metodyka badania",
+        "focus": "Opis proponowanej metody (komitet losowych podprzestrzeni), metody bazowej (DIF), sposobu generowania danych syntetycznych oraz protokołu eksperymentu.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznej telemetrii fizjologicznej",
+            "focus": "Model kanałów (ECG-like, PPG, oddech), rodzaje wstrzykniętych anomalii (punktowe, kontekstowe, globalne), kontrola parametrami."
+          },
+          {
+            "title": "Detektor bazowy — Deep Isolation Forest",
+            "focus": "Zasada działania DIF: losowo zainicjalizowane sieci neuronowe jako losowe reprezentacje, drzewa izolacyjne w przestrzeni reprezentacji, miara odchylenia DEAS; reprodukcja z pracy xu2022deep."
+          },
+          {
+            "title": "Komitet losowych podprzestrzeni",
+            "focus": "Algorytm: losowy podzbiór kanałów, odległość Mahalanobisa, agregacja medianą; uzasadnienie wyboru technik bazowych."
+          },
+          {
+            "title": "Metryki oceny i protokół eksperymentu",
+            "focus": "Precyzja, czułość, F1, odchylenie standardowe F1; powtórzenia z różnymi ziarnami; warunki czynnikowe."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ANOMALY_AMPLITUDE_SCALES}\": \"{0: 1.0, 1: 0.5, 2: 1.0}\", \"\\\\ref_ast{parameters.py:ANOMALY_LENGTH_MAX}\": \"50\", \"\\\\ref_ast{parameters.py:ANOMALY_LENGTH_MIN}\": \"5\", \"\\\\ref_ast{parameters.py:ANOMALY_RATIO}\": \"0.1\", \"\\\\ref_ast{parameters.py:CHANNEL_SPECS}\": \"[(8.0, 4.5, 2.0, 1.5, 6.0, 0.5), (12.0, 3.0, 1.5, 8.0, 2.0, 1.0), (3.5, 6.0, 4.0, 1.0, 3.0, 2.0), (2.0, 5.0, 3.0, 7.0, 1.0, 1.5), (6.0, 8.0, 5.0, 2.0, 4.0, 0.8)]\", \"\\\\ref_ast{parameters.py:CONTEXT_ANOMALY_PARAM_RANGE}\": \"{'freq_factor': (1.5, 4.0), 'amp_factor': (1.5, 3.0), 'phase_offset_scale': (1.0, 3.0)}\", \"\\\\ref_ast{parameters.py:DEVIATION_WEIGHT}\": \"0.3\", \"\\\\ref_ast{parameters.py:GLOBAL_SHIFT_RANGE}\": \"(3.0, 6.0)\", \"\\\\ref_ast{parameters.py:MAX_ANOMALY_ATTEMPTS}\": \"200\", \"\\\\ref_ast{parameters.py:N_ANOMALY_TYPES}\": \"3\", \"\\\\ref_ast{parameters.py:N_CHANNELS}\": \"5\", \"\\\\ref_ast{parameters.py:N_ITREES}\": \"100\", \"\\\\ref_ast{parameters.py:N_RANDOM_NETS}\": \"5\", \"\\\\ref_ast{parameters.py:SPIKE_AMPLITUDE_RANGE}\": \"(4.0, 10.0)\", \"\\\\ref_ast{parameters.py:SUBSAMPLE_SIZE}\": \"256\", \"\\\\ref_ast{parameters.py:T_NORMAL}\": \"500\"}",
+      "observed": [
+        "experiment.py",
+        "parameters.py",
+        "subspace_detector.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "thesis.md#ch4.5": "S",
+        "figures/subspace_size_effect.png": "C",
+        "parameters.py": "C",
+        "figures/stability_comparison.png": "C",
+        "figures/f1_by_method.png": "C"
+      },
+      "spec": {
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych: porównanie metod, wpływ parametrów komitetu, stabilność wyników.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Porównanie ogólnie: komitet vs Deep Isolation Forest",
+            "focus": "Tabela z F1, precyzją, czułością i odchyleniem F1 dla obu metod; weryfikacja tezy badawczej."
+          },
+          {
+            "title": "Wpływ rozmiaru komitetu i podprzestrzeni",
+            "focus": "Analiza jak liczba detektorów bazowych i frakcja kanałów wpływają na F1; identyfikacja optymalnego zakresu."
+          },
+          {
+            "title": "Wpływ rozkładu anomalii na skuteczność detekcji",
+            "focus": "Porównanie F1 dla różnych typów anomalii (punktowe, kontekstowe, globalne) i ich proporcji."
+          },
+          {
+            "title": "Stabilność wyników między powtórzeniami",
+            "focus": "Analiza rozrzutu F1 między ziarnami losowości, wykresy pudełkowe, porównanie wariancji obu metod."
+          },
+          {
+            "title": "Diskusja wyników w kontekście literatury",
+            "focus": "Konfrontacja uzyskanych wyników z doniesieniami DIF, LENS i AAG; interpretacja w świetle charakterystyki telemetrii fizjologicznej."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ANOMALY_RATIO}\": \"0.1\", \"\\\\ref_ast{parameters.py:N_ANOMALY_TYPES}\": \"3\", \"\\\\ref_ast{parameters.py:N_ITREES}\": \"100\", \"\\\\ref_ast{parameters.py:N_RANDOM_NETS}\": \"5\", \"\\\\ref_ast{parameters.py:N_SUBSPACES_LEVELS}\": \"[5, 10, 20]\", \"\\\\ref_ast{parameters.py:SUBSPACE_FRACTION_LEVELS}\": \"[0.3, 0.5, 0.8]\", \"\\\\ref_csv{results.csv:dif+f1_score:value}\": \"0.8979079002469172\", \"\\\\ref_csv{results.csv:dif+f1_std:value}\": \"0.056988742587812016\", \"\\\\ref_csv{results.csv:dif+precision:value}\": \"0.8996837849252077\", \"\\\\ref_csv{results.csv:dif+recall:value}\": \"0.9039688138432611\", \"\\\\ref_csv{results.csv:random_subspace+f1_score:value}\": \"0.863068109821761\", \"\\\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=20;subspace_fraction=0.8:std_dev}\": \"0.024045753252217784\", \"\\\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:std_dev}\": \"0.15342323502750763\", \"\\\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:value}\": \"0.6979008413378517\", \"\\\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5:value}\": \"0.8841812900421749\", \"\\\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8:value}\": \"0.9606373683641393\", \"\\\\ref_csv{results.csv:random_subspace+f1_score@n_repetitions=5;n_subspaces=5;subspace_fraction=0.8:std_dev}\": \"0.034581673687020295\", \"\\\\ref_csv{results.csv:random_subspace+f1_std:value}\": \"0.15475846676715915\", \"\\\\ref_csv{results.csv:random_subspace+precision:value}\": \"0.9911738216948087\", \"\\\\ref_csv{results.csv:random_subspace+precision@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:value}\": \"1.0\", \"\\\\ref_csv{results.csv:random_subspace+recall:value}\": \"0.7950703936170418\", \"\\\\ref_csv{results.csv:random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.3:value}\": \"0.5561153924736757\", \"\\\\ref_csv{results.csv:random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.5:value}\": \"0.8030444894751984\", \"\\\\ref_csv{results.csv:random_subspace+recall@n_repetitions=10;n_subspaces=5;subspace_fraction=0.8:value}\": \"0.9498586352037647\"}",
+      "observed": [
+        "figures/f1_by_method.png",
+        "figures/stability_comparison.png",
+        "figures/subspace_size_effect.png",
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia badania, propozycje rozszerzenia.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy badawczej",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; potwierdzenie lub odrzucenie tezy."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia danych syntetycznych, jednorodności detektorów bazowych, zakresu testowanych czynników."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje: detektory nieliniowe, adaptacyjny dobór podprzestrzeni, testy na realnych danych klinicznych."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:N_ITREES}\": \"100\", \"\\\\ref_ast{parameters.py:N_RANDOM_NETS}\": \"5\", \"\\\\ref_ast{parameters.py:SUBSAMPLE_SIZE}\": \"256\", \"\\\\ref_ast{parameters.py:SUBSPACE_FRACTION_LEVELS}\": \"[0.3, 0.5, 0.8]\", \"\\\\ref_csv{results.csv:dif+f1_score:value}\": \"0.8031191258489373\", \"\\\\ref_csv{results.csv:dif+f1_std:value}\": \"0.06726717654278642\", \"\\\\ref_csv{results.csv:dif+precision:value}\": \"0.684187998228402\", \"\\\\ref_csv{results.csv:dif+recall:value}\": \"0.9808866050312119\", \"\\\\ref_csv{results.csv:random_subspace+f1_score:value}\": \"0.8987278322\", \"\\\\ref_csv{results.csv:random_subspace+f1_std:value}\": \"0.055905975422753114\", \"\\\\ref_csv{results.csv:random_subspace+precision:value}\": \"0.9955238572\", \"\\\\ref_csv{results.csv:random_subspace+recall:value}\": \"0.8368597462\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:baseline_dif.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:baseline_dif.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:baseline_dif.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:baseline_dif.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:baseline_dif.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:baseline_dif.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:baseline_dif.py",
+      "R:run"
+    ],
+    [
+      "I:data_generator.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:data_generator.py",
+      "R:run"
+    ],
+    [
+      "I:ensemble.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:ensemble.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:ensemble.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:ensemble.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:ensemble.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:ensemble.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:ensemble.py",
+      "R:run"
+    ],
+    [
+      "I:evaluation.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:evaluation.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:evaluation.py",
+      "R:run"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "I:baseline_dif.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:data_generator.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:ensemble.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:figures.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:subspace_detector.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:subspace_detector.py",
+      "I:ensemble.py"
+    ],
+    [
+      "I:subspace_detector.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:subspace_detector.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:subspace_detector.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:subspace_detector.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:subspace_detector.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:subspace_detector.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}
