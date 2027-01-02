@@ -1,0 +1,373 @@
+{
+  "thesis_title": "Wpływ abstrakcji strukturalnej hypergrafu na efektywność i koszty orkiestracji wieloagentowych systemów generowania projektów informatycznych",
+  "thesis_statement": "Zapis strukturalny projektu w postaci hypergrafu (ADK Hypergraph) redukuje koszty orkiestracji wieloagentowej — liczbę zużytych tokenów LLM i cykli przeplanowania na zadanie — bez istotnego pogorszenia wskaźnika ukończenia zadań i przejścia testów, w porównaniu z wariantem pozbawionym hypergrafu.",
+  "baseline_comparison": "Wariant ablation WithoutHypergraph — pełny harness ADK z wyłączonym zapisem strukturalnym hypergrafu — porównywany na tych samych zadaniach benchmarkowych podmiotowych (identyfikacja wariantu po kluczu architektury w danych wyników autora).",
+  "baseline_source": "none: the compared variants are measured in the existing results files (ablation benchmark summary with WithoutHypergraph variant)",
+  "parameters": "parameters.py",
+  "metrics": [
+    "tokens_per_task",
+    "replan_cycles",
+    "test_pass_rate",
+    "completion_rate"
+  ],
+  "hypothesis": {
+    "method": "full_harness",
+    "baseline": "without_hypergraph",
+    "metric": "tokens_per_task",
+    "better": "lower"
+  },
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wprowadzenie",
+      "focus": "Postawienie problemu automatyzacji tworzenia projektów informatycznych i prac dyplomowych z wykorzystaniem modeli sztucznej inteligencji, sformułowanie tezy badawczej, celów, zakresu oraz metodologii badań.",
+      "role": "introduction",
+      "sections": [
+        {
+          "title": "Kontekst i motywacja badań",
+          "focus": "Wzrost roli modeli językowych w automatyzacji inżynierii oprogramowania i tworzenia dokumentacji naukowej; luka między jednofazową generacją a złożonymi, wieloetapowymi projektami."
+        },
+        {
+          "title": "Cel i teza pracy",
+          "focus": "Sformułowanie tezy o wpływie abstrakcji strukturalnej hypergrafu na koszty orkiestracji; kryteria sukcesu i sposób ich weryfikacji."
+        },
+        {
+          "title": "Zakres i ograniczenia badań",
+          "focus": "Zakres tematyczny ograniczony do systemu ADK; dane wynikowe z istniejących przebiegów benchmarkowych; wyłączenie ponownego uruchamiania pełnych przebiegów LLM."
+        },
+        {
+          "title": "Struktura pracy",
+          "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań merytorycznych."
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "Przegląd literatury",
+      "focus": "Stan wiedzy z zakresu wieloagentowych systemów orkiestracji, neuronowo-symbolicznych podejść do syntezy programów, oraz automatyzacji tworzenia dokumentacji naukowej.",
+      "role": "literature",
+      "sections": [
+        {
+          "title": "Wieloagentowe orkiestracje systemów LLM",
+          "focus": "Przegląd systemów PerfOrch, DOVA, DynAMO, Code Broker pod kątem architektur orkiestracji, strategicznych różnic i raportowanych wyników."
+        },
+        {
+          "title": "Neuronowo-symboliczne podejścia do syntezy programów",
+          "focus": "Paradygmaty syntezy (dedukcyjna, indukcyjna, LLM-based, hybrydowa); paradygmat CEGIS z LLM; analiza porównawcza Kobaladze."
+        },
+        {
+          "title": "Automatyzacja tworzenia dokumentacji naukowej i projektów",
+          "focus": "Systemy AutoPage, AfterVibe, Paper Circle, ClimateAgent — podejścia do automatycznego generowania treści naukowych z ograniczeniem ludzkim."
+        },
+        {
+          "title": "Luka badawcza i kierunek pracy",
+          "focus": "Brak badań kwantyfikujących wpływ konkretnego mechanizmu zapisu strukturalnego (hypergrafu) na koszty orkiestracji przy zachowaniu jakości; wybór kierunku badawczego."
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "Architektura systemu Artificial-Degree-Printer",
+      "focus": "Charakterystyka istniejącego systemu ADK jako platformy badawczej: cztery warstwy orchestacji, agenty, hipergraf, pętla weryfikacji, ewolucja promptów oraz mechanizm ablation.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Czterowarstwowa architektura orchestracji",
+          "focus": "Warstwy Planning, Building, Verification, Evolution; odpowiedzialności każdej warstwy; wzajemne oddziaływanie przez hipergraf."
+        },
+        {
+          "title": "Hypergraf jako jedyny zapis struktury projektu",
+          "focus": "Model hipergrafu H=(V,E,ρ,σ,Φ,≺,s); worki I/R/N; stany wierzchołków; relacje observacja vs plan; mechanizmy detekcji naruszeń specyfikacji."
+        },
+        {
+          "title": "System agentów i inżynieria promptów",
+          "focus": "Agenci seed_coder, seed_tester, seed_writer; struktura promptów systemowych; dwa poziomy modeli LRM/SML; routing według złożoności."
+        },
+        {
+          "title": "Pętla weryfikacji i mechanizmy naprawcze",
+          "focus": "Weryfikacja testami jednostkowymi i kontrolą kontraktów; przypisanie winy; pętla naprawcza; przeplanowanie i redesign modułów."
+        },
+        {
+          "title": "Studium ablation jako metoda porównawcza",
+          "focus": "Mechanizm wyłączania komponentów harnessu (WithoutHypergraph); powtarzalne przebiegi benchmarkowe; dane wynikowe jako źródło pomiarów."
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "title": "Metodologia badań",
+      "focus": "Projekt badania porównawczego: definicja zmiennych, operacjonalizacja metryk, proceduła ekstrakcji danych z istniejących wyników i planowane analizy statystyczne.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Definicja zmiennych badawczych",
+          "focus": "Zmienna niezależna (obecność/brak hypergrafu); zmienne zależne: tokeny na zadanie, cykle przeplanowania, wskaźnik testów, wskaźnik ukończenia."
+        },
+        {
+          "title": "Operacjonalizacja metryk",
+          "focus": "Wzory na tokens_per_task (total_tokens/n_tasks), replan_cycles (mediana), test_pass_rate (passed_tests/total_tests), completion_rate (completed_tasks/total_tasks)."
+        },
+        {
+          "title": "Proceduła ekstrakcji danych z wyników",
+          "focus": "Struktura plików benchmark_summary.json; identyfikacja wariantów po źródle pliku (ablation vs benchmark); walidacja spójności danych; ograniczenia analizy post-hoc."
+        },
+        {
+          "title": "Plan analizy statystycznej",
+          "focus": "Opis statystyk opisowych; test Wilcoxona na parach per-task dla metryk kosztowych; interpretacja efektu i granic wnioskowania."
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "title": "Wyniki badań",
+      "focus": "Prezentacja wyników obliczonych metryk z istniejących danych benchmarkowych: wartości zbiorcze dla obu wariantów, porównanie per-zadanie, wyniki testów statystycznych i analiza kosztów.",
+      "role": "experiments",
+      "sections": [
+        {
+          "title": "Charakterystyka zbioru danych",
+          "focus": "Liczba zadań benchmarkowych, powtórzenia, warianty; ogólna statystyka przebiegów (LLM calls, tokens, elapsed time)."
+        },
+        {
+          "title": "Wyniki metryk kosztowych",
+          "focus": "Porównanie tokens_per_task i replan_cycles między pełnym harnessem i wariantem bez hypergrafu; wartości mediane i rozrzuty."
+        },
+        {
+          "title": "Wyniki metryk jakościowych",
+          "focus": "Porównanie test_pass_rate i completion_rate; analiza różnic między wariantami pod kątem istotności praktycznej."
+        },
+        {
+          "title": "Analiza kosztów w kontekście jakości",
+          "focus": "Stosunek oszczędności tokenów do zmian w jakości; wykresy porównawcze; interpretacja efektu hypergrafu jako mechanizmu redukcji kosztów."
+        },
+        {
+          "title": "Wyniki testów statystycznych",
+          "focus": "Wyniki testu Wilcoxona dla par per-task; wartości p; wielkość efektu; wnioski co do potwierdzenia lub odrzucenia hipotezy."
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "title": "Wnioski",
+      "focus": "Podsumowanie osiągnięć, ocena tezy badawczej, ograniczenia metodologiczne, wnioski dla projektowania systemów wieloagentowych i kierunki dalszych badań.",
+      "role": "conclusions",
+      "sections": [
+        {
+          "title": "Osiągnięcia i weryfikacja tezy",
+          "focus": "Zestawienie głównych wyników względem tezy; stwierdzenie czy hipoteza została potwierdzona, odrzucona czy nierozstrzygnięta."
+        },
+        {
+          "title": "Ograniczenia badania",
+          "focus": "Analiza post-hoc bez kontroli zmiennych zakłócających; pojedynczy provider i model LLM; rozmiar próby; brak powtórzeń niezależnych."
+        },
+        {
+          "title": "Kierunki dalszych badań",
+          "focus": "Potrzeba kontrolowanych eksperymentów z wieloma modelami; rozszerzenie ablation o inne komponenty; analiza długości horyzontu zadań."
+        }
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:create_figures",
+  "interfaces": {
+    "parameters.py": "\"\"\"Holds every research parameter of the thesis: variant factor levels, metric display labels, metric identifiers, result file paths, and smoke-test overrides for reduced workloads.\"\"\"\n\n\nVARIANTS_LEVELS: list[str] = ['full_harness', 'without_hypergraph']\nEXTRACTABLE_METRICS: list[str] = ['tokens_per_task', 'replan_cycles', 'test_pass_rate', 'completion_rate']\nMAX_TASKS: int = 10\nSMOKE_OVERRIDES: dict[str, int] = {'MAX_TASKS': 5}\nLABELS: dict[str, str] = {'tokens_per_task': 'Tokeny na zadanie', 'replan_cycles': 'Cykle przeplanowania', 'test_pass_rate': 'Współczynnik przejścia testów', 'completion_rate': 'Współczynnik ukończenia', 'full_harness': 'Pełny harness ADK', 'without_hypergraph': 'Bez hypergrafu'}\nABLATION_RESULTS_PATH: str = 'adk/workspace/ablation/benchmark_summary.json'\nBENCHMARK_RESULTS_PATH: str = 'adk/workspace/benchmarks/benchmark_summary.json'\n",
+    "data_loader.py": "\"\"\"Loads the author's existing benchmark result JSON files (ablation and full benchmarks), extracts per-task measurement records, and assigns the experimental variant by source file, using explicit constants for all JSON schema keys.\"\"\"\n\n\nimport json\nfrom pathlib import Path\n\n\nABLATION_RESULTS_PATH: str = 'adk/workspace/ablation/benchmark_summary.json'\nBENCHMARK_RESULTS_PATH: str = 'adk/workspace/benchmarks/benchmark_summary.json'\nTASKS_KEY: str = 'tasks'\nTASK_ID_KEY: str = 'task_id'\nDOMAIN_KEY: str = 'domain'\nTOTAL_TOKENS_KEY: str = 'total_tokens'\nREPLAN_CYCLES_KEY: str = 'replan_cycles'\nTESTS_PASSED_KEY: str = 'tests_passed'\nTESTS_TOTAL_KEY: str = 'tests_total'\nCOMPLETED_KEY: str = 'completed'\nVARIANT_FIELD_KEY: str = 'variant'\nVARIANT_FULL_HARNESS: str = 'full_harness'\nVARIANT_WITHOUT_HYPERGRAPH: str = 'without_hypergraph'\nALT_FIELDS: dict[str, list[str]] = {'total_tokens': ['tokens_used'], 'replan_cycles': ['replans'], 'tests_passed': ['passed_tests'], 'tests_total': ['total_tests']}\nSTATUS_COMPLETED: str = 'COMPLETED'\n\n\ndef load_ablation_results(path: str) -> list[dict]:\n    \"\"\"Reads the ablation benchmark summary JSON file at *path*. The file has a top-level JSON object containing a key named by TASKS_KEY whose value is a list of raw task-entry dicts. Returns that list. Raises FileNotFoundError if the file does not exist, json.JSONDecodeError if the file content is not valid JSON, and KeyError if TASKS_KEY is missing from the top-level object. Returns an empty list when the tasks list is empty.\"\"\"\n    ...\n\n\ndef load_benchmark_results(path: str) -> list[dict]:\n    \"\"\"Reads the full benchmark summary JSON file at *path*. The file has the same top-level structure as the ablation file: a JSON object with a key named by TASKS_KEY whose value is a list of raw task-entry dicts. Returns that list. Raises FileNotFoundError if the file does not exist, json.JSONDecodeError if the file content is not valid JSON, and KeyError if TASKS_KEY is missing from the top-level object. Returns an empty list when the tasks list is empty.\"\"\"\n    ...\n\n\ndef extract_task_record(task_entry: dict) -> dict:\n    \"\"\"Extracts a normalized task record from a single raw task-entry dict returned by load_ablation_results or load_benchmark_results. The record contains measurement data only; the caller (experiment.py) assigns the variant based on which source file the record originated from. Returns a dict with exactly these keys and value types: 'task_id' (str, read from the key named by TASK_ID_KEY), 'domain' (str, read from DOMAIN_KEY), 'total_tokens' (float, read from TOTAL_TOKENS_KEY; falls back to each key listed in ALT_FIELDS['total_tokens'] then defaults to 0.0 when all are absent), 'replan_cycles' (int, read from REPLAN_CYCLES_KEY; falls back to ALT_FIELDS['replan_cycles'] then defaults to 0), 'tests_passed' (int, read from TESTS_PASSED_KEY; falls back to ALT_FIELDS['tests_passed'] then defaults to 0), 'tests_total' (int, read from TESTS_TOTAL_KEY; falls back to ALT_FIELDS['tests_total'] then defaults to 0), 'completed' (bool, True when COMPLETED_KEY equals STATUS_COMPLETED case-insensitively, or when COMPLETED_KEY is truthy boolean; False when absent or STATUS_COMPLETED is not matched). Raises KeyError if TASK_ID_KEY or DOMAIN_KEY is absent from the input dict. Never raises for missing optional measurement fields; those default to the zero-equivalent.\"\"\"\n    ...\n\n\ndef assign_variant(records: list[dict], variant: str) -> list[dict]:\n    \"\"\"Takes a list of task-record dicts (as returned by extract_task_record) and a variant string (VARIANT_FULL_HARNESS or VARIANT_WITHOUT_HYPERGRAPH). Returns a new list where every record dict has an additional key 'variant' whose value is the given variant string. The original record dicts are not mutated; new dicts are created. The variant is determined by the caller based on which source file the records originated from: records from the ablation file get VARIANT_WITHOUT_HYPERGRAPH, records from the benchmark file get VARIANT_FULL_HARNESS. An empty input list returns an empty list.\"\"\"\n    ...\n",
+    "metrics_computer.py": "\"\"\"Computes the four declared research metrics (tokens_per_task, replan_cycles, test_pass_rate, completion_rate) from extracted task records, grouped by variant, returning tidy dictionaries ready for CSV assembly.\"\"\"\n\n\nimport statistics\nfrom typing import Any\n\n\ndef compute_tokens_per_task(tasks: list[dict]) -> float:\n    \"\"\"Computes the mean number of LLM tokens consumed per task. Sums the 'total_tokens' field (float) across all dicts in *tasks* and divides by len(tasks). Each dict in *tasks* is expected to be the output of data_loader.extract_task_record and must carry the key 'total_tokens'. Returns 0.0 if *tasks* is empty. The result is a non-negative float.\"\"\"\n    ...\n\n\ndef compute_replan_cycles(tasks: list[dict]) -> float:\n    \"\"\"Computes the median number of replanning cycles across tasks. Collects the 'replan_cycles' field (int) from each dict in *tasks* and returns statistics.median of those values. Returns 0.0 if *tasks* is empty. The result is a non-negative float (median may be fractional for an even number of tasks).\"\"\"\n    ...\n\n\ndef compute_test_pass_rate(tasks: list[dict]) -> float:\n    \"\"\"Computes the aggregate test pass rate across all tasks. Sums the 'tests_passed' field (int) and 'tests_total' field (int) across all dicts in *tasks*, then returns tests_passed_sum / tests_total_sum. Returns 0.0 if *tasks* is empty or if the sum of 'tests_total' is 0. The result is a float in [0.0, 1.0].\"\"\"\n    ...\n\n\ndef compute_completion_rate(tasks: list[dict]) -> float:\n    \"\"\"Computes the fraction of tasks that completed successfully. Counts how many dicts in *tasks* have 'completed' (bool) equal to True, then returns that count divided by len(tasks). Returns 0.0 if *tasks* is empty. The result is a float in [0.0, 1.0].\"\"\"\n    ...\n\n\ndef compute_all_metrics(tasks: list[dict], variant: str) -> dict[str, float]:\n    \"\"\"Computes all four declared research metrics for a single variant and returns a dict with exactly the keys from parameters.EXTRACTABLE_METRICS: 'tokens_per_task', 'replan_cycles', 'test_pass_rate', 'completion_rate'. Each value is the float returned by the corresponding individual compute function applied to *tasks*. The *variant* argument (a str, one of parameters.VARIANTS_LEVELS) is included in the returned dict under the key 'variant' as a string value for identification purposes by the caller. The returned dict has five keys: 'variant' (str), 'tokens_per_task' (float), 'replan_cycles' (float), 'test_pass_rate' (float), 'completion_rate' (float). Returns a dict with all five keys even when *tasks* is empty (all metric values will be 0.0).\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Experiment entrypoint that loads both benchmark result files, assigns all ablation-file records to without_hypergraph and all benchmark-file records to full_harness by source file, computes four declared research metrics per variant, and writes results.csv in tidy method,metric,value format.\"\"\"\n\n\nimport csv\nimport statistics\nfrom parameters import VARIANTS_LEVELS, EXTRACTABLE_METRICS\nfrom data_loader import ABLATION_RESULTS_PATH, BENCHMARK_RESULTS_PATH, load_ablation_results, load_benchmark_results, extract_task_record\nfrom metrics_computer import compute_all_metrics\n\n\nMAX_TASKS_PER_VARIANT: int = 10\nVARIANT_FULL_HARNESS: str = 'full_harness'\nVARIANT_WITHOUT_HYPERGRAPH: str = 'without_hypergraph'\n\n\ndef run() -> None:\n    \"\"\"Entrypoint that loads the author's existing benchmark result files, assigns variants strictly by source file (all records from the ablation file become without_hypergraph, all records from the benchmark file become full_harness), computes the four declared research metrics per variant, and writes results.csv in the workspace root. Conditions varied: the architectural variant (full_harness, without_hypergraph); since each variant is a distinct method the 'setting' column is empty for every row. The metric column holds each of the four metric names literally: 'tokens_per_task' (measured for method 'full_harness' and method 'without_hypergraph'), 'replan_cycles' (measured for method 'full_harness' and method 'without_hypergraph'), 'test_pass_rate' (measured for method 'full_harness' and method 'without_hypergraph'), 'completion_rate' (measured for method 'full_harness' and method 'without_hypergraph'). The method values 'full_harness' and 'without_hypergraph' are exactly the method and baseline of the thesis hypothesis: method='full_harness', baseline='without_hypergraph'. Writes results.csv with columns: method (str, one of VARIANTS_LEVELS), metric (str, one of EXTRACTABLE_METRICS), value (float, the aggregate metric from compute_all_metrics), std_dev (float, standard deviation of the per-task raw values within the variant, 0.0 when fewer than two tasks), n_runs (int, the number of tasks contributing to this row), setting (str, always empty string). Procedure: (1) load raw task entries from the ablation file at ABLATION_RESULTS_PATH via load_ablation_results and from the full benchmark file at BENCHMARK_RESULTS_PATH via load_benchmark_results; (2) convert every raw entry from each file to a normalized task record via extract_task_record; (3) assign variant by source file: all ablation-file records receive the string value of VARIANT_WITHOUT_HYPERGRAPH ('without_hypergraph') and all benchmark-file records receive the string value of VARIANT_FULL_HARNESS ('full_harness') by copying each record dict and adding a 'variant' key; (4) limit each variant group to at most MAX_TASKS_PER_VARIANT records, preserving file order; (5) for each variant call compute_all_metrics(records, variant) from metrics_computer to obtain the four aggregate metric values keyed by EXTRACTABLE_METRICS; separately extract per-task raw values from each normalized record — record['total_tokens'] for token cost, record['replan_cycles'] for replan count, record['tests_passed'] / record['tests_total'] for per-task pass rate (skipping tasks where tests_total is 0), float(int(record['completed'])) for completion indicator — then compute the standard deviation of each per-task list via statistics.stdev, defaulting to 0.0 when the list has fewer than two elements; (6) write one row per (variant, metric) combination to results.csv using the aggregate value from compute_all_metrics and the std_dev from step 5. Variants with no records produce rows with value 0.0, std_dev 0.0, and n_runs 0. Raises FileNotFoundError if a result file does not exist, json.JSONDecodeError if a file is not valid JSON, KeyError if a file lacks the mandatory tasks key or a raw entry lacks task_id or domain. Returns None.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Reads results.csv and writes comparison figures into figures/: grouped bar charts for each metric across variants and a cost-effectiveness scatter plot of tokens vs completion rate.\"\"\"\n\n\nimport os\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nfrom parameters import LABELS, EXTRACTABLE_METRICS, VARIANTS_LEVELS\n\n\ndef create_figures() -> None:\n    \"\"\"Reads 'results.csv' from the workspace root (columns: method, metric, value, std_dev, n_runs, setting) and writes PNG figures into the 'figures/' directory (created if absent). For each metric in EXTRACTABLE_METRICS a grouped bar chart is written as 'figures/<metric>.png': x-axis groups by method (variant), using LABELS[method] as the display name; y-axis shows the aggregated value (setting is empty or absent). Additionally a scatter plot 'figures/tokens_vs_completion.png' is written: x-axis is tokens_per_task (mean across methods), y-axis is completion_rate (mean across methods), each point labelled with the method name from LABELS. If results.csv is missing or contains no rows, the function returns without writing any figure. Two consecutive calls overwrite previous figures with identical content.\"\"\"\n    ...\n"
+  },
+  "literature_recon": {
+    "citation_source": "arxiv",
+    "available_citation_keys": [
+      "ma2025humanagent",
+      "paltenghi2026aftervibe",
+      "shen2026dova",
+      "chen2025multillm",
+      "kushwaha2026dynamodynami",
+      "tan2026automating",
+      "yao2026automating",
+      "li2025climateagent",
+      "kobaladze2025provable",
+      "ashrafi2026how",
+      "kumar2026paper",
+      "lukasiewycz2026weavemx",
+      "attrah2026code",
+      "wu2026ds2scagent",
+      "gan2025a2pvis",
+      "pesl2025adopting",
+      "zhang2026reproagent",
+      "li2025infcode",
+      "wen2026feynman"
+    ]
+  },
+  "research_direction": {
+    "title": "Porównanie wpływu abstrakcji strukturalnej hypergrafu na efektywność i koszty orkiestracji wieloagentowej",
+    "builds_on": "none: the baseline is a variant measured in the existing results (WithoutHypergraph ablation variant in adk/workspace/ablation/benchmark_summary.json)",
+    "gap": "Paper Circle (kumar2026paper) dowodzi, że uproszczenie pipeline'u wieloagentowego ma minimalny wpływ na wyniki wyszukiwania (hit rate 96% nawet przy konfiguracjach Minimal i No Intent), a Ashrafi (ashrafi2026how) pokazuje, że cięższe architektury agentowe (ACT, ACT+Debugger) nie dają przewagi nad na",
+    "proposal": "Załadować adk/workspace/ablation/benchmark_summary.json i adk/workspace/benchmarks/benchmark_summary.json jako DataFrame (pandas). Zidentyfikować wiersze z wariantami ablation (z kluczem architektury, np. 'WithoutHypergraph' vs pełny harness). Wyekstrahować per-task: status (COMPLETED/FAIL), total_t",
+    "hypothesis": "Wariant bez hypergrafu będzie wymagał istotnie więcej cykli przeplanowania i większej liczby tokenów na zadanie przy nieistotnie różnej trafności końcowej, co potwierdzi, że strukturalny zapis hypergrafu redukuje koszty orkiestracji bez pogorszenia jakości.",
+    "metric": "Średnia liczba tokenów na zadanie (total_tokens / tasks) oraz mediana cykli przeplanowania, porównane między wariantami; test statystyczny Wilcoxona na parach per-task",
+    "metric_source": "author_file:adk/workspace/ablation/benchmark_summary.json"
+  },
+  "thesis_type": "magisterska",
+  "language": "pl",
+  "template_name": "thesis_plodz",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu automatyzacji tworzenia projektów informatycznych i prac dyplomowych z wykorzystaniem modeli sztucznej inteligencji, sformułowanie tezy badawczej, celów, zakresu oraz metodologii badań.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badań",
+            "focus": "Wzrost roli modeli językowych w automatyzacji inżynierii oprogramowania i tworzenia dokumentacji naukowej; luka między jednofazową generacją a złożonymi, wieloetapowymi projektami."
+          },
+          {
+            "title": "Cel i teza pracy",
+            "focus": "Sformułowanie tezy o wpływie abstrakcji strukturalnej hypergrafu na koszty orkiestracji; kryteria sukcesu i sposób ich weryfikacji."
+          },
+          {
+            "title": "Zakres i ograniczenia badań",
+            "focus": "Zakres tematyczny ograniczony do systemu ADK; dane wynikowe z istniejących przebiegów benchmarkowych; wyłączenie ponownego uruchamiania pełnych przebiegów LLM."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań merytorycznych."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z zakresu wieloagentowych systemów orkiestracji, neuronowo-symbolicznych podejść do syntezy programów, oraz automatyzacji tworzenia dokumentacji naukowej.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Wieloagentowe orkiestracje systemów LLM",
+            "focus": "Przegląd systemów PerfOrch, DOVA, DynAMO, Code Broker pod kątem architektur orkiestracji, strategicznych różnic i raportowanych wyników."
+          },
+          {
+            "title": "Neuronowo-symboliczne podejścia do syntezy programów",
+            "focus": "Paradygmaty syntezy (dedukcyjna, indukcyjna, LLM-based, hybrydowa); paradygmat CEGIS z LLM; analiza porównawcza Kobaladze."
+          },
+          {
+            "title": "Automatyzacja tworzenia dokumentacji naukowej i projektów",
+            "focus": "Systemy AutoPage, AfterVibe, Paper Circle, ClimateAgent — podejścia do automatycznego generowania treści naukowych z ograniczeniem ludzkim."
+          },
+          {
+            "title": "Luka badawcza i kierunek pracy",
+            "focus": "Brak badań kwantyfikujących wpływ konkretnego mechanizmu zapisu strukturalnego (hypergrafu) na koszty orkiestracji przy zachowaniu jakości; wybór kierunku badawczego."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Architektura systemu Artificial-Degree-Printer",
+        "focus": "Charakterystyka istniejącego systemu ADK jako platformy badawczej: cztery warstwy orchestacji, agenty, hipergraf, pętla weryfikacji, ewolucja promptów oraz mechanizm ablation.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Czterowarstwowa architektura orchestracji",
+            "focus": "Warstwy Planning, Building, Verification, Evolution; odpowiedzialności każdej warstwy; wzajemne oddziaływanie przez hipergraf."
+          },
+          {
+            "title": "Hypergraf jako jedyny zapis struktury projektu",
+            "focus": "Model hipergrafu H=(V,E,ρ,σ,Φ,≺,s); worki I/R/N; stany wierzchołków; relacje observacja vs plan; mechanizmy detekcji naruszeń specyfikacji."
+          },
+          {
+            "title": "System agentów i inżynieria promptów",
+            "focus": "Agenci seed_coder, seed_tester, seed_writer; struktura promptów systemowych; dwa poziomy modeli LRM/SML; routing według złożoności."
+          },
+          {
+            "title": "Pętla weryfikacji i mechanizmy naprawcze",
+            "focus": "Weryfikacja testami jednostkowymi i kontrolą kontraktów; przypisanie winy; pętla naprawcza; przeplanowanie i redesign modułów."
+          },
+          {
+            "title": "Studium ablation jako metoda porównawcza",
+            "focus": "Mechanizm wyłączania komponentów harnessu (WithoutHypergraph); powtarzalne przebiegi benchmarkowe; dane wynikowe jako źródło pomiarów."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Metodologia badań",
+        "focus": "Projekt badania porównawczego: definicja zmiennych, operacjonalizacja metryk, proceduła ekstrakcji danych z istniejących wyników i planowane analizy statystyczne.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Definicja zmiennych badawczych",
+            "focus": "Zmienna niezależna (obecność/brak hypergrafu); zmienne zależne: tokeny na zadanie, cykle przeplanowania, wskaźnik testów, wskaźnik ukończenia."
+          },
+          {
+            "title": "Operacjonalizacja metryk",
+            "focus": "Wzory na tokens_per_task (total_tokens/n_tasks), replan_cycles (mediana), test_pass_rate (passed_tests/total_tests), completion_rate (completed_tasks/total_tasks)."
+          },
+          {
+            "title": "Proceduła ekstrakcji danych z wyników",
+            "focus": "Struktura plików benchmark_summary.json; identyfikacja wariantów po źródle pliku (ablation vs benchmark); walidacja spójności danych; ograniczenia analizy post-hoc."
+          },
+          {
+            "title": "Plan analizy statystycznej",
+            "focus": "Opis statystyk opisowych; test Wilcoxona na parach per-task dla metryk kosztowych; interpretacja efektu i granic wnioskowania."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wyniki badań",
+        "focus": "Prezentacja wyników obliczonych metryk z istniejących danych benchmarkowych: wartości zbiorcze dla obu wariantów, porównanie per-zadanie, wyniki testów statystycznych i analiza kosztów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Charakterystyka zbioru danych",
+            "focus": "Liczba zadań benchmarkowych, powtórzenia, warianty; ogólna statystyka przebiegów (LLM calls, tokens, elapsed time)."
+          },
+          {
+            "title": "Wyniki metryk kosztowych",
+            "focus": "Porównanie tokens_per_task i replan_cycles między pełnym harnessem i wariantem bez hypergrafu; wartości mediane i rozrzuty."
+          },
+          {
+            "title": "Wyniki metryk jakościowych",
+            "focus": "Porównanie test_pass_rate i completion_rate; analiza różnic między wariantami pod kątem istotności praktycznej."
+          },
+          {
+            "title": "Analiza kosztów w kontekście jakości",
+            "focus": "Stosunek oszczędności tokenów do zmian w jakości; wykresy porównawcze; interpretacja efektu hypergrafu jako mechanizmu redukcji kosztów."
+          },
+          {
+            "title": "Wyniki testów statystycznych",
+            "focus": "Wyniki testu Wilcoxona dla par per-task; wartości p; wielkość efektu; wnioski co do potwierdzenia lub odrzucenia hipotezy."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wnioski",
+        "focus": "Podsumowanie osiągnięć, ocena tezy badawczej, ograniczenia metodologiczne, wnioski dla projektowania systemów wieloagentowych i kierunki dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Osiągnięcia i weryfikacja tezy",
+            "focus": "Zestawienie głównych wyników względem tezy; stwierdzenie czy hipoteza została potwierdzona, odrzucona czy nierozstrzygnięta."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Analiza post-hoc bez kontroli zmiennych zakłócających; pojedynczy provider i model LLM; rozmiar próby; brak powtórzeń niezależnych."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Potrzeba kontrolowanych eksperymentów z wieloma modelami; rozszerzenie ablation o inne komponenty; analiza długości horyzontu zadań."
+          }
+        ]
+      }
+    ]
+  },
+  "critic_warnings": {
+    "parameters.py": [
+      "PLAN_CRITIC [parameters.py:SMOKE_OVERRIDES]: The provides contract declares the key `'SMOKE_MAX_TASKS'` but the source uses `'MAX_TASKS'`. A consumer writing `SMOKE_OVERRIDES['SMOKE_MAX_TASKS']` would get a KeyError. Fix: Align the source key to match the provides contract: change the dict key from `'MAX_TASKS'` to `'SMOKE_MAX_TASKS'`. Change together: [parameters.py:SMOKE_OVERRIDES] Rename key `MAX_TASKS` to `SMOKE_MAX_TASKS` to match the provides specification..",
+      "PLAN_CRITIC [parameters.py:LABELS]: The provides contract for LABELS lists four metric entries, but the source adds two extra variant display names (`'full_harness'`, `'without_hypergraph'`). These are harmless additions but deviate from the declared interface. Fix: Either add the two variant labels to the provides contract for LABELS, or remove them from the source to match exactly. Change together: [parameters.py:LABELS] Either include `'full_harness'` and `'without_hypergraph'` keys in the provides declaration or remove them from the source dict.."
+    ]
+  }
+}

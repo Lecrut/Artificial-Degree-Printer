@@ -1,0 +1,1139 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Towards Realistic Project-Level Code Generation via Multi-Agent Collaboration and Semantic Architecture Modeling",
+   "year": "2025",
+   "key": "zhao2025realistic",
+   "approach": "The paper addresses project-level code generation — generating complete multi-file software projects from natural-language requirements (PRD, UML diagrams, architecture design documents). The authors introduce two contributions: (1) CodeProjectEval, a benchmark dataset of 18 real-world Python repositories (avg 12.7 files, 2,388.6 LOC) with check tests for iterative refinement and disjoint unit tests for final evaluation; (2) ProjectGen, a three-stage multi-agent framework. The first stage (architecture design) takes requirement documents and generates a Semantic Software Architecture Tree (SSAT) — a JSON-like tree of ModuleNode, FileNode, ClassNode, FunctionNode, and GlobalCodeNode, each with name and description attributes, encoding module responsibilities, function signatures, and dependencies. A generation agent (ArchAgent) produces the SSAT and a judge agent (JudgeA) scores it on requirement coverage, consistency, interface clarity, and dependency structure (0–10 per dimension); if the overall score is below a threshold, feedback is returned and the SSAT is refined iteratively. The second stage (skeleton generation) produces file skeletons with import statements, class/function signatures, and pass bodies from the SSAT; JudgeS first attempts compilation, then scores directory structure and interface matching. The third stage (code filling) determines file generation order via topological sort of import dependencies, then fills function bodies file by file; JudgeC runs che",
+   "evaluated_on": "Two datasets: DevBenchPython (10 Python tasks, avg 2.2 files, 276 LOC) for small-scale evaluation, and CodeProjectEval (18 Python tasks, avg 12.7 files, 2,388.6 LOC) for larger-scale evaluation. Baselines: CodeS, MetaGPT, ChatDev (all given the same PRD/UML/architecture inputs). Two backbone LLMs: DeepSeek-V3 and GPT-4o, both at temperature=0. Primary metric: number of passed unit tests (#Pass), with a LOC-weighted average. Complementary metric: SketchBLEU (repository-level structural similarity). No number of repetitions is reported; single-run results with fixed decoding parameters.",
+   "findings": [
+    {
+     "statement": "ProjectGen outperforms all baselines on both small-scale and larger-scale datasets, passing the most unit tests under both backbone models.",
+     "quote": "Under the DeepSeek-V3 setting, ProjectGen successfully passes 52 tests, substantially outperforming CodeS (25) and MetaGPT (33"
+    },
+    {
+     "statement": "All approaches struggle severely on larger-scale projects; only 5 of 18 tasks in CodeProjectEval have any passing tests across all methods combined, and 3 of those 5 are the smallest projects.",
+     "quote": "among the 18 tasks, only 5 contain any test cases successfully passed by at least one approach, while the remaining 13 tasks show no successful cases across all approaches"
+    },
+    {
+     "statement": "On larger-scale projects, the dominant failure mode shifts from implementation-level errors to import errors, indicating that LLMs cannot maintain cross-file consistency at scale.",
+     "quote": "in CodeProjectEval, the majority of errors stem from ImportError, indicating that issues arise at the very initial import stage, often before the internal logic of the code is even evaluated"
+    },
+    {
+     "statement": "SketchBLEU scores are high even for approaches that pass zero tests, suggesting that structural similarity metrics are poor proxies for functional correctness.",
+     "quote": "Even though CodeS fails to pass any test cases, it still achieves average SketchBLEU scores of 69.82 and 67.16, respectively"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "Evaluation is limited to Python projects only, which constrains generalizability of the findings to other languages or ecosystems.",
+     "quote": "all experiments are conducted on Python projects. Thus, the results obtained may not generalize to other experimental settings",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No repetitions or variance estimates are reported; all experiments use a single run with fixed decoding, making it unclear whether the reported test-pass counts are stable.",
+     "quote": "all experiments are conducted with temperature=0 and top_p=1.0",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The dataset construction may be affected by data leakage since the repositories are drawn from public GitHub projects that LLMs may have seen during pretraining.",
+     "quote": "some of the included repositories may have been studied by LLMs during pretraining",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The iterative refinement loop reports only the first error encountered per round, which severely limits correction progress on complex projects where many errors coexist.",
+     "quote": "each round of error feedback typically reports only the first encountered error",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    1,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "title": "Traceability and Accountability in Role-Specialized Multi-Agent LLM Pipelines",
+   "year": "2025",
+   "key": "barrak2025traceability",
+   "approach": "The paper studies traceability and accountability in sequential multi-agent LLM pipelines for software-related tasks, addressing the problem that errors cascade silently between pipeline stages without clear blame attribution. The method is an empirical study rather than a new framework: the authors implement a three-role Planner → Executor → Critic pipeline and evaluate eight configurations composed from three LLMs (GPT-4o, Claude Sonnet 4, Gemini 2.5 Pro) across three multiple-choice benchmarks. Each pipeline configuration is run in two modes — a simple pipeline where outputs are passed between agents without structure, and an accountable pipeline with a structured handoff protocol that records each stage's input/output and compares against ground-truth labels. The blame assignment function marks whether each downstream stage repaired a wrong upstream answer or harmed a correct one, and identifies the error origin as the earliest unrepaired mistake. The system produces a single final answer by preferring the latest stage's output (Critic > Executor > Planner). Metrics collected include accuracy, median cost per prompt (computed from per-token API pricing), and median end-to-end latency.",
+   "evaluated_on": "Three multiple-choice benchmarks: PythonIO (127 prompts, programming/algorithmic reasoning), LogiQA (283 prompts, formal logic), AGIEval (263 prompts, standardized test questions). Three proprietary LLMs: GPT-4o, Claude Sonnet 4, Gemini 2.5 Pro. Eight pipeline configurations per benchmark plus single-model baselines. Metrics: accuracy (%), median latency (seconds), median cost per prompt (USD). No mention of number of repetitions or confidence intervals; results appear to be single-run evaluations.",
+   "findings": [
+    {
+     "statement": "Adding a structured accountable handoff protocol between agents markedly improves pipeline accuracy compared to unstructured pipelines, sometimes by large margins.",
+     "quote": "The BBB configuration’s accuracy increased by 36.22 percentage points, from 61.42% to 97.64%"
+    },
+    {
+     "statement": "Unstructured pipelines can actively degrade performance below what a competent single model achieves, demonstrating anti-synergy.",
+     "quote": "the AAA (Simple) pipeline consistently underperforms, demonstrating the significant risk of ”anti-synergy” where unstructured collaboration is actively harmful"
+    },
+    {
+     "statement": "Different LLMs have clear role-specific strengths: Gemini is most reliable as Planner with lowest error rate, Claude is the most effective Executor with highest repair rate, and GPT-4o is the highest-variance Critic with the highest repair rate in that role.",
+     "quote": "Cast roles by strengths, Gemini (Planner) Claude (Executor) GPT-4o (Critic"
+    },
+    {
+     "statement": "The planner stage has the highest leverage on pipeline failure — its error rate is the strongest predictor of overall pipeline accuracy.",
+     "quote": "The Planner has the highest leverage; its error rate is the strongest predictor of pipeline failure"
+    },
+    {
+     "statement": "Accuracy-cost-latency trade-offs are task-dependent, and heterogeneous pipelines combining different models for different roles frequently lie on the Pareto frontier.",
+     "quote": "heterogeneous pipelines often the most efficient"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation relies entirely on multiple-choice questions, which greatly simplifies real-world software engineering tasks and may not generalize to open-ended code generation or document writing.",
+     "quote": "we rely on multiple-choice benchmarks (PythonIO, LogiQA, AGIEval), which simplify open-ended tasks into discrete answers",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The blame attribution methodology assumes access to ground-truth labels at runtime, which is not available in practical deployment scenarios.",
+     "quote": "blame assignment assumes access to ground-truth labels, not always available at runtime; practical deployments would require proxies",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Results are based on only three proprietary LLMs during a fixed evaluation window and may not generalize to other models or after updates.",
+     "quote": "results are based on three proprietary LLMs during a fixed evaluation window. Model updates may alter performance",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper reports no confidence intervals, error bars, or statistical significance tests, and does not state the number of repetitions per experiment, making it unclear whether the reported differences are robust.",
+     "quote": "We evaluate eight configurations of three state-of-the-art LLMs on three benchmarks and analyze where errors start, how they spread, and how they can be fixed",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Agyn: A Multi-Agent System for Team-Based Autonomous Software Engineering",
+   "year": "2026",
+   "key": "benkovich2026agyn",
+   "approach": "The paper addresses autonomous software engineering by modeling it as a team-based organizational process rather than a monolithic single-agent task. The system is built on an open-source platform called agyn that configures multi-agent teams with role-specific prompts, tools, isolated execution sandboxes, and per-role LLM configurations. Four agent roles are defined: a manager (coordination and process control via a dedicated manage tool), a researcher (issue understanding, repository exploration, and task specification), an engineer (code modification, test execution, and iterative refinement), and a reviewer (inline code review and pull request approval). Coordination is entirely mediated by the manager agent following a high-level development methodology (research, task specification, implementation, iterative review) where the number of steps is determined dynamically. Each agent operates in its own isolated execution environment with shell access and package management (Nix), and large command outputs are redirected to files when exceeding a threshold to control context growth. The system uses a GitHub-native workflow with separate accounts per agent, custom gh-pr-review tooling for inline reviews, and a test-driven execution strategy. Automation is enforced through prompt design and structural constraints (e.g., a finish tool for completion signals, a send_message tool for status without signaling completion, and automatic context summarization).",
+   "evaluated_on": "SWE-bench 500 (text-only setting), fully automated with no human intervention. Compared against single-agent baselines using GPT-5–family models: OpenHands with GPT-5 and mini-SWE-agent with GPT-5.2 (high reasoning) and GPT-5 (medium reasoning). Measure is task resolution rate (%). The paper does not report multiple runs or variance/confidence intervals.",
+   "findings": [
+    {
+     "statement": "The multi-agent team-based system achieves competitive resolution rates on SWE-bench 500, outperforming single-agent baselines that use comparable language models.",
+     "quote": "our manager-coordinated, workflow-oriented multi-agent system achieves the highest resolution rate within this subset, outperforming single-agent and pipeline-based approaches using comparable model configurations"
+    },
+    {
+     "statement": "Role-specific model allocation (larger models for reasoning-heavy roles, smaller code-specialized models for implementation) is an effective design choice for balancing quality, cost, and efficiency.",
+     "quote": "implementation-focused agents use smaller, code-specialized models such as GPT-5-Codex to efficiently perform coding and debugging tasks, while agents responsible for issue analysis, repository exploration, and task specification use larger general-purpose models"
+    },
+    {
+     "statement": "Organizational design and agent infrastructure contribute meaningfully to performance, potentially as much as improvements in underlying models.",
+     "quote": "Our results suggest that replicating team structure, methodology, and communication is a powerful paradigm for autonomous software engineering, and that future progress may depend as much on organizational design and agent infrastructure as on model improvements"
+    },
+    {
+     "statement": "Early environment failures (dependency issues, deprecated CI components) can dominate execution trajectories and prevent agents from returning to the intended fix.",
+     "quote": "agents may encounter failures unrelated to the task itself. For example, some repositories fail CI due to deprecated GitHub Actions components, producing errors"
+    },
+    {
+     "statement": "Clear communication contracts between agents are essential; without explicit completion signals, coordination stalls occur.",
+     "quote": "it was initially difficult to ensure that agents followed a consistent communication protocol. At times, the manager agent waited for actions from other agents that had already completed their work, leading to stalled execution"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation reports a single run on SWE-bench 500 without multiple repetitions, confidence intervals, or statistical significance testing, making it unclear whether the numerical differences from baselines are reliable.",
+     "quote": "On SWE-bench 500, our system resolves 72.2% of tasks in a fully automated setting",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The system is described as production-deployed, but all quantitative evaluation is on SWE-bench, a benchmark the authors acknowledge has mismatched assumptions; no production metrics (e.g., real-world issue resolution rate, cost per fix, developer satisfaction) are reported.",
+     "quote": "Benchmark resolution rates capture only a subset of factors that determine real-world effectiveness, omitting considerations such as environment robustness, dependency management, automation stability, cost, and traceability",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper allows continuation from intermediate states after infrastructure failures, which may inflate resolution rates by giving the system multiple attempts without clearly quantifying how many tasks required such resumption.",
+     "quote": "we allowed the system to continue from intermediate states when such failures occurred. This continuation was performed from persisted GitHub artifacts without modifying agent prompts, tool configurations, or intermediate outputs",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The comparison table includes only four rows, all from the same model family, and does not include the strongest existing SWE-bench systems or ablations that isolate the contribution of individual design choices (e.g., review loop vs. no review loop).",
+     "quote": "higher absolute scores have been reported by systems built on more powerful models. For example, mini-SWE-agent with Gemini 3 Pro Preview achieves 74.2% on SWE-bench 500",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Trust-Aware Multi-Agent Traceability: Confidence-Calibrated Knowledge Graphs for Consistent Software Artifact Management",
+   "year": "2026",
+   "key": "essam2026trustaware",
+   "approach": "The paper addresses coordination among multiple AI agents operating as a sequential pipeline over shared software artifacts, where upstream errors propagate downstream and create orphaned requirements, contradictory links, and compliance gaps. The core idea is to treat a shared knowledge graph (backed by Neo4j) as an active coordination surface rather than passive storage, through which agents exchange calibrated confidence scores. The knowledge graph uses a labeled property graph schema with node types (SysReq, SwReq, Comp, Test, Conflict) and directed edge types (REF_BY, IMP_BY, VER_BY, AFFECTS), each edge carrying a confidence score, justification, creating-agent identifier, and status. Five specialized agents (Requirement, Architect, Traceability, Test, Analysis) operate as an ordered pipeline, all interacting with the graph exclusively through a centralized Graph Service facade. Traceability link prediction uses a two-stage pipeline: Stage 1 retrieves candidates via cosine similarity of dense embeddings (narrowing from all pairs to top-k), and Stage 2 applies a structured LLM prompt evaluating four criteria (requirement coverage, implementation specificity, terminology alignment, absence of contradiction) to produce a binary decision, confidence score, and justification. A traceability seeding mechanism lets the Requirement Agent create initial links with derivation confidence, which the Traceability Agent later independently reassesses, producing validation confidence f",
+   "evaluated_on": "Dataset of 535 software and system artifacts from six automotive subsystems (AEB, LKA, BMS, IVI, V2X, DMS) spanning four categories: System Requirements (83), Software Requirements (128), Architectural Components (124), Test Specifications (200). Human-validated traceability matrices serve as ground truth. Four experiments: (1) link prediction accuracy against TF-IDF+Cosine, Embedding-only, and LLM-only baselines using Precision, Recall, F1, MAP; (2) conflict detection parameter ablation over 120 configurations across four datasets with 10 ground-truth conflicts; (3) consistency control ablation under four conditions across five datasets measuring graph growth and consistency metrics; (4) link creation threshold ablation over ten threshold values across five datasets measuring Precision, Recall, F1, and manual queue size. No explicit mention of number of repetitions; the abstract mentions calibration-aware metrics (Expected Calibration Error, Brier score) but the reported results do not clearly present them.",
+   "findings": [
+    {
+     "statement": "The two-stage pipeline combining embedding-based retrieval with LLM-based multi-criteria analysis substantially outperforms both lexical matching and unfiltered LLM evaluation for traceability link prediction.",
+     "quote": "the Full Pipeline achieved F1 = 0.769, substantially outperforming TF-IDF (F1 = 0.349, lexical matching only) and LLM-only (F1 = 0.669, context-window saturation"
+    },
+    {
+     "statement": "The full consistency stack controls graph inflation compared to no controls while explicitly surfacing structural inconsistencies that would otherwise remain hidden.",
+     "quote": "the full consistency stack controls graph inflation (inflation ratio 1.46 vs. 3.94 without controls) while exposing structural inconsistencies"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is confined to automotive systems within a single regulated domain, and the paper acknowledges that generalization to larger codebases and other domains remains untested.",
+     "quote": "the evaluation is limited to automotive systems (535 artifacts across 6 subsystems) within safety-critical regulatory contexts, and generalization to larger codebases",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The confidence divergence threshold is set by domain experts without empirical tuning, leaving a key parameter of the consistency protocol unjustified by the data.",
+     "quote": "The domain-expert parameter is manually set rather than empirically tuned, reflecting a deliberate preservation of human authority over semantic tolerance",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper claims to use calibration-aware metrics including Expected Calibration Error and Brier score, yet the reported experiments and tables focus on standard precision/recall/F1 and graph growth metrics without clearly presenting calibration quality results.",
+     "quote": "evaluated using calibration-aware metrics including Expected Calibration Error and Brier score",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The dataset of 535 artifacts across six subsystems is relatively small for drawing broad conclusions about multi-agent coordination, and the conflict detection experiment relies on only ten ground-truth conflicts.",
+     "quote": "across four conflict-bearing datasets (LKA, DMS, AEB, EV) with 10 logically valid conflicts validated by human review",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "SWE-smith: Scaling Data for Software Engineering Agents",
+   "year": "2025",
+   "key": "yang2025swesmith",
+   "approach": "SWE-smith addresses the problem of scaling software engineering (SWE) training data for LM agents, which existing datasets limit to small numbers of instances from few repositories with high human-labor and storage costs. The method inverts SWE-bench's approach: instead of finding real GitHub issues first and building environments for them, it first sets up an execution environment for a real Python repository (using SWE-agent to install and run tests, verifying manually, then creating a Docker image), and then synthesizes bug instances within that environment. Four bug-generation strategies are used: (1) LM Generation, where an LM is prompted to introduce errors into functions (LM Modify) or rewrite them from a header/docstring (LM Rewrite); (2) Procedural Modification, which applies random AST transformations (removing conditionals, changing operators, etc.); (3) PR Mirroring, which asks an LM to revert the changes of past pull requests; and (4) Combine Bugs, which aggregates candidates from the same file or module. Each candidate patch is validated by running the test suite and keeping only those that break previously passing tests (Fail-to-Pass tests). An LM then generates realistic GitHub issue-style problem statements from the diff, a random F2P test, and test output. For training, expert trajectories are collected by running SWE-agent with Claude 3.7 Sonnet on SWE-smith instances, and a student model (Qwen 2.5 Coder 32B) is fine-tuned via rejection sampling on trajecto",
+   "evaluated_on": "Training data: 50k task instances from 128 Python repositories (PyPI packages with >1000 GitHub stars, excluding SWE-bench repos). Evaluation: SWE-bench Lite (300 instances), SWE-bench Verified (500 instances), and SWE-bench Multilingual (300 instances across 9 languages). Baselines: closed-weight systems (GPT-4o, Claude 3.5/3.7 Sonnet with Agentless or SWE-agent, AutoCodeRover, OpenHands) and open-weight models (Llama3-SWE-RL-70B, Lingma-SWE-GPT-72B, Qwen3-235B, R2E-Gym-32B, SWE-fixer-72B, SWE-gym-32B). Metric: pass@1 resolve rate. Ablations use 7B and 32B student models with various training set sizes and strategies. No explicit mention of multiple repetitions for main results; ablations sometimes cap training points to the minimum across strategies for fairness.",
+   "findings": [
+    {
+     "statement": "Fine-tuning on SWE-smith trajectories yields a new state of the art for open-weight models on SWE-bench Verified, substantially outperforming prior open-source efforts.",
+     "quote": "The resulting LM, SWE-agent-LM-32B, achieves 40.2% (+33.4%) on SWE-bench Verified in a single attempt, without inference-time scaling. This sets a new state of the art for open-weight models"
+    },
+    {
+     "statement": "The pipeline scales to produce an order of magnitude more instances than previous work with dramatically less storage and human labor, by sharing Docker environments across tasks from the same repository.",
+     "quote": "We estimate that creating a similar quantity of task instances (50k) using SWE-bench would require 50 to 150 TBs of storage for environments, a 500x difference"
+    },
+    {
+     "statement": "Multiple bug-generation strategies produce training data of comparable quality, with PR Mirrors being most effective but procedural and LM-based approaches also competitive.",
+     "quote": "Trajectories generated from PR mirrors are empirically the most effective training data — this is expected, since they are most reflective of SWE-bench. What’s noteworthy is that trajectories from Procedural Modification and LM Rewrite instances lead to competitive models"
+    },
+    {
+     "statement": "Training on more repositories improves performance with a logarithmic relationship, and repository-specialized models can boost target-repo performance with only minor generalization loss.",
+     "quote": "we find that increasing repositories represented in the training set improves performance, as shown in Figure 5, with an approximately logarithmic relation between model performance and number of repositories"
+    },
+    {
+     "statement": "The fine-tuned model exhibits a key failure mode of repetitive action loops during localization, with over a quarter of its trajectories showing repetitive sequences of length 10 or more, which strongly correlates with failure.",
+     "quote": "More than 25% of SWE-agent-LM-32B trajectories have a repetitive sequence of at least length 10, compared to less than 4% for Claude 3.7 Sonnet"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The collection pipeline is limited to Python repositories because the AST manipulation and programmatic entity identification rely on Python-specific tooling, restricting generalizability of the approach as implemented.",
+     "quote": "First, SWE-smith’s collection pipeline is Python-centric. The mechanisms to identify programmatic objects (e.g. functions, classes) and perform transformations rely heavily on the Python specific ast library",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only supervised fine-tuning (rejection sampling) is explored as a training technique; reinforcement learning and other methods that might better exploit the data are not investigated.",
+     "quote": "We do not explore other training techniques such as reasoning capabilities elicited via reinforcement learning",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The difficulty rating model used to characterize task complexity has modest accuracy, which may affect the reliability of difficulty-based conclusions and dataset comparisons.",
+     "quote": "The model achieves 75.3% test accuracy",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation focuses on Python SWE-bench benchmarks; while a Multilingual split is introduced, the collection pipeline itself cannot generate tasks for other languages, so cross-language generalization claims rest on a thin evaluation.",
+     "quote": "To assess generalization beyond Python, we also evaluate on SWE-bench Multilingual, a new dataset introduced in this paper. SWE-Bench Multilingual consists of 300 task instances that cover 9 additional programming languages",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework",
+   "year": "2023",
+   "key": "hong2023metagpt",
+   "approach": "MetaGPT addresses the problem of cascading hallucinations and logic inconsistencies in LLM-based multi-agent systems when solving complex software engineering tasks. The core method encodes Standardized Operating Procedures (SOPs) from real software companies into prompt sequences: agents are assigned specialized roles (Product Manager, Architect, Project Manager, Engineer, QA Engineer), each with a defined profile, goal, and constraints. Upon receiving a user requirement, the Product Manager produces a structured Product Requirements Document (PRD), which the Architect converts into system design artifacts (file lists, data structures, interface definitions). The Project Manager distributes tasks; the Engineer writes code; the QA Engineer formulates test cases. Communication between agents uses structured outputs (documents, diagrams) rather than free-form dialogue, stored in a shared message pool with a publish-subscribe mechanism so each agent retrieves only role-relevant information. After initial code generation, an executable feedback mechanism runs the code and unit tests iteratively: if tests fail, the Engineer debugs using historical execution memory and retries up to three times. All agents follow a ReAct-style reasoning-action loop.",
+   "evaluated_on": "Three benchmarks: HumanEval (164 handwritten programming tasks), MBPP (427 Python tasks), and a self-generated SoftwareDev dataset of 70 tasks (7 representative tasks used for detailed comparison). Compared against domain-specific code LLMs (AlphaCode, Incoder, CodeGeeX, CodeGen, CodeX, CodeT), general LLMs (PaLM, GPT-4), and multi-agent frameworks (AutoGPT, LangChain with REPL, AgentVerse, ChatDev). Metrics include Pass@k for code generation, and for SoftwareDev: executability (1–4 scale), running time, token usage, code statistics, productivity (tokens per line), and human revision cost. No mention of multiple runs or confidence intervals for most results; the seven SoftwareDev tasks were randomly selected from 70.",
+   "findings": [
+    {
+     "statement": "MetaGPT achieves state-of-the-art Pass@1 on both public code generation benchmarks when paired with GPT-4.",
+     "quote": "It achieves 85.9% and 87.7% in these two public benchmarks"
+    },
+    {
+     "statement": "The executable feedback mechanism substantially improves code quality, yielding a measurable absolute gain in pass rate and reducing the cost of human corrections.",
+     "quote": "adding executable feedback into MetaGPT leads to a significant improvement of 4.2% and 5.4% in Pass @1 on HumanEval and MBPP, respectively"
+    },
+    {
+     "statement": "MetaGPT outperforms ChatDev on the more complex SoftwareDev benchmark in nearly all measured dimensions, including executability, token efficiency, and human revision cost.",
+     "quote": "MetaGPT achieves a score of 3.75, which is very close to 4 (flawless). Besides, it takes less time (503 seconds), clearly less than ChatDev"
+    },
+    {
+     "statement": "Ablation studies confirm that adding specialized roles beyond a single Engineer consistently improves both executability and reduces human revision cost.",
+     "quote": "the addition of roles different from just the Engineer consistently improves both revisions and executability"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The SoftwareDev benchmark is self-generated and only seven of the seventy tasks were used for the main comparison, making the reported figures potentially unrepresentative of overall performance.",
+     "quote": "In the comparisons, we randomly select seven representative tasks for evaluation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The system is limited to a fixed sequential software-development workflow and does not address generation of documentation, scientific writing, or non-software artifacts, which constrains its generality as a meta-programming framework.",
+     "quote": "we follow SOP in software development, which enables all agents to work in a sequential manner",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The comparison with ChatDev is the only multi-agent baseline evaluated on SoftwareDev, and only seven tasks were tested, leaving open whether the advantage holds across diverse software complexity levels and against a broader set of frameworks.",
+     "quote": "With the SoftwareDev benchmark, we provide a comprehensive comparison between MetaGPT, AutoGPT , LangChain with Python Read-Eval-Print Loop (REPL) tool, AgentVerse , and ChatDev",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The executable feedback mechanism is limited to at most three retries and only checks unit test outcomes, which may not catch deeper design or architectural errors in larger projects.",
+     "quote": "This iterative testing process continues until the test is passed or a maximum of 3 retries is reached",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "title": "Advances and Frontiers of LLM-based Issue Resolution in Software Engineering: A Comprehensive Survey",
+   "year": "2026",
+   "key": "li2026advances",
+   "approach": "This paper is a systematic survey of LLM-based issue resolution in software engineering, a task where a model must navigate a real codebase and produce a patch that resolves a reported issue, validated by tests. The task is formally defined as an instance (D, C, T) — an issue description, a codebase, and tests — and evaluation checks whether applying the generated patch passes those tests. The survey organizes the field along three dimensions: Data (evaluation benchmarks like SWE-bench and training datasets including static, interactive environment, and trajectory data), Methods (training-free frameworks such as single-agent, multi-agent, workflow-based, and training-based approaches using SFT or RL), and Analysis (data quality issues and agent behavioral pathologies). For training-free methods, it categorizes approaches into frameworks (single-agent with tool-based interaction, multi-agent with task graphs or debate structures, and fixed-workflow pipelines), plug-and-play tool modules (bug reproduction, fault localization, code search, patch generation, patch validation, test generation), memory modules (episodic and semantic stores, experience abstraction), and inference-time scaling (MCTS, parallel state machines, memory-driven search). For training-based methods, it reviews SFT approaches (data scaling, curriculum learning, rejection sampling) and RL approaches (GRPO/PPO/DPO algorithms, outcome and process reward design, scaffolds like OpenHands). The survey also covers a",
+   "evaluated_on": "This is a survey paper, not an empirical study; it synthesizes 175 publicly available papers and online resources collected through citation tracking of SWE-bench and snowballing. It provides statistical overview tables (Tables 1, 3, 4, 5) aggregating dataset sizes, model sizes, resolution rates reported by individual works on benchmarks like SWE-bench, SWE-bench Verified, and Multi-SWE-bench. No new experiments or original comparisons are conducted by the survey authors themselves. The number of repetitions per cited result is not standardized across the surveyed works.",
+   "findings": [
+    {
+     "statement": "The field of LLM-based issue resolution has rapidly progressed from basic function-level code generation to repository-level engineering, with SWE-bench catalyzing research on autonomous coding agents that navigate and modify real codebases.",
+     "quote": "By revealing the difficulty of repository-level engineering, SWE-bench catalyzed a research frontier focused on navigating and modifying environments"
+    },
+    {
+     "statement": "Training-free methods are structured into three complementary categories — frameworks, tool modules, and inference-time scaling — each addressing different aspects of the resolution pipeline from localization through patch validation.",
+     "quote": "we classify these methods into three categories based on the underlying framework: (1) Frameworks, encompassing high-level architectures like single-agent, multi-agent, and fixed-workflow designs"
+    },
+    {
+     "statement": "Current evaluation relies almost exclusively on binary resolve rates and neglects efficiency metrics such as API costs and inference time, creating a biased picture of system performance.",
+     "quote": "Current evaluations of issue resolution methods mainly focus on effectiveness metrics such as resolve rates while overlooking efficiency metrics like API costs and inference time"
+    },
+    {
+     "statement": "The scope of existing research is predominantly limited to implementation and integration phases of the software development lifecycle, leaving broader stages such as requirements analysis and architectural design unaddressed.",
+     "quote": "existing research predominantly focuses on the implementation and integration phases of the Software Development Life Cycle (SDLC), it often fails to address the comprehensive needs of the broader software engineering field"
+    },
+    {
+     "statement": "Benchmark reliability is threatened by data leakage, solution contamination, and invalid test instances, necessitating automated curation and decontamination protocols.",
+     "quote": "Models may inadvertently memorize solutions due to unclear training cutoff dates , while the benchmarks themselves frequently suffer from invalid instances"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The survey prioritizes breadth over depth and provides only high-level summaries of methods, which limits the actionable detail a reader can extract for building specific systems.",
+     "quote": "we prioritize high-level summaries over exhaustive details due to space constraints",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The search methodology relies on citation tracking and snowballing from SWE-bench, which may miss relevant work in adjacent fields or early-stage contributions that do not yet cite the benchmark.",
+     "quote": "Our search methodology relied on citation tracking (e.g., of SWE-bench) and snowballing; while thorough, this may overlook niche or nascent works",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The survey does not provide a quantitative meta-analysis or aggregation across the surveyed methods, instead presenting each work's self-reported numbers in separate tables without normalized comparison under identical conditions.",
+     "quote": "The observable parts of the instance, D and C , are available during the resolving process, which contains supplementary information on the corresponding environment E that can be explored",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "A Specification-Driven Framework for AI-Assisted Legacy Software Modernization: Understand, Modernize, Validate",
+   "year": "2026",
+   "key": "dovdon2026specificatio",
+   "approach": "The paper addresses the problem of AI-assisted modernization of undocumented legacy software, where business rules must first be recovered before code can be generated. It proposes a specification-driven framework organized around three pillars executed in sequence. Pillar 1 (Understand) uses AI extraction agents to process legacy code one work unit at a time, producing evidence-linked records of behavior, rules, data, and interactions, merged into an as-is functional specification; a validator script checks structure and evidence links mechanically. Pillar 2 (Modernize) establishes a target architecture, a constitution that ranks requirement sources and defines a defect policy, then uses a specification-driven toolchain to produce a plan of milestones, each with tasks, test projects, gates, and evidence files; orchestrated AI agents generate code module by module in dependency order, from a dependency-free core to UI and packaging. Pillar 3 (Validate) converts acceptance criteria and comparison tolerances into automated tests; each gate requires that commands exit cleanly, no test fails, and architecture checks pass, with a bounded repair loop (three retries) before escalation to a human. Archived legacy outputs serve as a two-stage test oracle: a guiding set during generation and a held-out unseen set for final validation after the application is complete. The entire workflow is implemented as an agent harness—an outer harness providing custom agents, skills, prompts, valid",
+   "evaluated_on": "A single industrial VB6 sizing tool used by a machinery manufacturer, rebuilt as a .NET 10/WPF application. Testing involved unit tests, golden and parity cases against legacy outputs, architecture tests, and a release test on 19 unseen legacy cases. No quantitative comparison with alternative modernization methods or baseline tools is reported. Measures include test pass rates, agreement with archived outputs, and customer acceptance. Effort was not systematically measured. Only one repetition of the case study.",
+   "findings": [
+    {
+     "statement": "The calculation core of the modernized application reproduced every archived stage temperature across all unseen legacy test cases, confirming that the specification-driven approach preserved the core numerical behavior.",
+     "quote": "The calculation core reproduced every archived stage temperature. That also confirms an earlier inference: the code leaves the simulation resolution implicit"
+    },
+    {
+     "statement": "Milestone gates successfully contained rework: a late reporting deficiency was resolved without touching the already-verified domain core, demonstrating that incremental verification isolates failures.",
+     "quote": "Milestone gates keep a failure inside the module that caused it; in our case they confined the late reporting rework to its own milestones and left the domain core untouched"
+    },
+    {
+     "statement": "The two-stage oracle strategy (guiding set during generation, held-out set for final validation) worked as intended, though inference of reference data from limited outputs caused several gaps that only the unseen cases exposed.",
+     "quote": "most had one cause, namely that we had inferred reference data from the values that happened to occur in the ten reports"
+    },
+    {
+     "statement": "Mutation analysis revealed that the development test suite was weaker than its pass rate suggested, missing regressions that the release tests caught, indicating a gap between green gates and true correctness.",
+     "quote": "it missed a return to the inferred capacities and a reversal of the lay-off fix, which only the release tests caught"
+    },
+    {
+     "statement": "The framework shifted human effort from coding to guiding agents, assessing results, correcting anomalies, and verification, rather than reducing total effort proportionally.",
+     "quote": "a significant part of the effort shifts to guiding the agents, assessing generated results, correcting anomalies, and performing verification and validation"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation rests on a single case study with one team and one customer, making generalization of the framework's effectiveness beyond this specific legacy application and domain uncertain.",
+     "quote": "No domain expert reviewed the method, effort was not measured, and this is one tool, one team and one customer",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The unseen validation set is correlated because several cases share a quotation, weakening the independence of the held-out check from the guiding set.",
+     "quote": "The unseen cases are correlated, since several share a quotation; the oracle is rounded to the printed precision",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No quantitative comparison with alternative modernization approaches or baseline tools is provided, so the reported advantages of the framework cannot be measured against simpler or different strategies.",
+     "quote": "AI token expenditure was approximately EUR 1,500. The goal was to establish a way of working in which AI enables the development of more advanced software",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The alpha test was conducted before the release test on unseen cases (the reverse of the framework's prescribed order), meaning the customer's trial build contained errors the framework was designed to catch earlier.",
+     "quote": "in this case time pressure reversed that order. The customer then used a trial version end to end and returned 14 must-have findings",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Multi-Docker-Eval: A `Shovel of the Gold Rush' Benchmark on Automatic Environment Building for Software Engineering",
+   "year": "2025",
+   "key": "fu2025multidockere",
+   "approach": "The paper addresses automated environment configuration for repository-level software engineering tasks—given a source repository, a problem description, and a reference patch, the goal is to produce a Docker container with all dependencies installed and a test function that fails on unpatched code but passes after patching. The benchmark itself is not a new agent but an evaluation framework: it collects 334 issues from 40 real-world GitHub repositories spanning 9 programming languages, splits them into Easy and Hard by whether a simple pip/npm install suffices, and defines outcome metrics (Fail-to-Pass rate, commit rate) and process metrics (tokens, wall time, CPU, memory, image size). Two agent frameworks are evaluated: SWE-Builder, a multi-agent system with four specialized agents (exploration, Dockerfile writing, dependency installation, test generation) connected by a built-in repair loop and a memory pool of validated environments; and RepoLaunch, a single-agent system that issues raw bash commands sequentially inside a container without automatic retry or reuse. Ten LLMs (7 open-source, 3 closed-source) are tested across both frameworks, with three repeated experiments per configuration. The benchmark verifies correctness by running the generated test against both unpatched and patched code, ensuring the test actually distinguishes the two states rather than merely checking setup success.",
+   "evaluated_on": "334 issues from 40 real-world GitHub repositories across 9 languages (Python, JavaScript, Java, C, C++, Go, Ruby, Rust, PHP); two agent frameworks (SWE-Builder, RepoLaunch) compared across 10 LLMs; measures Fail-to-Pass rate (F2P), commit rate, token consumption, wall time, CPU seconds, max RSS, and Docker image size; three repeated experiments per model-framework combination.",
+   "findings": [
+    {
+     "statement": "Current LLM agents achieve a low overall success rate on automated environment configuration, with the best models reaching under forty percent fail-to-pass rate, confirming that the task remains challenging.",
+     "quote": "the primary metric, Fail-to-Pass Rate (F2P), ranges from 17% to 38% across models, indicating that fewer than half of repositories are successfully configured"
+    },
+    {
+     "statement": "Docker build failures are the dominant failure mode, indicating that dependency resolution and environment construction, rather than test generation, is the primary bottleneck.",
+     "quote": "Docker build errors dominate (avg. 36.09%), indicating that environment construction is the most failure-prone step"
+    },
+    {
+     "statement": "Multi-agent architectures with repair loops and memory reuse significantly outperform single-agent sequential approaches in both success rate and resource predictability.",
+     "quote": "framework architecture critically shapes automation reliability. Multi-agent collaboration with repair loops, as in SWE-Builder, supports higher success rates"
+    },
+    {
+     "statement": "Languages with standardized build systems and mature package managers are handled much better than those with complex system-level dependencies or fragmented testing ecosystems.",
+     "quote": "Go performs best (Commit 64.25%, F2P 54.50%), reflecting its reproducible module system and minimal system-level dependencies"
+    },
+    {
+     "statement": "Open-source models can match or exceed closed-source models in effectiveness while using substantially fewer tokens, and model size or reasoning length does not predict success.",
+     "quote": "Open-source models like DeepSeek-v3.1 and Kimi-K2-0905 match or exceed larger closed-source models with lower token costs"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The benchmark evaluates only environment construction and test validity, not the downstream task of actually fixing the bug or generating the patch, so it does not measure end-to-end software engineering automation.",
+     "quote": "The model must then produce two outputs: a test function T( ) that fails on the original code R but passes on the patched version R P^ * , and a runnable Docker environment to execute this test",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The repository selection criteria filter for small-to-medium projects, which may not represent the complexity of large-scale industrial codebases that demand more sophisticated configuration strategies.",
+     "quote": "we selected those meeting: (i) 1000 stars 1500 (ii) forks 20 (iii) contributors 10 (iv) repository size 100 MB",
+     "said_by": "reader"
+    },
+    {
+     "statement": "LLM agents show unreliable self-assessment—commit rates consistently exceed actual success rates—yet the paper does not propose or evaluate any mechanism to improve this calibration, which is critical for any automated pipeline.",
+     "quote": "Claude-Sonnet-4 commits 47.41% of runs but achieves only 35.53% F2P, and Qwen3-235B-A22B shows similar overconfidence",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Thinking-enhanced models improve test script quality but paradoxically increase Docker build failures, suggesting that chain-of-thought reasoning does not transfer to system-level dependency resolution, yet the paper offers no explanation of why this gap exists.",
+     "quote": "Thinking-enhanced\" models (e.g., DeepSeek-R1, GPT-5-Mini, Kimi-K2-thinking) exemplify this—they produce better scripts but suffer more Docker failures",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Benchmarking AI Models in Software Engineering: A Review, Search Tool, and Unified Approach for Elevating Benchmark Quality",
+   "year": "2025",
+   "key": "koohestani2025benchmarking",
+   "approach": "The paper addresses three interconnected problems in AI4SE benchmarking: fragmentation, discoverability, and quality flaws. First, the authors conduct a systematic review of 247 studies from 2014 to 2025, identifying and categorizing 273 benchmarks using a 14-point metadata schema (objectives, categories, language, tasks, test coverage, scale, maintenance, etc.) through structured searches on Google Scholar, Semantic Scholar, and PapersWithCode, followed by snowballing. From these findings, they build BenchScout, a semantic search tool that embeds benchmark metadata using OpenAI's text-embedding-3-small model, clusters via HDBSCAN with UMAP dimensionality reduction, and provides GPT-based cluster labeling with an interactive 2D visualization interface supporting fuzzy search, citation graphs, and multi-field filtering. Third, they propose BenchFrame, a peer-review-oriented methodology for improving benchmark quality, consisting of four phases: (1) full code review producing standardized observations of flaws, (2) systematic modifications addressing each observation, (3) independent peer review of changes, and (4) experimental evaluation. Applied to HumanEval, this yields HumanEvalNext with corrected canonical solutions, added type annotations, expanded test suites with edge cases and boundary analysis, and improved descriptions. The authors also develop an agentic pipeline (three phases: text improvement, code improvement, test improvement, plus validation loop) using o3-mini",
+   "evaluated_on": "HumanEval (164 problems), HumanEvalPlus, and HumanEvalNext (all 164 problems) for the main evaluation; MBPP (100 problems selected from 500 samples) for generalizability testing. BenchScout user study: 22 participants (9 industry, 13 academia) with 11 five-point Likert questions and 3 open questions. Benchmark improvement evaluation: 10 open-source code models (stable-code-3b, CodeLlama-13b, CodeGemma-7b, starchat2-15b, Artigenz-Coder-DS-6.7B, Magicoder-S-DS-6.7B, starcoder2-15b, deepseek-coder-6.7b, CodeQwen1.5-7B, Nxcode-CQ-7B-orpo). Primary metric: pass@1. Single run per model per benchmark on NVIDIA A100 80GB; no repeated runs or confidence intervals reported for model evaluation. Agentic pipeline: two independent reviewers, paired evaluation with five-point ordinal scale, one-sided t-tests and Wilcoxon signed-rank tests for noninferiority.",
+   "findings": [
+    {
+     "statement": "The systematic review identifies 273 AI4SE benchmarks from 247 studies and reveals that code generation dominates at roughly one third of all benchmarks, with widespread issues of poor maintenance, language specificity, and lack of peer review across the ecosystem.",
+     "quote": "We identified 273 benchmarks in total, with 71 published in 2024 alone. Using an exponential projection, we estimate that this number will reach 109 for the year 2025"
+    },
+    {
+     "statement": "Applying the BenchFrame methodology to produce HumanEvalNext results in a substantial decrease in measured model performance, revealing that the original HumanEval benchmark overestimates model capabilities due to its flaws.",
+     "quote": "Upon conducting the experiments outlined in subsection V-B, a key observation is an average decrease of 31.22% and a median decrease of 26.02%"
+    },
+    {
+     "statement": "The agentic pipeline that automates BenchFrame is statistically noninferior to the human-driven improvement process, demonstrating feasibility of automated benchmark refinement.",
+     "quote": "These results indicate that the agentic pipeline is noninferior to the human-improved process—indeed, with mean and median ratings above zero, the agentic output was often preferred"
+    },
+    {
+     "statement": "Model rankings change significantly between HumanEval and HumanEvalNext, suggesting that some models benefited from data contamination or benchmark flaws rather than demonstrating genuine coding capability.",
+     "quote": "NTQAI’s Nxcode-CQ-7B-orpo falls from an impressive 87.23% pass@1 in HumanEval to 51.22% in HumanEvalNext, and Qwen’s CodeQwen1.5-7B plummets from 87.2% to 10.98%"
+    },
+    {
+     "statement": "BenchFrame generalizes beyond HumanEval: applying it to MBPP (MBPPNext) produces a comparable performance decline across the same set of models.",
+     "quote": "We observe a comparable decline in performance similar to that noted for HumanEval, specifically, an average decrease of 13.4 percentage points across the methods evaluated"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The model evaluation uses only 10 open-source models of relatively small scale (3B–15B parameters) and excludes the largest proprietary models (GPT-4, Gemini), limiting the generalizability of the findings about benchmark quality impacts.",
+     "quote": "Although evaluating ten LLMs provides valuable insight, it remains unclear how larger, top-performing models behind paywalls, such as GPT and Gemini, would perform",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The BenchFrame methodology requires substantial manual effort in its original form (over 100 hours for creation plus 16 for peer review), and the agentic pipeline validation uses only two reviewers with a small sample, weakening the noninferiority claim.",
+     "quote": "While the initial creation of the benchmark took over 100 hours, the independent peer-review process required an additional 16 hours",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The MBPP generalizability test covers only 100 problems from a pool of 500, which is a fraction of the full benchmark and may not represent its full diversity of task types and difficulty levels.",
+     "quote": "we apply BenchFrame to 100 problems selected from a pool of 500 MBPP test samples",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper acknowledges that HumanEvalNext itself could suffer from data contamination over time, meaning the approach of refining static benchmarks has inherent limits that are not fully resolved.",
+     "quote": "Although this study, specifically in RQ1, highlights the issue of data leakage in current benchmarks, it remains true that HumanEvalNext would also be affected by this issue",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    1,
+    8,
+    9
+   ]
+  },
+  {
+   "title": "Context Engineering for Multi-Agent LLM Code Assistants Using Elicit, NotebookLM, ChatGPT, and Claude Code",
+   "year": "2025",
+   "key": "haseeb2025context",
+   "approach": "The paper addresses the problem of LLM code assistants failing on complex, multi-file, repository-level tasks due to limited context windows and knowledge gaps. The method is a four-stage context engineering pipeline: (1) an Intent Translator using GPT-5 reformulates a natural-language user request into a structured, step-by-step task specification; (2) Elicit performs semantic literature/document retrieval over academic papers and guides relevant to the task, fetching the top 3–5 results; (3) NotebookLM synthesizes the retrieved documents into concise summaries and answers follow-up questions, distilling them into bullet-point knowledge for coding agents; (4) a Claude Code multi-agent system operates via a hub-and-spoke (centralized orchestrator-worker) pattern, where an orchestrator delegates steps from the plan to specialized sub-agents (planner, frontend-specialist, backend-architect, code-reviewer, devops-engineer), each with an isolated context window. A vector database (ChromaDB/Zilliz with tree-sitter AST chunking) provides repository-level semantic code retrieval in parallel with external knowledge gathering. After code generation, test execution feedback loops back to responsible agents for correction, and a reviewer agent performs a final quality pass on the diff.",
+   "evaluated_on": "A single real-world Next.js/TypeScript web application (RainMakerz, ~180K lines of code) using 5 non-trivial development tasks (feature additions and bug fixes). The baseline is a single-agent Claude with only CLAUDE.md context and direct user prompts. Success is measured qualitatively by passing all tests and meeting acceptance criteria; no standard benchmark (e.g., SWE-Bench) is used for the authors' own system. No number of repetitions is reported. The paper compares against reported numbers from CodePlan, MASAI, HyperAgent, DARS, and AllianceCoder but does not re-run those baselines.",
+   "findings": [
+    {
+     "statement": "The multi-agent context-engineered system achieved a higher single-shot success rate than a single-agent baseline on the five tasks evaluated.",
+     "quote": "Out of 5 tasks attempted (including feature additions and bug fixes of varying complexity), our system achieved a successful outcome (defined by passing all tests and meeting the acceptance criteria) on 4 tasks (80%) without any human corrections"
+    },
+    {
+     "statement": "The multi-agent system was less prone to hallucinating non-existent functions or APIs because semantic code retrieval provided real definitions from the repository.",
+     "quote": "Every function or class used by the generated code existed in the repository, which we attribute to the semantic code retrieval providing real definitions to the agents"
+    },
+    {
+     "statement": "The intent translation and knowledge synthesis steps improved task decomposition and guided correct implementation of domain-specific concepts not already in the codebase.",
+     "quote": "Having a clarified spec up front led to more relevant searches and a more coherent plan"
+    },
+    {
+     "statement": "The multi-agent approach consumed significantly more tokens per task than the single-agent baseline, though the authors argue the trade-off is justified by autonomy.",
+     "quote": "the multi-agent method used about 3–5× more tokens on successful tasks"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is extremely small (five tasks on a single codebase), making any generalizable claim about success rates or improvements unsubstantiated.",
+     "quote": "While this is a small sample, it aligns with the qualitative improvements noted in prior multi-agent studies",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The system's orchestrator logic is rigid and cannot handle dynamic re-planning when the initial plan proves flawed or requirements change mid-execution.",
+     "quote": "If an unexpected situation arises (e.g., the plan is flawed or a new requirement emerges mid-way), the system is not yet equipped to dynamically re-plan from scratch",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Comparisons to prior frameworks like CodePlan, MASAI, HyperAgent, and DARS are based on their reported numbers on different benchmarks rather than head-to-head evaluation on the same tasks, so the claimed state-of-the-art positioning is not rigorously established.",
+     "quote": "matching or exceeding the performance reported for frameworks like CodePlan and DARS on similar tasks",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The system's reliability depends heavily on the existence of a comprehensive test suite, and the authors acknowledge that sparse tests could lead to incorrect completion judgments.",
+     "quote": "If tests are sparse, the system might incorrectly judge a task as complete",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "From Runnable to Shippable: Multi-Agent Test-Driven Development for Generating Full-Stack Web Applications from Requirements",
+   "year": "2026",
+   "key": "wan2026runnable",
+   "approach": "The paper addresses the gap between generating a runnable web application and a shippable one whose functionality satisfies the original requirements, focusing on full-stack web apps generated by coding agents from natural-language specifications. The authors present TDDev, a system that automates closed-loop test-driven development through three stages: (1) Acceptance Test Generation — an LLM derives structured, browser-executable test cases (feature description, ordered interaction steps, expected outcome) from high-level requirements, presented for user review before development; (2) Interactive Validation — the generated app is deployed locally and exercised via Playwright by a lightweight LLM-backed testing agent that observes the accessibility tree at each step and either generates the next Playwright action or returns a Pass/Fail/Partial verdict, accumulating a trajectory; (3) Failure Translation — non-passing trajectories are summarized into structured repair reports (what was attempted, where it failed, what was observed) that are fed back to the coding agent. These three stages are composed into four TDD implementations varying in enforcement level: Incremental (one feature at a time with regression baseline), Whole-Project (entire app at once, then full-suite repair loop), Agentic (agent given tools and workflow instructions but no enforced loop), and Vanilla (no TDD tools, single generation). The feedback loop is capped at K=5 rounds. Two coding agents are used — ",
+   "evaluated_on": "20 web applications randomly sampled (seed=42) from WebGen-Bench (101 tasks total with human-validated functional requirements). Five agent/model combinations (minimal agent × 3 backbones, Qwen3.5+Sonnet hybrid, OpenCode+MiniMax) evaluated under four protocol conditions. Comparisons use paired one-sided Wilcoxon signed-rank tests with 10,000-resample bootstrap CIs. Metrics: oracle accuracy (scoring Pass/Fail/Partial from human-authored tests via a fixed independent oracle model — Claude Sonnet 4.6), test-generation coverage (semantic matching against ground-truth criteria), testing-agent accuracy (on 40 fixture evaluations from 10 micro-apps × 2 variants × 2 test cases), and cost efficiency (accuracy gain per million additional tokens). Module reliability (RQ1) evaluated on all 101 WebGen-Bench apps for test generation and 40 fixture evaluations for the testing agent. Effectiveness (RQ2–3) evaluated on the 20-sample subset. A user study with three professional developers compared TDDev against Bolt.diy. The paper does not report multiple independent repetitions of the full factorial experiment; each configuration appears run once per application.",
+   "findings": [
+    {
+     "statement": "TDD substantially improves full-stack web application generation accuracy with sufficiently capable backbone models, yielding gains of 15–24 percentage points over vanilla generation.",
+     "quote": "With sufficiently capable backbones, TDD improves accuracy by 15.5–23.7 percentage points and remains effective across both minimal and full-featured coding agents"
+    },
+    {
+     "statement": "Feedback reliability is the primary bottleneck for TDD effectiveness: when a weaker model generates unreliable test feedback, replacing only the tester with a stronger model restores positive gains, isolating feedback quality as the limiting factor.",
+     "quote": "Replacing only Qwen3.5’s test-feedback model with Sonnet restores positive gains across all three strategies"
+    },
+    {
+     "statement": "The testing agent achieves zero false negatives on broken applications (100% defect detection), exhibiting only false positives, which is a safe failure mode for the TDD feedback loop.",
+     "quote": "No false negatives occur: the agent never passes a broken application"
+    },
+    {
+     "statement": "The preferred TDD implementation depends on model capability: Incremental TDD suits weaker models with bounded control, while Agentic TDD achieves the largest gains with top-tier models, and Whole-Project TDD offers the best cost efficiency.",
+     "quote": "The preferred implementation therefore shifts from bounded incremental control toward autonomous orchestration as model capability increases"
+    },
+    {
+     "statement": "TDDev eliminates all post-setup human intervention during development, shifting the developer's role from continuous diagnosis and prompt engineering to initial requirement specification and test review.",
+     "quote": "TDDev eliminates post-setup intervention. With Bolt.diy, participants spent an average of 4.7 minutes on manual input across a 15.2-minute session"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is limited to 20 applications sampled from a single benchmark focused on web applications, which may not generalize to other software domains or more diverse task distributions.",
+     "quote": "Our results may not generalize to other models, agent architectures, or application domains. We mitigate this threat by evaluating multiple backbones and coding agents on 20 diverse full-stack applications",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The 20-application sample size limits statistical power and may underrepresent rare task characteristics, as the authors acknowledge.",
+     "quote": "The 20-application sample may underrepresent rare task characteristics and limits statistical power",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The user study with three professional developers is too small to draw reliable conclusions about developer perception or practical value, and lacks blinding or counterbalancing controls beyond a simple within-subject comparison.",
+     "quote": "we conducted a user study with three professional developers (two research staff each with at least two prior web application projects, and one front-end developer from a startup",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The scope is restricted to full-stack web applications validated through browser interactions; the system does not address non-UI code quality, algorithmic correctness, database integrity, or the broader task of generating complete degree projects with documentation and thesis text.",
+     "quote": "Web applications must be evaluated in a browser. Scripted tools such as Playwright and Selenium provide precise, reliable interactions, but they assume the app implementation is known in advance",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "InfCode: Adversarial Iterative Refinement of Tests and Patches for Reliable Software Issue Resolution",
+   "year": "2025",
+   "key": "li2025infcode",
+   "approach": "InfCode addresses automated repository-level software issue resolution — given a reported bug and a codebase, diagnosing the root cause and producing a correct code modification. The framework operates in two stages within a Docker container. Stage 1 (Patch Generation) introduces a dual-agent adversarial loop: a Test Patch Generator creates or strengthens test cases based on the issue description to expose faulty behavior, and a Code Patch Generator produces or refines code patches to pass those tests. When the code patch passes the current tests, the Test Generator re-analyzes the issue and adds stronger test cases; this iterative adversarial interaction drives both tests and patches toward higher quality. A hard cap on iterations and early termination (when tests cannot be further strengthened) prevent unbounded loops. Stage 2 (Patch Selection) employs a Selector agent that evaluates all candidate patches and their associated tests within the containerized environment, filtering overfitted or unstable solutions and selecting the most reliable final patch based on functional correctness, test coverage, and execution success. The tool suite inside the container comprises five components: Bash Tool (shell commands), Editor (fine-grained file editing), Searcher (ripgrep-based code search), Submitter (git diff extraction), and Executor (container interface). The framework is model-agnostic, evaluated with DeepSeek-V3 and Claude 4.5 Sonnet as backbone LLMs.",
+   "evaluated_on": "SWE-bench Lite (300 problems) using DeepSeek-V3, and SWE-bench Verified (500 problems) using Claude 4.5 Sonnet. Compared against agent-based baselines (SWE-agent, OpenHands, AutoCodeRover, Moatless Tools, KGCompass, SpecRover) and pipeline-based baselines (Agentless, SWE-Search, GPT-4o direct), using reported numbers from respective papers or leaderboards. Metrics: solved rate (% and count) and average cost per problem in USD. Evaluation uses the official SWE-bench CLI, excluding test files from patch diffs. Ablation studies remove Adversarial Iteration and Selection modules on SWE-bench Lite with DeepSeek-V3. No mention of multiple repetitions for variance or statistical significance.",
+   "findings": [
+    {
+     "statement": "InfCode achieves the highest solved rate among all compared methods on SWE-bench Lite when using a cost-efficient backbone model, outperforming both agent-based and pipeline-based baselines.",
+     "quote": "among the 300 problems in the SWE-Bench Lite dataset, InfCode with Deepseek-V3 as the backbone model successfully solves 118 problems"
+    },
+    {
+     "statement": "On SWE-bench Verified with a stronger model, InfCode attains the top position on the leaderboard, establishing a new state of the art.",
+     "quote": "we report the performance of InfCode on Claude 4.5 Sonnet, along with the performance of the top five methods"
+    },
+    {
+     "statement": "Both the adversarial iteration and the selection modules contribute to performance, with the selection module making the larger individual contribution.",
+     "quote": "both modules contribute to the performance of InfCode, with the removal of either module leading to a decrease in performance"
+    },
+    {
+     "statement": "Tool failure rates remain low overall, with Bash Tool exhibiting the highest failure rate primarily due to environment unfamiliarity.",
+     "quote": "Overall, the failure rates across tools remain low, which demonstrates the robustness of InfCode"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The adversarial test generator can produce test patches that deviate from the actual issue description, misleading the code patch generator — a fundamental risk of the adversarial design.",
+     "quote": "the Test Generator sometimes creates specialized tests that deviate from the issue description in order to induce failures, which in turn misleads the Code Generator",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The evaluation reports only a single solved-rate number without confidence intervals, multiple runs, or variance measures, making it unclear whether differences from baselines are statistically robust.",
+     "quote": "We reported the solved rate, the number of problems solved, and the average cost per problem",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Baseline results on SWE-bench Lite are taken from external papers or leaderboards rather than being re-evaluated under identical conditions, so differences in tooling, prompting, or model versions may confound comparisons.",
+     "quote": "The solved rate and cost data were obtained from their respective papers/reports or the SWE-bench Lite leaderboard",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The SWE-bench Verified evaluation uses a different model (Claude 4.5 Sonnet) from the SWE-bench Lite evaluation (DeepSeek-V3), so the contribution of the framework versus the backbone model cannot be cleanly separated across the two benchmark results.",
+     "quote": "to assess the absolute performance of our method, we evaluated it on the SWE-bench Verified subset and the highly capable model Claude 4.5 Sonnet",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    2
+   ]
+  },
+  {
+   "title": "ArchBench: Benchmarking Generative-AI for Software Architecture Tasks",
+   "year": "2026",
+   "key": "adnan2026archbench",
+   "approach": "ArchBench addresses the problem of evaluating LLM capabilities on software architecture tasks, which the authors note lack standardized benchmarks compared to implementation-focused ones. The platform consists of a Python CLI tool implementing a three-stage pipeline: dataset download, LLM inference with full trajectory logging, and automated evaluation with task-specific metrics. Each task is a self-contained plugin module providing its own dataset loader, prompt templates, response parser, and metric definitions, allowing community contribution without modifying the core framework. The inference stage assembles prompts from templates, dispatches them to LLM providers via a uniform interface, and parses raw responses into structured predictions while logging prompts, responses, token usage, and latency. The evaluation stage validates predictions, computes metrics (NLP similarity metrics like ROUGE and BLEU, set-based precision/recall/F1, code-level metrics like CodeBLEU and test pass rates, or LLM-as-judge), and generates standardized reports. A React web application provides a public leaderboard with sortable tables of model performance, links to source publications, and sub-view toggles. Five tasks are currently supported: ADR Generation, Architectural Component Generation, Dynamic Service Generation, Traceability Link Recovery, and Microservice Generation. Results are submitted via pull requests to the leaderboard repository, following a community-vetted model similar to S",
+   "evaluated_on": "The platform hosts five tasks: ADR Generation (1000 architectural documents from open-source projects), Architectural Component Generation (10 serverless functions across 4 repositories), Dynamic Service Generation (IoT service implementations), Traceability Link Recovery (five open-source projects from ArDoCo benchmark), and Microservice Generation (4 Java projects with 12 microservices). Evaluation metrics vary per task: ROUGE, BLEU, METEOR, BERTScore for text generation; CodeBERTScore for semantic code similarity; precision/recall/F1 for traceability; test pass rates and CodeBLEU for code generation. The paper does not report a systematic multi-model comparison with repeated runs or statistical significance tests; two tasks have fully automated evaluation pipelines while the remaining three display verified results from original studies. No number of repetitions or confidence intervals is stated.",
+   "findings": [
+    {
+     "statement": "The software architecture community lacked a unified benchmarking platform for GenAI capabilities, as confirmed by a multivocal literature review finding rigorous testing typically missing and architecture-specific datasets scarce.",
+     "quote": "A recent multivocal literature review by Esposito et al. found that rigorous testing of GenAI outputs was typically missing from existing studies, and identified the lack of architecture-specific datasets and the absence of sound evaluation frameworks as key open challenges"
+    },
+    {
+     "statement": "The plugin-based architecture allows each task to be self-contained, enabling community contribution of new tasks and evaluations without modifying the core framework.",
+     "quote": "The plugin architecture requires no changes to the core framework. A contributor creates a new task module containing a dataset loader (to fetch and parse data from an external source), prompt templates, a response parser, and evaluation logic with task-appropriate metrics"
+    },
+    {
+     "statement": "The platform currently supports only five tasks and two of them have fully automated evaluation pipelines, while the remaining three rely on results from original studies displayed on the leaderboard.",
+     "quote": "Two tasks (ADR Generation and Traceability Link Recovery) have fully automated evaluation pipelines in the CLI, meaning a researcher can go from dataset download to a scored report in a single command"
+    },
+    {
+     "statement": "The platform enables research questions about cross-model architectural reasoning variation, performance correlation across tasks, and the effect of prompting strategies, supported by trajectory logging for fine-grained failure analysis.",
+     "quote": "ArchBench enables research questions that were previously difficult to investigate, such as how architectural reasoning varies across model families, whether performance on one task correlates with another, and how prompting strategies affect output quality"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The automated metrics inherited from source datasets (ROUGE, BERTScore) may not adequately capture architectural quality, which is a fundamentally different dimension from text or code similarity.",
+     "quote": "Some tasks rely on automated metrics (ROUGE, BERTScore) that may not fully capture architectural quality, while others use test-suite pass rates that measure functional correctness but not design quality",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The platform does not yet support agent-based evaluation with sandboxed environments and tool use, limiting its applicability to evaluating agentic coding systems that form a growing part of the field.",
+     "quote": "The platform currently supports direct API-based evaluation and does not yet provide standardized sandboxed environments for agent-based tasks that require tool use",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The task coverage is narrow relative to the breadth of software architecture, omitting areas like architectural smell detection, dependency analysis, and large-scale refactoring planning.",
+     "quote": "the current task set, while diverse, does not cover all areas of software architecture; areas such as architectural smell detection, dependency analysis, and large-scale refactoring planning remain open for future contributions",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The datasets are small in absolute terms, with several tasks having fewer than ten instances, which limits the statistical reliability of model comparisons.",
+     "quote": "The Wonderless dataset provides 10 functions across 4 repositories",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Process-Centric Analysis of Agentic Software Systems",
+   "year": "2025",
+   "key": "liu2025processcentr",
+   "approach": "The paper addresses the problem of evaluating agentic software systems beyond outcome-centric metrics (success/failure) by proposing a process-centric analysis framework. The core contribution is Graphectory, a cyclic directed graph representation of agent trajectories where nodes correspond to distinct agent actions (with attributes like phase label, navigation level, incoming edges, outcomes, and observations) and edges are of two types: temporal edges capturing chronological ordering and structural edges capturing subsuming navigation relationships (e.g., directory-to-file hierarchy). A complementary abstraction called Langutory compresses Graphectory into a human-readable sequence of phase symbols (Localization, Patching, Validation, General) using run-length encoding. From these structures, the authors define six process-centric metrics (Node Count, Temporal Edge Count, Loop Count, Average Loop Length, Structural Edge Count, Structural Breadth) and two families of analyses: Phase Flow Analyses (phase transition sequences, strategy change detection, plan compliance checking, shared strategy mining via the GSP algorithm) and Pattern Detection (mining known anti-patterns from sampled Graphectories). Phase labeling uses a multi-annotator procedure with two human annotators and GPT-5, with a consensus algorithm for context-dependent tool assignments. Finally, the paper implements online monitoring that incrementally builds Graphectory/Langutory during execution, detecting pla",
+   "evaluated_on": "SWE-Bench Verified (500 real GitHub issues) across two agentic frameworks (SWE-agent, OpenHands) paired with four LLMs (DeepSeek-V3, DeepSeek-R1, Devstral-small-2505, Claude Sonnet 4), yielding 4000 trajectories. Metrics are process-centric (graph complexity, resolution rate, trajectory steps). Statistical tests include Mann-Whitney U and Kendall's tau-b. The online monitoring experiment uses 86 reproducible problematic instances selected from 153 by requiring persistence across three vanilla runs. Number of repetitions for the main analysis is one run per pair per instance (Pass@1); the online monitoring comparison repeats the vanilla setting three times for reproducibility filtering.",
+   "findings": [
+    {
+     "statement": "Process-centric metrics (graph complexity measures) statistically distinguish successful from unsuccessful repairs, with unresolved runs exhibiting larger graphs, more loops, and longer trajectories.",
+     "quote": "most cells show significant differences (p 0.05, marked with *), indicating that the process-centric metrics can distinguish successful and unsuccessful repairs"
+    },
+    {
+     "statement": "Stronger LLMs produce more complex Graphectories through richer exploration, broader context gathering, and more thorough validation, even when reaching the same successful outcome.",
+     "quote": "agents using richer prompts or stronger LLMs exhibit more complex Graphectory, reflecting deeper exploration, broader context gathering, and more thorough validation before patch submission"
+    },
+    {
+     "statement": "Resolved trajectories follow structured localization-patching-validation flows that extend coherently with difficulty, while unresolved ones exhibit repetitive, disordered phase transitions.",
+     "quote": "for resolved issues, the strategies often follow coherent localization–patching–validation steps, while unresolved ones exhibit chaotic, repetitive, or backtracking behaviors"
+    },
+    {
+     "statement": "Online monitoring and intervention, using real-time Graphectory analysis and diagnostic messages, significantly reduces oscillatory behavior and improves resolution rates on problematic instances with minimal overhead.",
+     "quote": "online monitoring and process-centric analysis, when accompanied by appropriate interventions, can improve resolution rates by 6.9%-23.5% across models for problematic instances, while significantly shortening trajectories with near-zero overhead"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation covers only two agentic frameworks and a single benchmark (SWE-Bench Verified), limiting generalization of the findings to other domains or agent architectures.",
+     "quote": "We study agentic programming systems, namely SWE-agent and OpenHands , due to their rich and diverse trajectories",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The phase labeling process relies on human annotators and a consensus algorithm that required manual discussion for context-dependent tool assignments, introducing subjectivity and limiting scalability to new domains without re-annotation.",
+     "quote": "two authors and a frontier LLM, i.e., GPT-5, independently labeled each action with at least one of the predefined phases",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The online monitoring experiment is conducted on a small, pre-selected subset of 86 problematic instances rather than the full benchmark, and the selection criterion (persistence across three runs) may bias results toward cases with stable failure modes.",
+     "quote": "we repeated the vanilla SWE-agent runs three times on previously problematic instances and retained only those in which the issues persisted in at least two runs",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The main analysis uses a single run per instance (Pass@1) and reports medians and IQRs across problems rather than across repeated runs, leaving trajectory-level non-determinism within the same instance unquantified.",
+     "quote": "We report Pass@1 results, i.e., the first submission per issue",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "MindForge: Teaching Small Language Models Whole-Life-Cycle Software Engineering via Source-Free Program Synthesis",
+   "year": "2026",
+   "key": "chen2026mindforge",
+   "approach": "The paper addresses from-scratch program construction: given only a compiled reference executable and its documentation, an agent must infer the specification, design an architecture, implement the program, debug it, test it, and produce a passing build. The method is a two-phase pipeline. In the first phase, open-source CLI programs are converted into source-free environments through a five-step automated process: repository selection and pinning, offline screening by an explorer agent for self-containedness, build-script generation by a builder agent, deterministic behavior-equivalence checking by rebuilding and replaying behavior checks, and a source-leakage scan of the compiled binary. Each accepted environment yields a Docker cleanroom image containing only the executable and sanitized documentation. In the second phase, a strong teacher model (GLM-5.2) operating via mini-swe-agent inside the cleanroom image collects whole-life-cycle program-synthesis trajectories. Two refinement procedures improve trajectory quality: infrastructure-noise recovery, which rewinds and resumes trajectories terminated by transient failures, and a reasoning-rewrite mechanism that surgically repairs orphaned reasoning after removal of malformed tool calls without altering tool calls or environment responses. A Qwen3.6-27B model is then fine-tuned on the refined trajectories using standard SFT with masked loss over assistant tokens only.",
+   "evaluated_on": "ProgramBench (200 real-world CLI programs) as the primary benchmark, plus seven unseen benchmarks: NL2Repo-Bench (104 tasks), RepoZero-C2Rust (200 tasks), DeepSWE (113 tasks), SWE-bench Verified (500 tasks), SWE-bench Pro (731 tasks), SWE-bench Multilingual (300 tasks), and FeatBench (155 tasks). Metrics are native per benchmark (pass rate or resolve rate on hidden tests). ProgramBench and the four long-horizon benchmarks are evaluated once; the remaining benchmarks are run three times and averaged. Comparisons include the base model, frontier models from the ProgramBench leaderboard (GPT-5.5, Opus 4.7, Sonnet 4.6, GPT-5.4), and an ablation trained on issue-resolution-only data. Training uses 973 trajectories (from 1,001 collected, filtered to 256K-token limit) with MS-Swift and Megatron backend over 8 epochs. Contamination analysis reports repository overlap with evaluation benchmarks.",
+   "findings": [
+    {
+     "statement": "Fine-tuning a 27B model on whole-life-cycle program-synthesis trajectories raises its ProgramBench pass rate substantially, reaching performance comparable to much larger frontier models.",
+     "quote": "MindForge-27B delivers a substantial improvement over its base model on ProgramBench, increasing the average test pass rate from 37.98% to 49.51%"
+    },
+    {
+     "statement": "The improvement generalizes across all seven unseen software-engineering benchmarks spanning bug fixing, feature implementation, repository translation, and cross-language tasks, not just the from-scratch setting.",
+     "quote": "the fine-tuned model (MindForge-27B) outperforms its base model across all seven out-of-distribution benchmarks, demonstrating generalization beyond the from-scratch reconstruction setting"
+    },
+    {
+     "statement": "An ablation under matched token budgets shows that whole-life-cycle training data is critical for from-scratch program construction; issue-resolution-only training data fails to produce compilable programs on ProgramBench.",
+     "quote": "Base _ Issue-Res-Only-SFT rarely finishes a ProgramBench task: only 89 of 200 runs end in a compilable program"
+    },
+    {
+     "statement": "The fine-tuned model exhibits longer-horizon behavior with fewer per-command failures and a much higher rate of converting reasoning into implementation edits, closing the behavioral gap toward frontier models.",
+     "quote": "MindForge-27B nearly doubles both rates (50.1% / 48.8%), moving substantially closer to GLM-5.2 (61.4% / 64.0%"
+    },
+    {
+     "statement": "The collected trajectories cover multiple software-engineering stages comprehensively, with specification exploration and design appearing in the vast majority of trajectories.",
+     "quote": "specification exploration and design appear in 99.1% and 87.1% of trajectories, respectively"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The primary benchmark (ProgramBench) is evaluated only once, and the paper itself acknowledges the computational cost, yet this single evaluation underpins the main headline result.",
+     "quote": "we evaluate each model once on these benchmarks",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The approach requires a compiled reference executable, which limits applicability to command-line programs in compiled languages and excludes interpreted, web, GUI, or library-style software that constitutes much of real-world development.",
+     "quote": "MindForge, which automatically converts open-source command-line programs into reproducible source-free environments",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Despite a contamination analysis, the paper reports that DeepSWE and SWE-bench Multilingual still have repository overlap with the training set, leaving some doubt about those generalization results.",
+     "quote": "DeepSWE and SWE-bench Multilingual exhibit minimal overlap, involving only two and three repositories, respectively",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The method depends on a very strong teacher model for trajectory collection, and the pipeline cost is substantial; the paper does not explore whether weaker teachers could produce useful training data or how the approach scales across domains.",
+     "quote": "Priced at GLM-5.2 API rates, logged usage costs 7.1 USD per usable environment and 12.2 USD per retained trajectory",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Agentic Pipelines in Embedded Software Engineering: Emerging Practices and Challenges",
+   "year": "2026",
+   "key": "sun2026agentic",
+   "approach": "The paper investigates how embedded software engineering organizations are adopting generative AI while maintaining high-assurance requirements (determinism, reliability, traceability). The method is a qualitative mixed-methods study: semi-structured focus group interviews followed by Mentimeter-based brainstorming sessions. Ten senior engineers from four companies (varying in size from small to large) participated, all actively exploring generative AI in their organizations. The interviews covered current AI use, team experiences, and concerns about future integration. Transcripts were analyzed via thematic analysis by two researchers. The analysis produced eleven emerging practices and fourteen challenges, clustered into three themes: Orchestrated AI Workflow, Responsible AI Governance, and Sustainable AI Adoption. The paper then discusses implications including AI-Friendly Code Protocol (AICP), prompts as first-class artifacts, reproducibility redefinition, and risk-tiered autonomy models for human-in-the-loop supervision.",
+   "evaluated_on": "Qualitative study with ten senior engineers from four companies (one small <1000 employees, two medium 1000–10000, one large >10000). Data collected via semi-structured focus group interviews and Mentimeter brainstorming sessions. No quantitative benchmarks or baseline comparisons. No number of repetitions reported (single round of interviews and brainstorming). Analysis by thematic analysis conducted by two researchers.",
+   "findings": [
+    {
+     "statement": "Organizations are moving toward multi-agentic CI/CD pipelines where generative AI agents collaborate across implementation, compilation, testing, and deployment stages, extending existing pipelines with autonomous iterative components.",
+     "quote": "We are moving towards a multi-agentic way of development. Agents should work in pipelines, like the teams today"
+    },
+    {
+     "statement": "Prompt management has emerged as a critical governance practice, with teams creating version-controlled prompt repositories that standardize templates, contextual instructions, and domain-specific parameters across projects.",
+     "quote": "We use shared instructions among all developers to ensure consistent styles"
+    },
+    {
+     "statement": "Non-deterministic LLM behavior is identified as a fundamental challenge for embedded systems, where identical prompts can yield different results across runs, complicating reproducibility and verification.",
+     "quote": "We cannot guarantee the same output each time, which complicates reproducibility"
+    },
+    {
+     "statement": "Long-term traceability over multi-year product lifecycles is undermined by the inability to archive AI models in a certifiable manner, creating version drift that complicates future audits and regulatory compliance.",
+     "quote": "We can check in the compiler from ten years ago, but not the LLM"
+    },
+    {
+     "statement": "Organizations are adopting MCP (Model Context Protocol) as a standardized layer for connecting generative AI systems with enterprise tools, enabling secure, auditable, and interoperable interactions between AI agents and internal repositories.",
+     "quote": "We’re pushing all of our tools have to be in our MCP, have an MCP API as well"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The study has a very small sample size of ten participants from only four companies, which limits the generalizability of findings even within the embedded software domain, let alone to other fields.",
+     "quote": "we conducted a qualitative study with ten senior engineers and technical experts from four companies",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The study is purely qualitative and exploratory, providing no quantitative evidence or measurable outcomes to validate whether the identified practices actually improve development efficiency, quality, or safety in embedded systems.",
+     "quote": "we conducted a mixed-methods study involving semi-structured focus group interviews and structured brainstorming sessions",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The organizations studied are only exploring or evaluating generative AI feasibility rather than having fully deployed agentic pipelines, so the reported practices and challenges may reflect aspirations and early-stage concerns rather than established production experience.",
+     "quote": "Participants were recruited through targeted invitations to senior professionals engaged in generative AI initiatives within their organizations",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The thematic analysis was conducted by only two researchers without reported inter-rater reliability measures, which introduces potential subjectivity in how themes, practices, and challenges were identified and categorized.",
+     "quote": "transcribed and analyzed using thematic analysis conducted by two researchers",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "UserTrace: User-Level Requirements Generation and Traceability Recovery from Software Project Repositories",
+   "year": "2025",
+   "key": "jin2025usertrace",
+   "approach": "UserTrace addresses the problem of automatically generating user-level requirements (URs) from software repositories and recovering live trace links from URs to implementation-level requirements (IRs) to code. It coordinates four specialized agents — Code Reviewer, Searcher, Writer, and Verifier — across three phases. Phase 1 (Repositories Structuring) parses all source files via AST analysis to build two directed dependency graphs: a component dependency graph (CDG) and a file dependency graph (FDG), then applies topological sorting after resolving cycles via strongly connected component analysis. Phase 2 (IR Derivation) processes components in topological order; the Code Reviewer agent receives each component's source code plus IRs of its one-hop dependencies and generates component-level IRs, then aggregates them into file-level IRs. Phase 3 (UR Generation) applies the Leiden community detection algorithm on the FDG to cluster related files into semantically cohesive groups; the Searcher agent retrieves domain-specific business knowledge from the internet, the Writer agent synthesizes IRs and external knowledge into candidate URs (expressed as use cases), and the Verifier agent evaluates quality against criteria (business context value, completeness, detail level) and provides iterative feedback to Writer and Searcher until acceptable.",
+   "evaluated_on": "Three real-world Java systems from CoEST: eTour (58 requirements, 116 code artifacts, 308 links), eAnci (139 requirements, 55 code artifacts, 567 links), and SMOS (67 requirements, 100 code artifacts, 1044 links). Note: iTrust appears in Table 1 but is not mentioned in the experimental results for RQ1–RQ2. UR quality was assessed via LLM-as-a-Judge (G-Eval) for completeness, correctness, and helpfulness on a 1–5 scale, and via Precision/Recall/F1 treating URs as sets. Trace link quality was measured by Precision, Recall, and F1 using a group-based correctness criterion with an overlap threshold of 0.5. Baselines: hierarchical summarization for UR generation (RQ1); VSM, LSI, COMET, FTLR, and LiSSA for traceability recovery (RQ2). Three LLMs were used: GPT-4 (gpt-4o-2024-05-13), Claude 3 (claude-3-7-sonnet-20250219), and DeepSeek R1. A user study involved only three practitioners. The paper does not report the number of repetitions or statistical spread for the main experiments.",
+   "findings": [
+    {
+     "statement": "UserTrace consistently improves UR generation quality over hierarchical summarization across all three evaluated systems and all three LLMs, with the largest gains observed when using Claude 3.",
+     "quote": "UserTrace can bring consistent and substantial improvements for different LLMs of diverse families on various software systems, showing a powerful generality on various models and domain-specific systems"
+    },
+    {
+     "statement": "UserTrace achieves higher F1 scores for UR-to-code trace link recovery compared to five state-of-the-art requirements traceability baselines, with GPT-4-based UserTrace performing best overall on two of three datasets.",
+     "quote": "UserTrace substantially achieves comparable or superior performance to traditional baselines and recent LLM-based baselines in recovering UR-to-code trace links"
+    },
+    {
+     "statement": "In a user study with three practitioners, UserTrace reduced validation time and increased validation accuracy when users assessed whether AI-generated repositories aligned with their intent.",
+     "quote": "UserTrace reduced validation time by 36%, improved validation accuracy by 22%, and significantly enhanced both satisfaction and confidence"
+    },
+    {
+     "statement": "The multi-agent pipeline introduces additional computational overhead in both execution time and token consumption compared to the hierarchical summarization baseline, though the authors consider it acceptable for offline scenarios.",
+     "quote": "UserTrace increases both execution time and token usage compared with hierarchical summarization, with runtime overheads typically in the range of 30–50% and token costs rising by 60–80%"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The user study involves only three practitioners, which is too small to support general claims about UserTrace's utility for end users.",
+     "quote": "we conducted a user study involving three practitioners (denoted as A, B, and C",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The primary quality metric for UR generation relies on LLM-as-a-Judge scoring, which the authors acknowledge may be sensitive to prompt design and lacks human validation of the judge's reliability.",
+     "quote": "We acknowledge that the design of prompts can affect both the scoring outcome and its reliability",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Evaluation is limited to three small Java systems from a single source (CoEST), which constrains generalizability to larger, polyglot, or differently structured projects.",
+     "quote": "there remains a potential threat that the performance of UserTrace may vary on systems with different characteristics or structures",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The UR generation baseline is a single method (hierarchical summarization), and the authors concede no prior work exists for direct comparison, making it unclear whether the reported improvements hold against stronger alternatives.",
+     "quote": "To the best of our knowledge, this is no prior work to explore the user-level requirements generation from the software project repositories",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "title": "Automating Formal Verification with Agent-Guided Tree Search",
+   "year": "2026",
+   "key": "yao2026automating",
+   "approach": "The thesis addresses automated formal verification of Lean code — generating implementations and machine-checked proofs from formal specifications — using LLM-driven methods. It first reproduces a subset of the vericoding-benchmark (423 Lean specs from bignum, verified_cogen, and verina) with a baseline iterative harness (Vericoder) that gives the model a spec with sorry placeholders, substitutes the model's JSON replacements, compiles, and feeds errors back over up to five iterations without tools or reasoning. It then builds an agentic loop adding three capabilities: reasoning mode, a persistent multi-turn conversation (agent loop), and access to a Lean MCP search tool (search_mathlib via LeanFinder and Loogle) plus a submit_code tool, running up to K=50 LLM calls per spec. On top of this agent baseline, the thesis designs two tree-search orchestrators: a state-based orchestrator where a parent agent dispatches multiple subagents with different advice strings to explore partial-proof states, commits or reverts proof-state updates, and repeats; and a context-based orchestrator where the search tree preserves full subagent conversation contexts, allowing the parent to resume a prior subagent's exact context or dispatch new subagents branching from a recorded endpoint rather than from root. Both orchestrators use GPT-5.4 and GPT-5.4-mini at medium reasoning on the same 423-spec set with a 50-call budget.",
+   "evaluated_on": "423 Lean formal verification specs from three subsets of the vericoding-benchmark (bignum: 62 tasks on big-number arithmetic; verified_cogen: 172 tasks on memory safety and functional correctness; verina: 189 tasks on data structures and algorithms). Baselines are the original Vericoder harness and the agentic loop harness. Measures are solve rate (pass rate), unique token cost per spec, and dollar cost at provider list rates assuming perfect prompt caching. No repetitions or confidence intervals are reported; results are single-run. Ten models are evaluated in the non-reasoning baseline (Chapter 3.1), six in the agent baseline (Chapter 3.2), and two (GPT-5.4, GPT-5.4-mini) in the orchestrator experiments (Chapter 4).",
+   "findings": [
+    {
+     "statement": "Adding reasoning, an agentic loop with persistent context, and mathlib search to the verification harness dramatically improves solve rates over the original iterative baseline, with GPT-5.4 reaching near-saturation at a high call budget.",
+     "quote": "GPT-5.4 climbs from 60.3% at K=10 to 95.0% at K=50, while the other three models each improve by roughly 10 to 20 percentage points over the same range"
+    },
+    {
+     "statement": "The context-based orchestrator outperforms the state-based orchestrator and solves a wider range of intermediate-difficulty specs at lower token cost, but falls behind the simple agent baseline on the hardest specs where uninterrupted iteration is most valuable.",
+     "quote": "the context-based design solves a wider range of intermediate-difficulty specs at lower token cost, while the agent baseline retains an advantage on the hardest specs, where uninterrupted iteration matters most"
+    },
+    {
+     "statement": "Non-reasoning model performance on the benchmark has remained roughly flat year-over-year for closed-source frontier models, while budget-tier models have actually regressed.",
+     "quote": "Generational deltas are modest, with the closed-source US models gaining between +0.7% and +4.0% over previous generation siblings"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All results are single-run without repeated experiments or reported variance, making it impossible to assess statistical reliability of the reported solve rates.",
+     "quote": "We run all models through OpenRouter. For closed models, we prefer providers with favorable pricing characteristics",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The benchmark used may be saturated and potentially contaminated by training data, undermining its ability to distinguish algorithmic progress from raw model capability.",
+     "quote": "Contamination of the benchmark is also a possibility: while GPT-5.4’s claimed knowledge cutoff of August 31, 2025 is before the release of vericoding-benchmark in September 2025, the model could have been exposed to the verification tasks in post-training pipelines",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Orchestrator experiments are limited to only two models from one provider, so the claimed tradeoff between search structure and agent baseline cannot be generalized to other model families or capability levels.",
+     "quote": "We run experiments with GPT-5.4 and GPT-5.4-mini, the two best-performing LLMs from the agent baseline, again at medium reasoning effort on the same 423-spec set used in Section 3.2",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Cost comparisons idealize pricing by assuming perfect prompt caching with free cache reads, which may not hold in practice and could misrepresent the relative efficiency of different harness designs.",
+     "quote": "We idealize provider pricing by counting unique input + output tokens, without always using optimal caching strategies (such as handling tool schema changes), and assume perfect prompt caching with free cache reads",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    1
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Analiza porównawcza metryk procesowych i kosztowych przebiegów harnessa ADK z istniejących wyników benchmarków",
+   "builds_on": "none: the baseline is a variant measured in the existing results",
+   "gap": "Zhao2025realistic, Barrak2025traceability i Li2025infcode oceniają wyłącznie skuteczność (pass rate, solved rate), pomijając koszty API, liczbę cykli naprawczych i złożoność procesową — co Li2026advances i Liu2025processcentr wskazują jako systemowe ograniczenie pola. Brak pracy, która łączyłaby met",
+   "proposal": "Wczytać adk/workspace/benchmarks/benchmark_summary.json i adk/workspace/ablation/benchmark_summary.json, zbudować table(results.csv) z per-task: status (COMPLETED_WITH_GAPS vs fail), replan_count, liczba cykli naprawczych, total_tokens, elapsed_seconds. Zgrupować po typie zadania / wariancie ablacjm",
+   "hypothesis": "Zadania zakończone z lukami (COMPLETED_WITH_GAPS) charakteryzują się statystycznie istotnie większą liczbą cykli replanowania i wyższym kosztem tokenów niż zadania w pełni zakończone; istnieją taski z nieproporcjonalnie dużym kosztem przy niskiej skuteczności, identyfikowalne po metrykach procesowyc",
+   "metric": "",
+   "metric_source": "author_file:adk/workspace/benchmarks/benchmark_summary.json"
+  },
+  {
+   "title": "Wykrywanie niejasności w ewolucji promptów agentów ADK na podstawie logów błędów i historii ewolucji",
+   "builds_on": "hong2023metagpt",
+   "gap": "Hong2023metagpt pokazuje, że role SOP poprawiają executability, ale ogranicza system do sztywnego sekwencyjnego workflow. Barrak2025traceability wykazuje, że przypisanie winy wymaga ground-truth niedostępnego w runtime. ADK implementuje ewolucję promptów (adk/orchestration/evolution/) opartą na fail",
+   "proposal": "Wczytać adk/state/evolution_history.json i adk/state/failure_ledger.json. Zbudować graf współwystępowania błędów (networkx): węzły = typy błędów, krawędzie = współwystępowanie w przebiegu. Dla każdej ewolucyjnej reguły sprawdzić: (1) jakie błędy deklarowała za cel, (2) czy po jej dodaniu częstotliwo",
+   "hypothesis": "Znacząca część reguł ewolucyjnych ADK odnosi się do błędów, które występują rzadko lub już nie występują w kolejnych przebiegach (martwe reguły), a co najmniej jedna para reguł wykazuje wysoki współczynnik podobieństwa semantycznego sugerujący kolizję.",
+   "metric": "",
+   "metric_source": "author_file:adk/state/evolution_history.json"
+  },
+  {
+   "title": "Analiza rozkładu i skuteczności weryfikacji statycznej w pipeline ADK na podstawie istniejących raportów walidacji",
+   "builds_on": "essam2026trustaware",
+   "gap": "Essam2026trustaware pokazuje, że graf wiedzy z kalibrowanym zaufaniem kontroluje inflację grafu (ratio 1.46 vs. 3.94), ale wymaga ręcznego strojenia progów przez ekspertów. Dovdon2026specificatio wykazuje lukę między zielonymi bramkami a prawdziwą poprawnością (mutation analysis ujawnia słabe testy)",
+   "proposal": "Wczytać adk/state/validation_report.json i dane o weryfikacji z benchmark_summary.json (verification findings per task cycle). Zbudować drzewo decyzyjne (sklearn DecisionTreeClassifier) przewidyujące ostateczny status zadania na podstawie counts and types of verification findings. Porównać z modelem",
+   "hypothesis": "Metryki weryfikacji statycznej (liczba contract violations, typy audytów) mają predykcyjną wartość dla ostatecznego sukcesu zadania — model drzewa decyzyjnego osiąga wyższą dokładność niż model bazowy oparty wyłącznie na koszcie tokenów; krzywa kalibracji pokazuje systematyczne przeszacowanie pewnoś",
+   "metric": "",
+   "metric_source": "author_file:adk/state/validation_report.json"
+  }
+ ],
+ "direction": {
+  "title": "Analiza porównawcza metryk procesowych i kosztowych przebiegów harnessa ADK z istniejących wyników benchmarków",
+  "builds_on": "none: the baseline is a variant measured in the existing results",
+  "gap": "Zhao2025realistic, Barrak2025traceability i Li2025infcode oceniają wyłącznie skuteczność (pass rate, solved rate), pomijając koszty API, liczbę cykli naprawczych i złożoność procesową — co Li2026advances i Liu2025processcentr wskazują jako systemowe ograniczenie pola. Brak pracy, która łączyłaby met",
+  "proposal": "Wczytać adk/workspace/benchmarks/benchmark_summary.json i adk/workspace/ablation/benchmark_summary.json, zbudować table(results.csv) z per-task: status (COMPLETED_WITH_GAPS vs fail), replan_count, liczba cykli naprawczych, total_tokens, elapsed_seconds. Zgrupować po typie zadania / wariancie ablacjm",
+  "hypothesis": "Zadania zakończone z lukami (COMPLETED_WITH_GAPS) charakteryzują się statystycznie istotnie większą liczbą cykli replanowania i wyższym kosztem tokenów niż zadania w pełni zakończone; istnieją taski z nieproporcjonalnie dużym kosztem przy niskiej skuteczności, identyfikowalne po metrykach procesowyc",
+  "metric": "",
+  "metric_source": "author_file:adk/workspace/benchmarks/benchmark_summary.json"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "benkovich2026agyn",
+    "yang2025swesmith"
+   ],
+   "statement": "Benkovich2026agyn twierdzi, że projektowanie organizacyjne i infrastruktura agentów mogą wnosić tyle samo do wydajności co postęp modeli językowych; Yang2025swesmith dowodzi jednak, że kluczowy jest skoordynowany tuning wag modelu na trajektoriach — architektoniczna infrastruktura (SWE-agent) pozost",
+   "why": "Benkovich2026agyn ocenia na SWE-bench 500 z porównaniami między modelami tego samego rodzaju (GPT-5 family), więc efekt organizacji jest odizolowany. Yang2025swesmith porównuje ten sam harness (SWE-agent) z modealem before/after fine-tuning, więc odizolowany jest efekt treningu. Obie práce mierzą ró"
+  },
+  {
+   "papers": [
+    "wan2026runnable",
+    "zhao2025realistic"
+   ],
+   "statement": "Wan2026runnable wykazuje, że TDD z P→F cyklami feedbacku poprawia skuteczność o 15–24 pp; Zhao2025realistic stosuje iteracyjną pętlę błędów (JudgeC feedback loop), ale jej autorzy przyznają, że pęta raportuje tylko pierwszy błęd na rundę i nie poprawia stanu na dużych projektach — co stoi w sprzeczn",
+   "why": "Wan2026runnable testuje na 20 web apps (średnia złożoność) z precyzyjnym, ustrukturyzowanym raportem błędów z Playwright trajectory; Zhao2025realistic ocenia na 18 projektach Python o Średniej 2388 LOC, gdzie pierwszy błąd blokuje dostęp do kolejnych i struktura raportu jest ad-hoc. Format i informa"
+  },
+  {
+   "papers": [
+    "liu2025processcentr",
+    "barrak2025traceability"
+   ],
+   "statement": "Liu2025processcentr twierdzi, że silniejsze modele LLM produkują bardziej złożone Graphectories (głębsza eksploracja, szersze zbieranie kontekstu) nawet przy tym samym sukcesie — implikując, że złożoność jest pozytywną cechą; Barrak2025traceability jednak wykazuje, że nieustrukturyzowane potoki akty",
+   "why": "Liu2025processcentr mierzy złożoność wewnątrz jednego agenta na SWE-bench (single-agent trajectories); Barrak2025traceability mierzy efekty multi-agent pipeline. Złożoność wewnątrz agenta jest efektem głębokiego rozumienia, ale brak struktury między agentami (bez kontraktów handoff) prowadzi do kask"
+  },
+  {
+   "papers": [
+    "koohestani2025benchmarking",
+    "chen2026mindforge"
+   ],
+   "statement": "Koohestani2025benchmarking wykazuje, że po naprawie benchmarków (HumanEvalNext) średni spadek wydajności modeli wynosi 31 pp i rankingi modeli diametralnie się zmieniają, co podważa wiarygodność istniejących porównań; Chen2026mindforge odnotowuje overlap repozytoriów treningowych z Ewaluacyjnymi ben",
+   "why": "Koohestani2025benchmarking dotyczy małych modeli (3–15B) na statycznych benchmarkach kodu (HumanEval, MBPP), gdzie wyciek danych jest łatwy do wykrycia i ma duży wpływ. Chen2026mindforge ocenia model 27B na 8 różnych benchmarkach SWE-level, gdzie overlap to 2–3 repozytoria — statystycznie marginalny"
+  }
+ ]
+}

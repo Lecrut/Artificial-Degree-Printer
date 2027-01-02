@@ -1,0 +1,570 @@
+{
+  "failed": [
+    "parameters.py",
+    "thesis.md#ch3",
+    "thesis.md#ch3.1",
+    "thesis.md#ch3.2",
+    "thesis.md#ch3.3",
+    "thesis.md#ch5",
+    "thesis.md#ch5.1",
+    "thesis.md#ch5.2",
+    "thesis.md#ch5.3",
+    "thesis.md#ch5.4",
+    "thesis.md#ch6",
+    "thesis.md#ch6.1",
+    "thesis.md#ch6.2",
+    "thesis.md#ch6.3",
+    "thesis.md#ch6.4"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 4,
+      "failures": 13,
+      "uses": {},
+      "used_by": [
+        "load_benchmarks.py",
+        "run_experiment.py"
+      ],
+      "tests": [],
+      "errors": [
+        "Metric 'median_total_tokens' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.",
+        "Metric 'median_elapsed_seconds' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.",
+        "Metric 'median_repair_cycles' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 30,
+      "fingerprint": "ba6b316eb94b334f084e710de213ca7ff01c14f921fe6ed5aa6d4ceae9189bdc",
+      "imports": [],
+      "constants": [
+        "DATASET_LEVELS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "COMPLETED_STATUSES",
+        "GAPPED_STATUSES",
+        "REPLAN_COUNT_LEVELS",
+        "REPAIR_CYCLES_LEVELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "load_benchmarks.py": {
+      "file": "load_benchmarks.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "DATASET_LEVELS",
+          "SMOKE_OVERRIDES"
+        ]
+      },
+      "used_by": [
+        "run_experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_load_benchmarks.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 103,
+      "fingerprint": "29623e0b8e00e904dd0d2459784ed4001cf52f609d2a1daae8b2528e52b46ae9",
+      "imports": [
+        "import json",
+        "from typing import Any",
+        "from parameters import DATASET_LEVELS",
+        "from parameters import SMOKE_OVERRIDES"
+      ],
+      "constants": [
+        "_BENCHMARKS_PATH",
+        "_ABLATION_PATH",
+        "_SMOKE_BENCHMARKS_PATH",
+        "_SMOKE_ABLATION_PATH",
+        "_MAX_TASKS",
+        "_KEY_TASK_ID",
+        "_KEY_STATUS",
+        "_KEY_DOMAIN",
+        "_KEY_TITLE_EN",
+        "_KEY_REPLAN_COUNT",
+        "_KEY_ARCHITECTURE_CYCLES",
+        "_KEY_TOKEN_USAGE",
+        "_KEY_TOTAL_TOKENS",
+        "_KEY_PROMPT_TOKENS",
+        "_KEY_COMPLETION_TOKENS",
+        "_KEY_ELAPSED_MS",
+        "_KEY_ELAPSED_SECONDS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_safe_int",
+          "signature": "_safe_int(value: Any) -> int",
+          "docstring": "Coerces *value* to int, summing list elements or returning 0 for non-numeric types.",
+          "calls": [
+            "_safe_int",
+            "int",
+            "isinstance",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_safe_float",
+          "signature": "_safe_float(value: Any) -> float",
+          "docstring": "Coerces *value* to float, summing list elements or returning 0.0 for non-numeric types.",
+          "calls": [
+            "_safe_float",
+            "float",
+            "isinstance",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_load_one_file",
+          "signature": "_load_one_file(path: str, dataset: str) -> list[dict[str, Any]]",
+          "docstring": "Reads the JSON file at *path* and returns a list of normalised task dicts.",
+          "calls": [
+            "_safe_float",
+            "_safe_int",
+            "data.get",
+            "float",
+            "isinstance",
+            "json.load",
+            "open",
+            "os.path.isfile",
+            "results.append",
+            "str",
+            "task.get",
+            "token_usage.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "load_tasks",
+          "signature": "load_tasks() -> list[dict[str, Any]]",
+          "docstring": "Loads per-task records from both benchmark summary files and returns a unified list.",
+          "calls": [
+            "_load_one_file",
+            "all_tasks.extend",
+            "len"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_safe_int": "Recursively coerces a value to int: if the value is a list, it sums the recursive `_safe_int` of each element; otherwise it attempts `int(value or 0)`, falling back to 0 on TypeError or ValueError. Returns an int.",
+          "_safe_float": "Mirrors `_safe_int` but coerces to float: sums recursive `_safe_float` calls for lists, otherwise attempts `float(value or 0.0)`, falling back to 0.0 on conversion errors. Returns a float.",
+          "_load_one_file": "Takes a file path and a dataset label, checks file existence via `os.path.isfile`, reads and parses the JSON, extracts the top-level 'tasks' list, and iterates over each task dict to build a normalised record with keys for task_id, dataset, status, domain, title_en, replan_count, architecture_cycles, token usage (preferring nested `token_usage` dict over top-level keys), and elapsed time (deriving",
+          "load_tasks": "Calls `_load_one_file` for the benchmarks path with dataset 'benchmarks' and for the ablation path with dataset 'ablation', concatenates both results, then truncates the combined list to `_MAX_TASKS` (from `SMOKE_OVERRIDES`). Returns the unified list of normalised task dicts."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "load_tasks: The `_MAX_TASKS` truncation (defaulting to 1000 from SMOKE_OVERRIDES) is not mentioned in the planned interface; callers expecting all tasks may receive a silently truncated list.",
+          "load_tasks: The `_SMOKE_BENCHMARKS_PATH` and `_SMOKE_ABLATION_PATH` constants are declared but never used, suggesting a planned smoke-test code path was never wired up.",
+          "load_tasks: `DATASET_LEVELS` is imported but never referenced anywhere in the module.",
+          "_load_one_file: The `elapsed_seconds` derivation when the field is absent does not apply `_safe_float` to the raw `task.get` result before dividing; if `total_elapsed_ms` itself was 0.0 the division yields 0.0, but the `else` branch does apply `_safe_float` — the asymmetry is intentional but undocum"
+        ]
+      }
+    },
+    "compute_metrics.py": {
+      "file": "compute_metrics.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "run_experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_compute_metrics.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 17,
+      "fingerprint": "331c129153e6c02b823845af43afc17284126d7a5be1f2d1f3e80aff6f9e5b7b",
+      "imports": [
+        "from parameters import COMPLETED_STATUSES",
+        "import statistics",
+        "from typing import Any"
+      ],
+      "constants": [
+        "_COMPLETED_PREFIX"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "aggregate_metrics",
+          "signature": "aggregate_metrics(tasks: list[dict[str, Any]]) -> dict[str, float]",
+          "docstring": "Computes dataset-level aggregate metrics from a list of normalised task dicts (as returned by load_tasks()). Groups all tasks together (no p",
+          "calls": [
+            "float",
+            "len",
+            "statistics.median",
+            "str",
+            "str(t.get('status', '')).startswith",
+            "sum",
+            "t.get",
+            "tuple"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "aggregate_metrics": "Takes a list of task dicts and returns a dict with exactly five keys ('median_replan_count', 'median_total_tokens', 'median_elapsed_seconds', 'median_repair_cycles', 'completion_rate'), each mapped to a float. If the input list is empty it short-circuits to all zeros. Otherwise it extracts four numeric fields by direct key access (KeyError on missing keys), computes each median via statistics.medi"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "aggregate_metrics: The planned interface declares a module-level constant _COMPLETED_PREFIX and checks status with a single startswith('COMPLETED'), but the implementation imports COMPLETED_STATUSES from parameters and checks against multiple prefixes as a tuple; the completion_rate value may differ",
+          "aggregate_metrics: Direct bracket access to 'replan_count', 'total_tokens', 'elapsed_seconds', and 'architecture_cycles' will raise KeyError if any task dict lacks one of those keys; the planned interface does not mention this requirement and uses t.get for 'status' but not for the numeric fields.",
+          "aggregate_metrics: Imports from 'parameters' module (COMPLETED_STATUSES), which is not declared in the planned_interface, introducing a dependency the plan did not anticipate."
+        ]
+      }
+    },
+    "compare_variants.py": {
+      "file": "compare_variants.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {},
+      "used_by": [
+        "run_experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_compare_variants.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 78,
+      "fingerprint": "1d961955324efd61010ddde2e52d4f0dc93f009aee0d6361fe3b0ad1833536be",
+      "imports": [
+        "import statistics",
+        "from typing import Any"
+      ],
+      "constants": [
+        "_COMPLETED_PREFIX",
+        "_GAPPED_STATUSES",
+        "_FAILED_STATUS",
+        "_METRIC_KEYS",
+        "_DISPROPORTIONATE_MULTIPLIER"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compare_status_groups",
+          "signature": "compare_status_groups(tasks: list[dict[str, Any]]) -> dict[str, dict[str, Any]]",
+          "docstring": "Splits *tasks* (as returned by load_tasks()) into three status groups per dataset: completed (status starts with 'COMPLETED' and is not in g",
+          "calls": [
+            "_compute_medians",
+            "_compute_ratio",
+            "_split_groups",
+            "groups.keys",
+            "sorted"
+          ],
+          "raises": []
+        },
+        {
+          "name": "find_disproportionate",
+          "signature": "find_disproportionate(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]",
+          "docstring": "Identifies disproportionately costly tasks: tasks whose 'total_tokens' exceeds _DISPROPORTIONATE_MULTIPLIER times the median total_tokens of",
+          "calls": [
+            "_split_groups",
+            "float",
+            "groups.items",
+            "results.append",
+            "results.sort",
+            "statistics.median",
+            "t.get",
+            "task.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_split_groups",
+          "signature": "_split_groups(tasks: list[dict[str, Any]]) -> dict[str, dict[str, list[dict[str, Any]]]]",
+          "docstring": "Partitions tasks into completed/gapped/failed groups per dataset.",
+          "calls": [
+            "groups[dataset]['completed'].append",
+            "groups[dataset]['failed'].append",
+            "groups[dataset]['gapped'].append",
+            "status.startswith",
+            "task.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_medians",
+          "signature": "_compute_medians(tasks: list[dict[str, Any]]) -> dict[str, Any]",
+          "docstring": "Computes count and per-metric median for a group of tasks.",
+          "calls": [
+            "float",
+            "len",
+            "statistics.median",
+            "t.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_ratio",
+          "signature": "_compute_ratio(completed: dict[str, Any], other: dict[str, Any]) -> dict[str, float]",
+          "docstring": "Computes per-metric ratio of *other* median to *completed* median.",
+          "calls": [
+            "float"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compare_status_groups": "Takes a list of task dicts, partitions them via _split_groups into completed/gapped/failed per dataset, then computes per-metric medians for each group via _compute_medians and ratio dicts via _compute_ratio. Returns a dict keyed by sorted dataset name, each value containing 'completed', 'gapped', 'failed' sub-dicts and 'ratio_gapped_to_completed' / 'ratio_failed_to_completed' ratio dicts.",
+          "find_disproportionate": "Takes a list of task dicts, partitions them via _split_groups, then for each dataset computes the median total_tokens of the completed group and identifies gapped/failed tasks whose total_tokens exceeds _DISPROPORTIONATE_MULTIPLIER (3.0) times that median. Skips datasets with an empty or zero-median completed group. Returns the original task dicts sorted by total_tokens descending.",
+          "_split_groups": "Takes a list of task dicts and partitions them by dataset (from the 'dataset' key) into 'completed', 'gapped', and 'failed' sub-lists. Gapped membership is determined by importing GAPPED_STATUSES from the parameters module at runtime; failed status is matched exactly against 'FAILED'; completed is any status starting with 'COMPLETED'. Returns a nested dict of dataset name to group name to list of ",
+          "_compute_medians": "Takes a list of task dicts and returns a dict with 'count' (int) and one sub-dict per metric key (replan_count, total_tokens, elapsed_seconds, architecture_cycles), each holding a 'median' float computed via statistics.median over the extracted float values (defaulting to 0.0 if a key is missing). If the task list is empty, the values list is empty and the median defaults to 0.0.",
+          "_compute_ratio": "Takes two dicts (completed and other, each in the shape produced by _compute_medians) and returns a dict mapping each metric key to the ratio of other's median to completed's median. Returns float('nan') for all metrics when the completed group has count 0, and float('inf') for a metric when the completed median is exactly 0.0."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "_split_groups: imports GAPPED_STATUSES from the parameters module at runtime rather than using the module-level _GAPPED_STATUSES constant that the planned interface declares; if the parameters module lacks this name or defines different values, the grouping will differ from the plan.",
+          "_compute_medians: statistics.median raises ValueError when called on an empty list; the guard 'if values else 0.0' only activates when the task list is empty, but if tasks exist with all metric keys missing, values is a non-empty list of 0.0s and median succeeds, so no crash occurs—however, if the t",
+          "find_disproportionate: the planned interface says to check tasks whose status is gapped or failed, which the code does, but the completed-group membership logic (via _split_groups) depends on the external parameters module rather than the local _GAPPED_STATUSES constant, so the threshold computation"
+        ]
+      }
+    },
+    "run_experiment.py": {
+      "file": "run_experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "load_benchmarks.py": [
+          "load_tasks"
+        ],
+        "compute_metrics.py": [
+          "aggregate_metrics"
+        ],
+        "compare_variants.py": [
+          "compare_status_groups",
+          "find_disproportionate"
+        ],
+        "parameters.py": [
+          "COMPLETED_STATUSES",
+          "DATASET_LEVELS",
+          "GAPPED_STATUSES",
+          "LABELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 103,
+      "fingerprint": "b21bfd2f58dcdb0d3b20ef6c6a897b81b50215b3619dc9c39e4adb546bbcaad0",
+      "imports": [
+        "import csv",
+        "import statistics",
+        "from typing import Any",
+        "from load_benchmarks import load_tasks",
+        "from compute_metrics import aggregate_metrics",
+        "from compare_variants import compare_status_groups",
+        "from compare_variants import find_disproportionate",
+        "from parameters import DATASET_LEVELS",
+        "from parameters import LABELS",
+        "from parameters import COMPLETED_STATUSES",
+        "from parameters import GAPPED_STATUSES",
+        "from parameters import REPLAN_COUNT_LEVELS",
+        "from parameters import REPAIR_CYCLES_LEVELS"
+      ],
+      "constants": [
+        "RESULTS_CSV_PATH",
+        "TASKS_DETAIL_CSV_PATH",
+        "_METRIC_KEYS",
+        "_METHOD_COMPLETED",
+        "_METHOD_GAPPED",
+        "_METHOD_AGGREGATE",
+        "_METRIC_TO_RAW_KEY"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_is_completed_not_gapped",
+          "signature": "_is_completed_not_gapped(task: dict[str, Any]) -> bool",
+          "docstring": "Return True if the task status starts with 'COMPLETED' and is not a gapped status.",
+          "calls": [
+            "status.startswith"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_group_metrics",
+          "signature": "_compute_group_metrics(tasks: list[dict[str, Any]]) -> dict[str, float]",
+          "docstring": "Compute the five declared metrics from a group of task dicts.",
+          "calls": [
+            "_METRIC_TO_RAW_KEY.items",
+            "len",
+            "statistics.median",
+            "sum",
+            "t['status'].startswith"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_determine_status_group",
+          "signature": "_determine_status_group(status: str) -> str",
+          "docstring": "Return the status_group label for a task status string.",
+          "calls": [
+            "status.startswith"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Entrypoint: loads per-task benchmark records via load_tasks(), computes global aggregate metrics via aggregate_metrics(), computes per-datas",
+          "calls": [
+            "_compute_group_metrics",
+            "_determine_status_group",
+            "_is_completed_not_gapped",
+            "aggregate_metrics",
+            "compare_status_groups",
+            "csv.DictWriter",
+            "detail_rows.append",
+            "find_disproportionate",
+            "len",
+            "load_tasks",
+            "open",
+            "rows.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_is_completed_not_gapped": "Takes a single task dict and checks whether its 'status' field starts with 'COMPLETED' while also not being listed in the GAPPED_STATUSES set imported from parameters. Returns True or True respectively. Used to partition tasks into the 'completed' method group.",
+          "_compute_group_metrics": "Takes a list of task dicts and computes five metrics: median of replan_count, total_tokens, elapsed_seconds, and architecture_cycles (via _METRIC_TO_RAW_KEY mapping), plus a completion_rate (fraction of tasks whose status starts with 'COMPLETED'). Returns a dict mapping each of the five metric keys to a float. If the task list is empty it returns 0.0 for all five metrics.",
+          "_determine_status_group": "Takes a status string and returns 'completed' if it starts with 'COMPLETED' and is not in GAPPED_STATUSES, 'gapped' if it is in GAPPED_STATUSES, or 'failed' otherwise. Used solely when writing per-task detail rows to tasks_detail.csv.",
+          "run": "Orchestrates the entire experiment: loads all tasks via load_tasks(), computes group comparisons and disproportionate tasks, then iterates over datasets, replan-count levels, and repair-cycle levels to produce aggregated metrics for 'completed', 'gapped', and 'aggregate' method groups. Writes two CSV files (results.csv and tasks_detail.csv) with per-metric rows. For global and per-dataset aggregat"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "_compute_group_metrics: reads key 'architecture_cycles' from task dicts for median_repair_cycles, but the planned docstring and metric name suggest the raw key should be 'repair_cycles'; if the loaded tasks store repair cycles under a different key this silently produces 0.",
+          "run: writes a spurious row with empty metric and value fields for the aggregate method before the actual metric rows, which would confuse any consumer expecting only valid metric entries.",
+          "run: imports and iterates over REPLAN_COUNT_LEVELS and REPAIR_CYCLES_LEVELS to write extra rows not declared in the planned interface, making results.csv contain rows beyond the planned method×metric×setting grid.",
+          "run: aggregate_metrics() is called for global and per-dataset rows while _compute_group_metrics() is called for completed/gapped rows; if aggregate_metrics and _compute_group_metrics compute the same metrics differently (e.g., different raw key mappings or different handling of empty groups), the sa",
+          "run: the error report says median_total_tokens, median_elapsed_seconds, and median_repair_cycles are all exactly 0 with std_dev 0 in every run; since std_dev is hardcoded to empty string in every row written, the 'std_dev 0' observation must come from a downstream consumer, but the root cause is lik"
+        ]
+      }
+    },
+    "draw_figures.py": {
+      "file": "draw_figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 130,
+      "fingerprint": "2029a03658077aec3dbd7b4e1c016712ef58aa52a0273f6699cdceb336ac509e",
+      "imports": [
+        "import os",
+        "import sys",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd"
+      ],
+      "constants": [
+        "_FIG_DIR",
+        "_DPI",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_METRIC_TO_FILE",
+        "_STATUS_GROUP_COLORS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_label",
+          "signature": "_label(name: str) -> str",
+          "docstring": "Return a human-readable label from LABELS or fallback to humanized name.",
+          "calls": [
+            "LABELS.get",
+            "name.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "plot_results",
+          "signature": "plot_results() -> None",
+          "docstring": "Reads results.csv and tasks_detail.csv from the workspace root (paths resolved relative to the current working directory). Bar charts are de",
+          "calls": [
+            "(chart_data['value'] == 0).all",
+            "FileNotFoundError",
+            "_METRIC_TO_FILE.items",
+            "_STATUS_GROUP_COLORS.items",
+            "_label",
+            "ax.annotate",
+            "ax.bar",
+            "ax.legend",
+            "ax.scatter",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_label": "Takes a string key and returns a human-readable label. It first attempts a lookup in the module-level LABELS dictionary (imported from parameters.py or an empty fallback); if the key is absent, it returns the key with underscores replaced by spaces. No side effects.",
+          "plot_results": "Takes no arguments and returns None. It checks for results.csv in the current working directory (raising FileNotFoundError if missing or empty), creates a figures/ directory, then iterates over a hard-coded mapping of metric column names to output filenames. For each metric present in the CSV, it groups data by dataset (if a 'dataset' column exists) and by setting (if a 'setting' column exists), d"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "plot_results: When n_datasets > 1, plt.subplots returns a numpy array of axes, but the code reassigns axes_iterable redundantly and then checks n_datasets == 1 inside the >1 branch (dead code); the axes indexing relies on the array being 1-D, which works for a single row but would silently mis-index",
+          "plot_results: For each metric the code filters rows by a 'metric' column (results['metric'] == metric), implying results.csv is in long/tidy format, yet the planned interface docstring does not specify the CSV schema; a wide-format CSV would produce empty charts for every metric silently.",
+          "plot_results: When all values in a metric's chart_data are zero the chart is skipped (continue), so a legitimate zero-value result would silently produce no figure, which a downstream consumer expecting a file at that path would fail on.",
+          "plot_results: The scatter plot checks is_disproportionate via a boolean comparison (== True), which would fail if the column holds string 'True'/'False' or integer 1/0 rather than actual booleans after CSV round-trip.",
+          "plot_results: The LABELS import from parameters.py is wrapped in a bare try/except ImportError with an empty dict fallback; if parameters.py exists but raises a different exception at import time, the module would crash rather than gracefully degrade."
+        ]
+      }
+    }
+  }
+}

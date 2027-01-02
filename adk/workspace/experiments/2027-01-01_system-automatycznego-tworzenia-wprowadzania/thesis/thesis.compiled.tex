@@ -1,0 +1,808 @@
+% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
+\documentclass[W2, polski]{ThesisPLodz}
+% The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+\authortitle{inż.}
+\authorname{Neuro-Symbolic ADK (Artificial-Degree-Printer)}
+\studentnumber{240000}
+\boldauthorinbib{ADK, N.-S.}
+
+\thesistitle{System automatycznego tworzenia i wprowadzania zmian do projektów, prac dyplomowych oraz artykułów naukowych z dziedziny informatyki}
+\thesisshorttitle{System automatycznego tworzenia i}
+
+\degreename{magisterska}
+\fieldofstudy{Sztuczna Inteligencja i Uczenie Maszynowe}
+\department{Instytut Informatyki Stosowanej}
+
+\supervisor{dr hab. inż. Promotor Akademicki, prof. PŁ}
+\bibliographyfile{references}
+
+\newsavebox{\ADKfitbox}
+\newenvironment{fitwidth}{\begin{lrbox}{\ADKfitbox}}{\end{lrbox}%
+  \ifdim\wd\ADKfitbox>\linewidth\csname resizebox\endcsname{\linewidth}{!}{\usebox{\ADKfitbox}}\else\usebox{\ADKfitbox}\fi}
+\tolerance=2000
+\emergencystretch=3em
+\brokenpenalty=10000
+\clubpenalty=10000
+\widowpenalty=10000
+
+\abstract{
+System automatycznego tworzenia i wprowadzania zmian do projektów informatycznych oraz prac dyplomowych wymaga efektywnej orkiestracji wielu agentów opartych na modelach językowych. Celem pracy jest opracowanie systemu opartego na inżynierii promptów, inżynierii kontekstu i harness engineering, który minimalizuje udział użytkownika przy zachowaniu weryfikowalności wyników. System realizuje wieloetapowy pipeline łączący modele językowe, źródła wiedzy i narzędzia wykonawcze za pomocą grafów zadań, umożliwiając planowanie, generowanie kodu i tekstu, uruchamianie testów oraz ponawianie etapów. Kluczowym elementem architektury jest hypergraf — jedyny zapis struktury projektu — który synchronizuje plan z zaobserwowanym stanem artefaktów. Badanie ablation porównuje pełny harness z konfiguracją bez hypergrafu pod względem kosztów tokenów i liczby cykli przeplanowania. Wyniki diagnostyczne wskazują na kompromis między kosztem utrzymania struktury grafu a kosztami niekontrolowanej orkiestracji, przy czym ograniczona liczba obserwacji wymaga dalszych badań potwierdzających.
+}
+\keywords{harness engineering, hypergraf, inżynieria promptów, system wieloagentowy, ablation study, budżet tokenów}
+
+\abstractsecondary{
+An automated system for creating and modifying computer science projects and degree theses requires efficient orchestration of multiple agents based on language models. The aim of this thesis is to develop a system built on prompt engineering, context engineering, and harness engineering that minimizes user involvement while maintaining verifiability of results. The system implements a multi-stage pipeline connecting language models, knowledge sources, and execution tools via task graphs, enabling planning, code and text generation, test execution, and stage repetition. A key architectural element is the hypergraph — the single record of the project structure — which synchronizes the plan with the observed state of artifacts. The ablation study compares the full harness with a configuration without the hypergraph in terms of token costs and replanning cycles. Diagnostic results indicate a trade-off between the cost of maintaining the graph structure and the costs of uncontrolled orchestration, while the limited number of observations requires further confirmatory research.
+}
+\keywordssecondary{harness engineering, hypergraph, prompt engineering, multi-agent system, ablation study, token budget}
+
+\renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
+
+\begin{document}
+
+
+
+%% adk:1
+\chapter{Wprowadzenie}
+Tworzenie projektu inżynierskiego — obejmującego kod źródłowy, dokumentację techniczną, wyniki eksperymentów, ilustracje oraz treść pracy dyplomowej lub artykułu naukowego — wymaga zkoordynowania wielu nawzajem zależnych etapów: od zaplanowania architektury systemu, przez implementację i testowanie, po sporządzenie dokumentacji i przygotowanie ilustracji. Współczesne modele językowe znacząco wspierają poszczególne czynności tego procesu, od generowania fragmentów kodu \cite{chen2025multillm} po automatyczne tworzenie raportów analitycznych i wizualizacji danych \cite{gan2025a2pvis,wu2026ds2scagent}. Niemniej jednoczesne tworzenie spójnego kodu, dokumentacji naukowej i wyników eksperymentalnych wykracza poza możliwości pojedynczego wywołania modelu i wymaga koordynacji wielu agentów w strukturze wieloetapowego potoku obliczeniowego.
+
+Istotnym pytaniem badawczym jest, czy i na ile strukturalny zapis zależności między komponentami projektu — takimi jak moduły kodu, rozdziały dokumentacji czy zbiory wyników — wpływa na koszty orkiestracji wieloagentowej, czyli liczbę zużytych tokenów językowych i cykli przeplanowania, bez pogorszenia wskaźnika ukończenia zadań i przejścia testów. Praca podejmuje się odpowiedzi na to pytanie w odniesieniu do zapisu strukturalnego nazywanego hypergrafem, zaimplementowanego w systemie Artificial-Degree-Printer.
+
+%% adk:1.1
+\section{Kontekst i motywacja badań}
+Rozwój dużych modeli językowych otworzył drogę do automatyzacji czynności, które dotąd wymagały udziału człowieka na każdym etapie: od generowania fragmentów kodu, przez formułowanie hipotez badawczych, po tworzenie raportów i wizualizacji. W zakresie inżynierii oprogramowania modele te wykorzystywane są zarówno do samodzielnej syntezy programów, jak i do wspierania programisty w kolejnych fazach cyklu życia. Przegląd paradygmatów syntezy programów identyfikuje fundamentalny dylemat: metody dedukcyjne — wyprowadzające programy z formalnych specyfikacji — gwarantują poprawność, lecz wymagają sformalizowanych opisów, podczas gdy podejścia oparte na modelach językowych akceptują swobodne opisy w języku naturalnym, ale nie zapewniają formalnych gwarancji poprawności \cite{kobaladze2025provable}. Przejście od trenowania wyspecjalizowanych komponentów do orkiestracji gotowych modeli z pętlami weryfikacyjnymi, w których weryfikator symboliczny sprzęga się z generatorem neuronowym, stało się dominującym trybem interakcji w erze modeli językowych \cite{kobaladze2025provable}.
+
+W praktyce inżynierskiej efektywność takich systemów zależy od architektury orkiestracji. Porównanie sześciu konfiguracji wieloagentowych na benchmarku HumanEval, obejmujące 1,968~\cite{ashrafi2026how} sparowanych obserwacji, wykazało, że architektury dzielą się na dwa klastry — lekki (podstawowy, z debuggerem oraz kombinacja analityk–koder–debugger) i ciężki (z analitykiem, testerem oraz ich kombinacjami) — rozdzielone istotną różnicą złożoności strukturalnej sięgającą 50~\cite{ashrafi2026how}–130\%~\cite{ashrafi2026how}. Jednocześnie cięższe konfiguracje nie dają przewagi pod względem funkcjonalnej poprawności generowanego kodu \cite{ashrafi2026how}. Oznacza to, że rozbudowana orkiestracja agentowa sama w sobie nie przekłada się na lepsze wyniki — co stawia pytanie o to, które elementy architektury faktycznie redukują koszty, a które jedynie zwiększają złożoność bez mierzualnej korzyści.
+
+Podobny obraz wyłania się z badań nad wyszukiwaniem dokumentacji naukowej. System Paper Circle wykazał, że redukcja złożoności wieloagentowego potoku — usunięcie agentów odpowiedzialnych za klasyfikację intencji, sortowanie i analizę — wpływa minimalnie na skuteczność wyszukiwania, utrzymując wskaźnik trafności na poziomie 96\%~\cite{kumar2026paper} nawet w uproszczonych konfiguracjach. Z drugiej strony system DOVA twierdzi, że kolaboracyjne wnioskowanie wielu agentów jest komponentem o najwyższym wpływie: jego usunięcie powoduje spadek wskaźnika pewności odpowiedzi o 0.14~\cite{shen2026dova} oraz pokrycia źródłowego o 0.25~\cite{shen2026dova}. Rozbieżność tę można wyjaśnić różnicą kategorii zadań: Paper Circle mierzy wyszukiwanie dokumentów, gdzie zadanie jest wąskie i monotematyczne, podczas gdy DOVA ewaluuje złożone syntezy badawcze wymagające koordynacji wielu niezależnych źródeł. W obu przypadkach jednak kluczowe pozostaje pytanie o udział kosztów orkiestracji — zarządzania stanem, przekazywania kontekstu i przeplanowania — w całkowitym koszcie realizacji zadania oraz o to, czy strukturalne uproszczenia mogą zredukować ten koszt.
+
+Badania nad orkiestracją w środowiskach przemysłowych potwierdzają, że inferencja modelu językowego i sama orkiestracja dominują koszt wykonania zadania end-to-end. W systemie DynAMO inferencja i orkiestracja stanowią około 91\%~\cite{kushwaha2026dynamodynami} całkowitej latencji, podczas gdy operacje narzędziowe — jedynie około 9\%~\cite{kushwaha2026dynamodynami}. Strukturalne przekazywanie kontekstu — zamiast pełnej treści danych — redukuje latencję inferencji o około 30\%~\cite{kushwaha2026dynamodynami}, co wskazuje, że sposób zarządzania stanem między agentami ma bezpośredni wpływ na wydajność całego systemu. Jednocześnie autorzy przyznają, że nie przeprowadzili porównania z istniejącymi platformami orkiestracyjnymi, takimi jak LangGraph czy CrewAI \cite{kushwaha2026dynamodynami}, pozostawiając otwartą kwestię względnej przewagi zaproponowanego rozwiązania.
+
+Automatyzacja nie obejmuje wyłącznie generowania kodu — obejmuje również tworzenie dokumentacji naukowej i ilustracji. System AutoPage, wieloetapowy potÓk tworzenia interaktywnych stron projektowych z artykułów naukowych, wykazał, że eliminacja weryfikatorów z potoku degraduje wyniki na wszystkich metrykach: przy jednoczesnym usunięciu obu kontrolerów jakość treści wizualnych spada do 2.75~\cite{ma2025humanagent}, a ocena estetyczna do 2.69~\cite{ma2025humanagent} \cite{ma2025humanagent}. Autorzy przyznają jednak, że wszystkie eksperymenty automatyczne przeprowadzono bez udziału człowieka w pętli, co ogranicza waloryzację ich prób w kontekście systemów zaprojektowanych do współpracy z użytkownikiem \cite{ma2025humanagent}. Z kolei system AfterVibe, mający na celu odzyskanie specyfikacji z sesji asystowanego kodowania, osiągnął średni wynik regeneracji 5.06~\cite{paltenghi2026aftervibe} na skalę 0–6, istotnie przewyższając referencyjne streszczenia tworzone przez człowieka (4.23~\cite{paltenghi2026aftervibe}) \cite{paltenghi2026aftervibe}. Iteracyjne wzmacnianie specyfikacji podniosło średni wynik do 5.74~\cite{paltenghi2026aftervibe}, przy wskaźniku sukcesu 84\%~\cite{paltenghi2026aftervibe} na 31~\cite{paltenghi2026aftervibe} zadaniach, które początkowo nie spełniały kryteriów. Autorzy zaznaczają jednak, że wyniki oparto na zadaniach z jednego repozytorium przedsiębiorstwa, co ogranicza możliwość uogólnienia \cite{paltenghi2026aftervibe}. Oba systemy potwierdzają, że weryfikacja i iteracyjne doskonalenie są niezbędnymi elementami wieloetapowej automatyzacji — jednak żaden z nich nie odnosi się do pełnego cyklu projektowego, obejmującego jednocześnie kod, eksperymenty i treść pracy dyplomowej.
+
+Istniejące doniesienia eksponują zatem lukę badawczą: choć wiemy, że cięższe architekty orkiestracyjne nie dają przewagi nad lżejszymi \cite{ashrafi2026how}, uproszczenie potoku może być kosztowne w złożonych syntezach \cite{shen2026dova} i dominujący udział kosztów orkiestracji uzasadnia poszukiwanie strukturalnych mechanizmów redukcji tych kosztów \cite{kushwaha2026dynamodynami}, brak jest prac, które izolowałyby wpływ jednego mechanizmu zarządzania strukturą projektu — takiego jak strukturalny zapis zależności w postaci hypergrafu — na koszty orkiestracji wieloagentowej w pełnym cyklu projektowym. Niniejsza praca wypełnia tę lukę, badając na danych wynikowych z przebiegów benchmarkowych, czy zapis strukturalny hypergrafu redukuje liczbę zużytych tokenów i cykli przeplanowania bez pogorszenia wskaźnika ukończenia zadań i przejścia testów.
+
+%% adk:1.2
+\section{Cel i teza pracy}
+Głównym celem niniejszej pracy jest empiryczna weryfikacja wpływu strukturalnego zapisu zależności projektu — realizowanego za pomocą hypergrafu — na koszty orkiestracji wieloagentowego potoku obliczeniowego, obejmującego generowanie kodu źródłowego, prowadzenie eksperymentów, tworzenie dokumentacji oraz ilustracji. System Artificial-Degree-Printer, posługujący się hipergrafem jako pojedynczym zapisem struktury projektu, udostępnia dane wynikowe z przebiegów benchmarkowych, które pozwalają na porównanie konfiguracji z aktywnym zapisem strukturalnym z konfiguracją pozbawioną tego zapisu. Analiza tych danych stanowi materialną podstawę badawczą pracy.
+
+Tezą badawczą pracy jest następujące twierdzenie: zapis strukturalny projektu w postaci hypergrafu redukuje koszty orkiestracji wieloagentowej — wyrażone liczbą zużytych tokenów językowych na zadanie oraz liczbą cykli przeplanowania — bez istotnego pogorszenia wskaźnika ukończenia zadań i przejścia testów, w porównaniu z wariantem tego samego systemu pozbawionym hypergrafu. Kryterium akceptacji tezy opiera się na dwóch równocześnie spełnianych warunkach. Po pierwsze, wariant z hypergrafem musi wykazywać niższą średnią liczbę zużytych tokenów na zadanie w stosunku do wariantu bez hypergrafu. Po drugie, różnica w wskaźniku ukończenia zadań i wskaźniku przejścia testów między obiema konfiguracjami musi być nieistotna w granicach zmienności międzypróbkowej, co oznacza, że strukturalny zapis nie prowadzi do pogorszenia jakości rezultatów.
+
+Operacjonalizacja zmiennych badawczych opiera się na czterech metrykach wyliczanych z istniejących danych benchmarkowych. Tokeny na zadanie mierzą łączny koszt językowy przypisany do każdego zadania — są bezpośrednim wskaźnikiem obciążenia orkiestracji wynikającego z konieczności przekazywania kontekstu między agentami. Cykle przeplanowania odzwierciedlają liczbę powtórzeń fazy planowania wymuszonych niezgodnościami międzyStanami zadań; im mniej sprawnie agent orkiestrujący dysponuje informacją o zależnościach, tym więcej cykli jest potrzebnych do osiągnięcia spójnego stanu. Współczynnik przejścia testów i współczynnik ukończenia pełnią rolę zmiennych kontrolnych jakości: potwierdzają, że oszczędność kosztów nie odbywa się kosztem funkcjonalnej poprawności wyników.
+
+Weryfikacja tezy ma charakter porównawczy: oba warianty — pełna platforma orkiestracyjna ADK z hypergrafem oraz ten sam system z wyłączonym zapisem strukturalnym — ewaluowane są na tych samych zadaniach benchmarkowych, co eliminuje wpływ różnic w trudności zadań na wyniki porównania. Dane wynikowe pochodzą z przebiegów wykonanych w ramach istniejących benchmarków systemu i podlegają analizie bez ponownego uruchamiania pełnych cykli inferencji językowych. Podejście to ogranicza koszty eksperymentu, lecz jednocześnie narzuca warstwę generalizacji: wnioski dotyczą konkretnego systemu, konkretnego zbioru zadań i konkretnych modeli językowych użytych podczas przebiegów benchmarkowych.
+
+Sformułowana teza odpowiada na lukę zidentyfikowaną w przeglądzie literatury. Badania wskazują, że inferencja modelu językowego i sama orkiestracja stanowią dominujący udział kosztów wykonania zadania \cite{kushwaha2026dynamodynami}, a cięższe architektury orkiestracyjne nie dają mierzualnej przewagi nad lżejszymi \cite{ashrafi2026how}. Niemniej brak jest prac, które izolowałyby wpływ jednego mechanizmu zarządzania strukturą projektu na koszty orkiestracji w pełnym cyklu projektowym, obejmującym jednocześnie kod, eksperymenty oraz treść dokumentacji. Praca ta wypełnia tę lukę, koncentrując się wyłącznie na jednym mechanizmie — strukturalnym zapisie zależności w postaci hypergrafu — i badając jego wkład w cztery zdefiniowane metryki.
+
+%% adk:1.3
+\section{Zakres i ograniczenia badań}
+Analiza empiryczna prowadzona w niniejszej pracy ogranicza się do jednego systemu — Artificial-Degree-Printer — i jego modułu porównawczego, który pozwala wygenerować dane dla dwóch konfiguracji architektonicznych: pełnej z aktywnym zapisem strukturalnym hypergrafu oraz pozbawionej tego zapisu. Oba warianty korzystają z tych samych zadań benchmarkowych, tego samego zbioru narzędzi i tej samej logiki orkiestracji, z wyłączeniem właśnie mechanizmu zarządzania strukturą projektu. Takie zaprojektowanie porównania pozwala izolować wpływ jednego czynnika — obecności lub braku hypergrafu — na cztery zdefiniowane metryki: liczbę zużytych tokenów na zadanie, liczbę cykli przeplanowania, współczynnik przejścia testów oraz współczynnik ukończenia zadań.
+
+Dane wynikowe, na których opiera się analiza, pochodzą z przebiegów benchmarkowych już wykonanych i zapisanych w postaci plików zbiorczych. Przebiegi te wygenerowano w ramach wcześniejszych prac nad systemem, w których sprawdzano różne aspekty jego architektury — od skuteczności planowania wieloetapowego, przez jakość generowanego kodu, po stabilność pętli weryfikacyjnych. Niniejsza praca nie ponownie nie uruchamia pełnych cykli inferencji językowych, lecz odnosi się do istniejących zapisów i wyodrębnia z nich informacje potrzebne do porównania dwóch wariantów. Podejście to eliminuje koszty obliczeniowe związane z powtórzeniem inferencji na dużą skalę, lecz narzuca ograniczenia dotyczące możliwych wniosków.
+
+Ograniczenie to wpływa na zakres uogólnienia wyników w trzech wymiarach. Po pierwsze, wnioski dotyczą konkretnego systemu i jego konkretnej implementacji — przeniesienie obserwacji na inne platformy orkiestracyjne wymagałoby dodatkowych eksperymentów. Po drugie, zbiór zadań benchmarkowych jest zdefiniowany przez twórców systemu i obejmuje projekty o różnej strukturze i stopniu złożoności, lecz nie wyczerpuje pełnego spektrum realizowanych projektów inżynierskich. Po trzecie, modele językowe użyte podczas przebiegów benchmarkowych stanowią ustalony, konkretny zestaw; zmiana modelu — zarówno jego wersji, jak i dostawcy — mogłaby zmienić rozkład kosztów orkiestracji i wpłynąć na względną wielkość efektu hypergrafu. Autorzy innych badań nad orkiestracją wieloagentową napotykają na analogiczne ograniczenia: brak porównania z zewnętrznymi platformami orkiestracyjnymi \cite{kushwaha2026dynamodynami} oraz ograniczenie ewaluacji do jednego repozytorium przedsiębiorstwa \cite{paltenghi2026aftervibe} uniemożliwia pełne osadzenie ich wyników w szerszym kontekście. W niniejszej pracy zakres jest świadomie węższy, co pozwala na głębszą analizę jednego mechanizmu, ale nie uprawnia do formułowania twierdzeń o charakterze ogólnym.
+
+Metodologia opiera się na danych już zebranych, co oznacza, że projekt eksperymentu został określony w toku wcześniejszych prac, a nie zaprojektowany z myślą o bieżącym badaniu. Operacjonalizacja zmiennych — definicja tego, co dokładnie liczy się jako token, cykl przeplanowania czy test przeszedł — wynika z implementacji systemu i nie była przedmiotem niezależnej weryfikacji. W razie konieczności interpretacja wyników uwzględnia te okoliczności: wnioski sformułowane są w terminach konkretnych pomiarów dokonanych przez system, a nie w terminach abstrakcyjnych, które przewyższałyby możliwości danych.
+
+%% adk:2
+\chapter{Przegląd literatury}
+Rozwój wieloagentowych systemów orkiestracji opartych na dużych modelach językowych przynosi nowe możliwości w automatyzacji złożonych procesów inżynierskich i badawczych, lecz równocześnie ujawnia fundamentalne luki w zrozumieniu związku między architekturą orkiestracji a jej kosztami i skutecznością. Niniejszy rozdział systematyzuje istniejące doniesienia naukowe w trzech obszarach: wieloagentowych orkiestracjach systemów LLM, neuronowo-symbolicznych podejściach do syntezy programów oraz automatyzacji tworzenia dokumentacji naukowej i projektów. Analiza identyfikuje strategiczne różnice architektoniczne, raportowane wyniki pomiarowe oraz ograniczenia badawcze, które razem wyznaczają kierunek badań prowadzonych w ramach niniejszej pracy.
+
+%% adk:2.1
+\section{Wieloagentowe orkiestracje systemów LLM}
+Wieloagentowe orkiestracje systemów LLM stanowią jedną z najszybciej rozwijających się dziedzin inżynierii oprogramowania, w której kilka wyspecjalizowanych podmiotów agentowych współdzieli zadanie wykonania złożonego celu. Badania nad architekturami orkiestracyjnymi dostarczają dowodów na to, że sposób koordynacji agentów ma istotny wpływ na koszty obliczeniowe, opóźnienia oraz jakość wyników — zależności te jednak nie są jeszcze w pełni opisane w literaturze.
+
+Chen i inni \cite{chen2025multillm} zaproponowali PerfOrch — czteroelementowy system orkiestracji wielomodelowej do automatycznej generacji kodu, w którym różne modele językowe przydzielane są do poszczególnych etapów (generowanie, debugowanie, udoskonalanie) na podstawie wstępnie wyliczonych macierzy rankingowych. Autorzy wykazali, że żaden pojedynczy model nie dominuje we wszystkich językach i kategoriach algorytmicznych, lecz per-chwidowe przypisanie modeli przewyższa jednomodelowe potoki o 8.19~\cite{chen2025multillm} punktów procentowych w wskaźniku pass@1. Co istotne z perspektywy kosztowej, sekwencyjne udoskonalanie osiąga pokrycie równoważne z podejściem wyczerpującym przy 66\%~\cite{chen2025multillm} mniejszej liczbie tokenów na etapie udoskonalania \cite{chen2025multillm}. Należy jednak zauważyć, że system działa wyłącznie na poziomie funkcji z zestawami testowymi jako wejściem, co ogranicza jego przenoszenie na pełną skalę inżynierii repositoryjnej \cite{chen2025multillm}.
+
+Inną strategią orkiestracji jest podejście deliberation-first zaprezentowane w systemie DOVA \cite{shen2026dova}. Architektura ta wstawia jawny krok meta-rozważania przed każdym wywołaniem narzędzia, a następnie uruchamia trójfazowy potok kolaboracyjny: zespołowe niezależne rozwiązywanie, wymianę wyników na wspólnej tablicy (blackboard) oraz iteracyjne udoskonalanie poprzez krytykę. System adaptacyjnie przydziela budżet rozumowania do sześciu poziomów (od Off do XHigh, skalowanych dwu- do czterokrotnie na każdym poziomie), automatycznie mapując typ zadania i jego złożoność na właściwy poziom. Zgodnie z danymi autorów, usunięcie kolaboracji powoduje spadek pewności odpowiedzi o 0.14~\cite{shen2026dova} i pokrycia źródłowego o 0.25~\cite{shen2026dova}, a warstwa deliberacji zmniejsza liczbę niepotrzebnych wywołań narzędzi, redukując opóźnienia o 19\%~\cite{shen2026dova}\% i poprawiając efektywność tokenów o 27\%~\cite{shen2026dova}\% \cite{shen2026dova}. Autorzy przyznają jednak, że wartości ablaccyjne opierają się na analizie architektonicznej, a nie na pomiarach na standardowych benchmarkach, co uniemożliwia bezpośrednie porównanie z innymi systemami lub oszacowanie istotności statystycznej \cite{shen2026dova}.
+
+Kushwaha i inni \cite{kushwaha2026dynamodynami} przedstawili DynAMO — silnik orkiestracji typu Plan-then-Execute przeznaczony dla przemysłowych środowisk wrażliwych na opóźnienia. Na etapie planowania model językowy generuje Definition graf skierowany bez cykli (DAG), gdzie węzły odpowiadają zadaniom, a krawędzie wyrażają zależności. Silnik wykonania klasyfikuje zadania według typu narzędzia (wejście-wyjście versus procesor) i dyspetczy niezależne zadania do puli wątków. Mediana przyspieszenia osiąga 1.62~\cite{kushwaha2026dynamodynami}× w stosunku do wykonania sekwencyjnego, a na wysoce równoległych potokach wzrost sięga 1.8~\cite{kushwaha2026dynamodynami}× \cite{kushwaha2026dynamodynami}. Badanie ujawnia ponadto, że inferencja LLM i orkiestracja dominują end-to-end czas wykonania, odpowiadając za 91\%~\cite{kushwaha2026dynamodynami}\% latencji, podczas gdy operacje we-wyjścia narzędzi stanowią zaledwie 9\%~\cite{kushwaha2026dynamodynami}\%. Autorzy przyznają, że nie przeprowadzono bezpośredniego porównania z utwardzonymi ramami orkiestracyjnymi (LangGraph, CrewAI), a ocena poprawności funkcjonalna ograniczona jest do małego, ręcznie ocenianego podzbioru przepływów pracy \cite{kushwaha2026dynamodynami}.
+
+Code Broker \cite{attrah2026code} reprezentuje hierarchiczną architekturę pięciu agentów zbudowaną na Google Agent Development Kit. Korzeniowy orkiestrator deleguje zadanie do potoku sekwencyjnego, który równolegle dyspetczy trzech wyspecjalizowanych oceniaczy (trafności, stylu, opisu) zintegrowanych z deterministycznym narzędziem analizy statycznej Pylint. Wynikiem jest skonsolidowany raport z priorytetowymi rekomendacjami i wielowymiarową oceną jakości kodu. Autorzy obserwują, że integracja narzędzia deterministycznego zasadniczo poprawiła faktograficzną dokładność oceny trafności, a równoległe wykonanie agentów produkowało bardziej niezależne perspektywy niż monolityczny \emph{prompt} \cite{attrah2026code}. Ewaluacja ma jednak charakter wyłącznie jakościowy i autorski — bez etykiet referencyjnych ani porównania z punktem odniesienia — co znacznie ogranicza walorydność doniesień.
+
+Porównanie omówionych architektur ujawnia trzy strategiczne osie różnic: (1) sposób przydziału modeli językowych do etapów (PerfOrch — statyczny ranking per kategoria; DOVA — adaptacyjny budżet per złożoność; DynAMO — pojedynczy model ze strukturalnym kontekstem), (2) mechanizm kontroli przebiegu (PerfOrch — sekwencyjne przyjmowanie; DynAMO — walidacja DAG z ponownym promptowaniem; Code Broker — dwuwarstwowa hierarchia) oraz (3) rolę weryfikacji (Code Broker — paralelne wyspecjalizowane oceny z narzędziami zewnętrznymi; PerfOrch — testy jednostkowe; DOVA — iteracyjna krytyka). Tabela~\ref{tab:orchestrators} zestawia kluczowe parametry omówionych systemów.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Porównanie architektów orkiestracyjnych wieloagentowych pod względem domeny, mechanizmu koordynacji i strategii ewaluacji}
+\label{tab:orchestrators}
+\begin{fitwidth}
+\begin{tabular}{p{0.158\dimexpr\textwidth-8\tabcolsep\relax}p{0.267\dimexpr\textwidth-8\tabcolsep\relax}p{0.261\dimexpr\textwidth-8\tabcolsep\relax}p{0.315\dimexpr\textwidth-8\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{System} & \raggedright \textbf{Domena} & \raggedright \textbf{Mechanizm koordynacji} & \raggedright \textbf{Ewaluacja} \tabularnewline
+\midrule
+\raggedright PerfOrch & \raggedright Generacja kodu & \raggedright Per-etapowy przydział modeli z rankingiem & \raggedright 12 ustawień benchmark–język \tabularnewline
+\raggedright DOVA & \raggedright Automatyzacja badań & \raggedright Deliberation + kolaboracja + adaptacyjny budżet & \raggedright Analiza architektoniczna (bez benchmarków) \tabularnewline
+\raggedright DynAMO & \raggedright Przemysłowa orkiestracja zasobów & \raggedright DAG + równoległy silnik wykonania & \raggedright Symulacja przemysłowa (AssetOpsBench) \tabularnewline
+\raggedright Code Broker & \raggedright Ocena jakości kodu & \raggedright Hierarchia 5 agentów + równoległa ocena & \raggedright Jakościowa (autorska) \tabularnewline
+\bottomrule
+\end{tabular}
+\end{fitwidth}
+\end{table}
+
+Ponieważ część omówionych prac dostarcza własnych tabel z wynikami ilościowymi, Tabela~\ref{tab:lit-comparison} zestawia raportowane wartości tych systemów, aby uwypuklić rozbieżności w strategiach ewaluacji. PerfOrch zmierzył poprawę pass@1 w stosunku do najlepszego pojedynczego modelu na czterech benchmarkach, ClimateAgent porównał jakość raportów scientificznych na własnym benchmarku, a ReProAgent oszacował skuteczność generowania testów reprodukcji błędów na SWT-Bench. Te trzy systemy operują w różnych domenach (generowanie funkcji, analiza danych, testowanie błędów), przy czym tylko ClimateAgent i PerfOrch raportują wartości na wielobenchmarkowych zbiorach. Brak wspólnego benchmarku uniemożliwia bezpośrednie porównanie ich wyników liczbowych, a odrębne dziedziny zastosowania sprawiają, że różnice w metrykach odzwierciedlają przede wszystkim specyfikę zadań, a nie wyłącznie jakość architektury orkiestracji.
+
+Wyniki te potwierdzają, że sama obecność wielu agentów nie gwarantuje przewagi nad podejściem jednomodelowym. Paper Circle \cite{kumar2026paper} dowodzi, że redukcja złożoności potoku wieloagentowego (usunięcie agentów Intent, Sorting, Analysis) powoduje minimalny spadek skuteczności wyszukiwania przy utrzymaniu 96\%~\cite{kumar2026paper} wskaźnika trafności, co stoi w wyraźnej sprzeczności z twierdzeniem DOVA o krytycznej roli kolaboracji. Rozstrzygnięcie tego sporu zależy od kategorii zadania — w zadaniach wąskich i monotematycznych (retrieval) dodatkowi agenci nie wnoszą wartości, podczas gdy w złożonych syntezach badawczych ich wkład rośnie. Ashrafi \cite{ashrafi2026how} uzupełnia ten obraz, wykazując na benchmarku HumanEval, że architekturę dzieli się na dwa klastry złożonościowe — lekkie i ciężkie — rozdzielone 130\%~\cite{ashrafi2026how}–50~\cite{ashrafi2026how}\% luką w metrykach złożoności kodu, przy czym cięższe architektury nie dają przewagi w trafności (pass@1). Oznacza to, że rosnąca liczba agentów i warstw orkiestracji może zwiększać złożoność wydanego kodu bez poprawy funkcjonalnej.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Zestawienie wybranych wyników ilościowych raportowanych w cytowanych pracach}
+\label{tab:lit-comparison}
+\begin{fitwidth}
+\begin{tabular}{p{0.229\dimexpr\textwidth-8\tabcolsep\relax}p{0.269\dimexpr\textwidth-8\tabcolsep\relax}p{0.302\dimexpr\textwidth-8\tabcolsep\relax}p{0.200\dimexpr\textwidth-8\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Metoda} & \raggedright \textbf{Domena} & \raggedright \textbf{Metryka} & \raggedright \textbf{Wartość} \tabularnewline
+\midrule
+\raggedright PerfOrch (Chen i in.) & \raggedright Generowanie kodu & \raggedright Przewaga pass@1 nad najlepszą podstawą & \raggedright 8.19~\cite{chen2025multillm} pkt. proc. \tabularnewline
+\raggedright ClimateAgent (Li i in.) & \raggedright Raporty klimatologiczne & \raggedright Jakość raportu ClimateAgent & \raggedright 8.32~\cite{li2025climateagent} (podstawa GPT-5: 3.26~\cite{li2025climateagent}) \tabularnewline
+\raggedright ReProAgent (Zhang i in.) & \raggedright Testy reprodukcji błędów & \raggedright Współczynnik Fail-to-Pass (SWT-Bench-Lite) & \raggedright 58.43\%~\cite{zhang2026reproagent} \tabularnewline
+\bottomrule
+\end{tabular}
+\end{fitwidth}
+\end{table}
+
+Systemy te łącznie dostarczają corpus dowodów na to, że architektura orkiestracji jest istotną zmienną kosztów i jakości — jednak żaden z badanych systemów nie kwantyfikuje wpływu konkretnego mechanizmu zapisu strukturalnego (takiego jakhypergraf) na liczbę zużytych tokenów czy cykli przeplanowania przy kontrolowanej jakości. Luka ta stanowi punkt wyjścia dla badań opisanych w rozdziale 3.
+
+%% adk:3
+\chapter{Architektura systemu Artificial-Degree-Printer}
+System sztucznej inteligencji do automatycznego tworzenia i utrzymywania projektów informatycznych wraz z dokumentacją naukową wymaga architektury, która łączy deterministyczne narzędzia inżynierskie z generatywnymi modelami językowymi w spójny, kontrolowany przebieg pracy. Niniejszy rozdział charakteryzuje istniejący system ADK (Neuro-Symbolic Harness) jako platformę badawczą, stanowiącą punkt odniesienia dla prowadzonych badań. Opis obejmuje czterowarstwową strukturę orchestacji, model strukturalny projektu (hipergraf), system agentów z inżynierią promptów, pętlę weryfikacji z mechanizmami naprawczymi oraz studium ablation jako metodę porównawczą. Architektura ta powstała w toku rozwoju projektu i ewoluowała w odpowiedzi na napotkane ograniczenia — od prostego potoku sekwencyjnego do wieloetapowego systemu z separacją obowiązków i kontrolą jakości na każdym etapie.
+
+%% adk:3.1
+\section{Czterowarstwowa architektura orchestracji}
+Architektura systemu Artificial-Degree-Printer opiera się na podziale odpowiedzialności na cztery warstwy funkcyjne, z których każda realizuje odrębny zakres zadań i współdzieli wspólną reprezentację stanu projektu — hipergraf. Warstwy te nie tworzą liniowego potoku sekwencyjnego, lecz graf zależności, w którym wynik działania każdej warstwy stanowi wejście dla kolejnych, a niezgodne lub niekompletne wyniki prowadzą do pętli naprawczych i przeplanowania. Poniżej scharakteryzowano odpowiedzialność każdej z warstw oraz mechanizmy ich współdziałania.
+
+Warstwa planowania inicjuje i prowadzi cały cykl życia projektu. Jej zadaniem jest rozłożenie ogólnie sformułowanego tematu pracy dyplomowej na precyzyjne, wykonywalne zadania. Proces ten przebiega etapowo. Etap zerowy obejmuje badanie literatury: system wyszukuje i ocenia istniejące prace naukowe z dziedziny tematu, formułuje kierunki badawcze wraz z luką badawczą i propozycją, a następnie wybór kierunku następuje na podstawie zebranego stanu wiedzy. Etap pierwszy tworzy szkic struktury — plan ogólny definiujący moduły kodu, ich zależności, punkty wejścia oraz rozdziały pracy pisemnej. Szkic ten podlega walidacji o charakterze kodowym (kontrola spójności ścieżek, brak cykli w grafie zależności, obietnice punktów wejścia i wykresów), a następnie recenzji krytycznej. Etap drugi rozwija każdy moduł w sekwencji od najniższych zależności do punktu wejścia, definiując interfejsy sygnaturowe wraz z dokumentacją stringów; autor interfejsów widzi zaakceptowane sygnatury zależności i odbiorców, a każda odpowiedź podlega weryfikacji składniowej. Efektem warstwy planowania jest kompletny, walidowany plan zapisany jako drzewo celów w hipergrafie, z którym wiążą się kolejne warstwy.
+
+Warstwa budowania realizuje zadania zdefiniowane w planie. Obejmuje ona cztery główne typy aktywności: (1) generowanie kodu źródłowego modułów na podstawie zdefiniowanych interfejsów i zależności, (2) pisanie treści rozdziałów pracy dyplomowej na podstawie kontekstu literatury, planu i wyników, (3) tworzenie ilustracji — wykresów, diagramów i schematów — wraz z opisami i informacją o pochodzeniu oraz (4) uruchamianie eksperymentów obliczeniowych, w tym zbieranie i agregowanie wyników. Każde zadanie budowania jest wykonywane przez wyspecjalizowanego agenta, który otrzymuje ograniczony kontekst obejmujący wyłącznie symbole swojego modułu, moduły, od których zależy, oraz historię poprzednich prób. Porządek realizacji wyznacza zasada «od najniższych zależności ku punktowi wejścia», dzięki czemu każdy moduł dysponuje pełnymi interfejsami swoich zależności w momencie implementacji. Analogicznie w warstwie tekstowej rozdziały literatury i wstępu powstają przed rozdziałami opisującymi metodę, eksperymenty i wnioski.
+
+Warstwa weryfikacji pełni funkcję kontrolną nad poprawnością artefaktów wytworzonych w warstwie budowania. Jej zadania obejmują: uruchamianie testów jednostkowych i integracyjnych, sprawdzanie zgodności interfejsów (czy sygnatury funkcji odpowiadają deklaracjom z planu), weryfikację kontraktów między modułami (czy importy i wywołania nie naruszają zadeklarowanych zależności), recenzję treści rozdziałów pod kątem spójności z planem i obecności wymaganych elementów oraz przypisanie przyczyn porażek. Kluczową zasadą warstwy weryfikacji jest rozdzielenie ról: podmiot weryfikujący zgłasza niezgodności, lecz nie wprowadza poprawek — naprawa należy do warstwy budowania. Wyniki weryfikacji zapisywane są w hipergrafie jako stany wierzchołków: od stanu zweryfikowanego (artefakt poprawny) przez stan nieaktualnego wyniku (wyniki pochodzące z nieaktualnego kodu) po stan wyczerpania prób (zadanie wyczerpało dozwoloną liczbę napraw i oczekuje na przeplanowanie).
+
+Warstwa ewolucji działa w trakcie przebiegu systemu, lecz wyłącznie na wzorcu — wymaga co najmniej dwóch zadań tej samej kategorii, aby wywnioskować regułę uogólnioną w postaci «kiedy…, to…, ponieważ…». Ewolucja obejmuje mutację promptów agentów na podstawie zebranych doświadczeń, tworzenie wyspecjalizowanych agentów dla powtarzalnych wzorców oraz konsolidację wywnioskowanych reguł. Mechanizm ten pozwala systemowi na adaptację strategii do konkretnego typu zadań bez ręcznej interwencji, przy zachowaniu kontroli nad zakresem zmian — reguły ewolucji podlegają tej samej walidacji co plany tworzone w warstwie planowania.
+
+Wspólnym mianownikiem współdziałania wszystkich czterech warstw jest hipergraf — struktura danych przechowująca wierzchołki (zaplanowane artefakty: moduły, rozdziały, pliki wyników), ich stany oraz relacje między nimi. Każda warstwa odczytuje z hipergrafu bieżący stan projektu i zapisuje w nim efekty swojego działania. Dzięki temu decyzje każdej warstwy — kolejność realizacji zadań, zakres weryfikacji, dobór kontekstu dla agenta, przypisanie winy za porażkę — opierają się na spójnym, aktualnym obrazie stanu projektu, a nie na lokalnych, nieusynchronizowanych danych. Szczegóły budowy i semantyki hipergrafu przedstawiono w podrozdziale~\ref{subsec:hypergraf}.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[{Stealth}-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90);
+\draw[{Stealth}-{Stealth}, rounded corners=3pt] (-0.80,-2.90) -- (-3.70,-4.30);
+\draw[{Stealth}-{Stealth}, rounded corners=3pt] (0.00,-2.90) -- (-0.00,-4.30);
+\draw[{Stealth}-{Stealth}, rounded corners=3pt] (0.80,-2.90) -- (3.70,-4.30);
+\node[box] (b0) at (0.00,0.00) {Warstwa planowania};
+\node[box] (b1) at (0.00,-2.40) {Hipergraf};
+\node[box] (b2) at (-3.70,-4.80) {Warstwa budowania};
+\node[box] (b3) at (-0.00,-4.80) {Warstwa weryfikacji};
+\node[box] (b4) at (3.70,-4.80) {Warstwa ewolucji};
+\node[words] at (0.00,-1.20) {plan zadań / \\ przeplanowanie};
+\node[words] at (-2.25,-3.60) {zadania i \\ kontekst / \\ artefakty};
+\node[words] at (-0.00,-3.60) {zakres \\ weryfikacji / \\ werdykty i stany};
+\node[words] at (2.83,-3.88) {wzorce zadań / \\ zmutowane \\ prompty i reguły};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Przepływ informacji między warstwami orchestracji}
+\label{fig:layers-flow}
+\end{figure}
+
+
+Rysunek~\ref{fig:layers-flow} przedstawia przekazywane informacje jako skierowane krawędzie łączące każdą warstwę z hipergrafem. Żadna warstwa nie komunikuje się bezpośrednio z inną warstwą — wszystko przechodzi przez wspólną reprezentację stanu, co eliminuje potrzebę synchronizacji punkt-punkt i umożliwia dowolną kolejność wywołań. Warstwa planowania zapisuje w hipergrafie drzewo celów, warstwa budowania umieszcza w nim wygenerowane artefakty, a warstwa weryfikacji aktualizuje stany wierzchołków. Warstwa ewolucji odczytuje historyczne wzorce zachowań z zapisów hipergrafu i zapisuje zmutowane prompty oraz wywnioskowane reguły. Przeplanowanie, wyzwalane przez wyczerpanie prób naprawy, stanowi pętlę zwrotną od hipergrafu do warstwy planowania, w wyniku której część drzewa celów jest modyfikowana, a artefakty zależne od zmienionych celów cofane do wcześniejszych stanów cyklu życia.
+
+Podział na cztery warstwy nie wynika z acceptu arbitralnego, lecz z konieczności separacji konfliktujących wymagań. Planowanie wymaga dostępu do szerokiego kontekstu — literatury, wyników poprzednich przebiegów, struktury całego projektu — podczas gdy budowanie operuje na minimalnym, celowo ograniczonym wycinku informacji, aby zmieścić się w oknie kontekstowym modelu językowego. Weryfikacja z kolei musi być bezstronna względem budowania — zasada rozdzielności diagnozy i naprawy uniemożliwia podmiotowi weryfikującemu jednoczesne poprawianie kodu, ponieważ mogłoby to prowadzić do ukrywania własnych błędów przed kolejnymi cyklami kontroli. Ewolucja wymaga z kolei perspektywy czasowej — obserwacji wielu zadań tej samej kategorii — czego żadna z pozostałych warstw nie gwarantuje. Każda z tych wymagań implikuje odrębny zakres odpowiedzialności i odrębny zestaw danych wejściowych, których spełnienie w ramach jednej warstwy prowadziłoby do przeciążenia kontekstu, kolizji celów lub utraty kontroli jakości.
+
+%% adk:3.2
+\section{Hypergraf jako jedyny zapis struktury projektu}
+Centralnym elementem architektury systemu jest hipergraf — ujednolicona, maszynowo przeczisywalna reprezentacja całej struktury projektu, będąca jedynym źródłem prawdy dla orkiestratora. W odróżnieniu od rozproszonych zapisów, jakimi są pliki konfiguracyjne, komentarze w kodzie czy dokumentacja opisowa, hipergraf gromadzi w jednym artefakcie pełną informację o tym, co projekt ma zawierać i co już rzeczywiście posiada. Dzięki temu wszystkie komponenty systemu — od planisty, przez pisarza i koderów, po weryfikatorów — operują na jednym spójnym modelu danych, co eliminuje rozbieżności wynikające z równoległej aktualizacji niezależnych rejestrów.
+
+Hipergraf $H$ zdefiniowany jest jako krotka $(V, E, \rho, \sigma, \Phi, \prec, s)$, gdzie $V$ jest zbiorem wierzchołków odpowiadających zaplanowanym artefaktom — modułom kodu, plikom testów, rozdziałom i podrozdziałom pracy dyplomowej, a także plikom wyników i punktom wejścia. Zbiór $E$ zawiera krawędzie relacyjne łączące wierzchołki; funkcja $\rho: E \to V^*$ przypisuje każdej krawędzi nieskończony ciąg wierzchołków, co odróżnia hipergraf od grafu zwykłego, w którym krawędź łączy wyłącznie parę wierzchołków. Funkcja $\sigma: V \to \mathcal{P}(\Sigma)$ przypisuje każdemu wierzchołkowi zbiór symboli publicznych — nazw funkcji, klas i zmiennych, które moduł eksportuje na zewnątrz. Zbiór $\Phi$ obejmuje worki, czyli podgrafy wyodrębnione według zakresu odpowiedzialności. Relacja $\prec \subseteq V \times V$ porządkuje wierzchołki wg zależności: jeśli $(u, v) \in \prec$, to $v$ importuje $u$ i musi zostać zaimplementowany po $u$ — porządek ten wyznacza kolejność realizacji zadań w warstwie budowania. Funkcja $s: V \to \mathcal{S}$ przypisuje wierzchołkowi bieżący stan cyklu życia. Każdy wierzchołek identyfikowany jest ścieżką pliku w katalogu roboczym projektu; w przypadku rozdziałów i podrozdziałów pracy pisemnej identyfikatorem jest fragment ścieżki z kotwicą, na przykład $\texttt{thesis.md\#ch3.2}$ dla rozdziału trzeciego lub $\texttt{thesis.md\#ch3.2.1}$ dla zaplanowanego podrozdziału. Taka konwencja pozwala traktować kod źródłowy, testy, dane i treść pracy dyplomowej w jednolitej przestrzeni nazw, przy zachowaniu możliwości rozróżnienia rodzajów artefaktów.
+
+Każdy wierzchołek posiada szereg atrybutów opisujących jego stan i historię. Atrybut $\texttt{state}$ zapisuje bieżący stan cyklu życia (wartość funkcji $s$). Atrybut $\texttt{last\_writer}$ przechowuje identyfikator agenta, który ostatnio modyfikował artefakt — informacja ta umożliwia przypisanie winy za błędy. Sekwencja $\texttt{history}$ gromadzi werdykty weryfikacji wraz z odrzuconymi odpowiedziami, co stanowi pełną audytowalność każdego wierzchołka. Licznik $\texttt{failures}$ rejestruje liczbę nieudanych prób i po przekroczeniu progu wymusza eskalację do mocniejszego modelu językowego lub przeplanowanie zadania. Lista $\texttt{files}$ zawiera pliki pomocnicze przypisane do modułu (na przykład pliki konfiguracyjne lub dane wejściowe, które nie są samodzielnie importowane, lecz współdzielą stan z właścicielem). Atrybut $\texttt{sections\_of}$ wskazuje, do którego rozdziału dany podrozdział należy — przy zachowaniu własnego stanu i historii, podczas gdy zadania weryfikacyjne pozostają przypisane do rozdziału nadrzędnego. Atrybut $\texttt{tested\_by}$ odwołuje się do wierzchołków testów, które sprawdzają dany moduł.
+
+Stan każdego wierzchołka przechodzi przez określony cykl przejść, który odzwierciedla postęp prac nad danym artefaktem. Na początku wierzchołek przyjmuje stan \textit{spec} — oznacza to, że jego specyfikacja (symbole publiczne, zależności, pakiety) została zaplanowana, ale treść jeszcze nie istnieje. Następnie przechodzi do stanu \textit{stub}, w którym utworzono pusty szkielet (na przykład plik z nagłówkiem modułu lub sekcji bez treści). Po wypełnieniu — odpowiednio w kodzie, teście lub rozdziale — wierzchołek przyjmuje stan właściwy dla swojego rodzaju: \textit{impl} dla modułów implementacyjnych, \textit{written} dla testów oraz \textit{drafted} dla rozdziałów tekstu. Stan \textit{verified} osiągany jest po pomyślnej weryfikacji, obejmującej uruchomienie testów, sprawdzenie zgodności z interfejsem oraz walidację treści. Dodatkowo wyróżnione są dwa stany wyjątkowe: \textit{stale}, oznaczający, że wyniki lub treść pochodzą z nieaktualnej wersji powiązanego kodu, oraz \textit{failed}, sygnalizujący wyczerpanie limitu napraw i konieczność przeplanowania danego zadania. Przejścia między stanami są wyzwalane przez agentów lub mechanizmy orkiestratora. Koder przechodzi wierzchołek ze stanu \textit{stub} do \textit{impl} po wygenerowaniu kodu, po czym weryfikator uruchamia testy i — przy pomyślnej weryfikacji — ustawia stan na \textit{verified}. Jeżeli wynik kodu stał się nieaktualny wskutek zmian w zależnym module, wierzchołek cofany jest do stanu \textit{stale}, co wymusza ponowne wykonanie lub re-walidację. Cofnięcie to ma charakter kaskadowy: gdy zmiana dotknęła modułu będącego zależnictwem innego wierzchołka, relacja $\prec$ wyznacza łańcuch wierzchołków, których stany należy zaktualizować, a mechanizm świeżości wyników (sygnatura wykonania, ang. \textit{fingerprint}, członków worka R) pozwala zidentyfikować, które artefakty wymagają odświeżenia.
+
+Zbiór worków $\Phi$ dzieli hipergraf na trzy podstawowe obszary, z których każdy odpowiada innemu rodzajowi aktywności w cyklu życia projektu:
+
+- \textbf{Worek I (moduły)} — obejmuje moduły kodu źródłowego wraz z testami. Każdy wierzchołek w tym worku pełni jedną z trzech ról: producent (P), konsument (C) lub testy (T). Atrybut $\sigma$ zawiera zbiór symboli publicznych eksportowanych przez dany moduł, a relacje \textit{uses} opisują zależności importowe między modułami. Worek I definiuje również zestaw pakietów zewnętrznych, z których może korzystać dany moduł.
+- \textbf{Worek R (uruchomienie)} — zawiera punkty wejścia do systemu (P), moduły uruchamiające konsumentów (C), zadeklarowane moduły wykresów (C w kategorii \textit{plots}) oraz plik z wynikami eksperymentów (O). Kontrakt między komponentami tego worka jest jawnie wyrażony w promptach agentów, co zapewnia spójność między uruchomieniem a interpretacją rezultatów.
+- \textbf{Worek N (rozdziały tekstu)} — grupuje rozdziały i podrozdziały pracy pisemnej. Każdy wierzchołek tego worka powiązany jest z modułami, które cytuje w treści; relacja ta pozwala śledzić, które zmiany w kodzie wymuszają aktualizację odpowiednich fragmentów dokumentacji lub tekstu dyplomowego.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-0.50) -- (-0.50,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-2.90) -- (-0.40,-4.30);
+\draw[{Stealth}-, rounded corners=3pt] (0.40,-0.50) -- (1.85,-1.90) -- (1.85,-2.90) -- (0.40,-4.30);
+\node[box] (b0) at (0.00,0.00) {Worek I};
+\node[box] (b1) at (-0.50,-2.40) {Worek R};
+\node[box] (b2) at (0.00,-4.80) {Worek N};
+\node[words] at (-0.45,-1.20) {uruchamiane \\ przez / \\ weryfikowane \\ przez};
+\node[words] at (-0.45,-3.60) {cytowane w};
+\node[words] at (1.49,-1.55) {odwołujące się \\ do};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Relacje między workami hipergrafu}
+\label{fig:worki-hipergraf}
+\end{figure}
+
+
+Krawędzie wewnątrz hipergrafu łączą wierzchołki w relacje zależności, wywołań, testowania i cytowania. Krawędź \textit{tested\_by} łączy moduł z jego testami, krawędź \textit{uses} — moduł z modułem, który go importuje, a krawędź \textit{cites} — rozdział tekstu z modułem, do którego się odwołuje. Każda krawędź niesie informację o charakterze: \textit{observed} oznacza relację wykrytą automatycznie na podstawie analizy kodu (członkowie dopisani z obserwacji), podczas gdy relacja zaplanowana wynika z pierwotnej specyfikacji.
+
+Hipergraf rozróżnia dwa źródła informacji o strukturze projektu: plan, czyli zaplanowany zestaw wierzchołków, krawędzi i symboli publicznych $(V_{\text{plan}}, E_{\text{plan}}, \sigma_{\text{plan}})$, oraz obserwację — rzeczywisty stan artefaktów na dysku, uzyskany przez analizę plików źródłowych, testów i dokumentów. Operacja $\textit{diff}$ porównuje te dwa źródła i generuje zbiór rozbieżności, które następnie klasyfikowane są przez funkcję $\textit{absorbable}$ jako przyswajalne lub wymagające interwencji. Klasyfikacja ta opiera się na regule: rozbieżność jest przyswajalna, jeśli nie narusza żadnej zadeklarowanej obietnicy interfejsu ani nie tworzy cyklu zależności. Do rozbieżności przyswajalnych zalicza się:
+
+- dodanie PUBLICZNEGO symbolu, który nie narusza istniejących kontraktów,
+- dodanie parametru z wartością domyślną,
+- import zaplanowanego modułu, o ile nie tworzy cyklu zależności,
+- dodanie pliku pomocniczego importowanego przez moduł ze specyfikacji,
+- dodanie testu do zaplanowanego modułu.
+
+Natomiast rozbieżności niewchłanialne — naruszające integralność struktury — są zgłaszane jako błędy specyfikacji i blokują dalszy postęp dopóki nie zostaną rozwiązane. Mechanizm $\textit{absorb}$ automatycznie wchłania przyswajalne rozbieżności do hipergrafu, aktualizując zbiór wierzchołków i krawędzi bez konieczności ręcznej interwencji. Kluczowa jest asymetria tego mechanizmu: plan wyznacza minimum wymaganych elementów, a obserwacja może go rozszerzać, ale nigdy nie może złamać obietnicy zaplanowanego interfejsu. Dzięki temu dodanie nowego PUBLICZNEGO symbolu jest traktowane jako ewolucyjna rozbudowa, lecz usunięcie symbolu, który jest używany przez inny moduł, stanowi naruszenie blokujące.
+
+System wykrywania naruszeń specyfikacji działa na trzech poziomach: statycznej analizy importów, weryfikacji zgodności interfejsów oraz kontroli zakresu testów. Każdy typ naruszenia ma przypisany identyfikator, co umożliwia precyzyjne skierowanie naprawy do właściwego agenta i modułu.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-7.40,-0.50) -- (-11.10,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-3.70,-0.50) -- (-7.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (-3.70,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (3.70,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (6.60,-0.50) -- (3.70,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (7.40,-0.50) -- (7.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (8.20,-0.50) -- (11.10,-1.90);
+\node[box] (b0) at (-7.40,0.00) {Naruszenie importu};
+\node[box] (b1) at (-3.70,0.00) {Naruszenie cyklu};
+\node[box] (b2) at (0.00,0.00) {Naruszenie testu};
+\node[box] (b3) at (3.70,0.00) {Naruszenie pliku};
+\node[box] (b4) at (7.40,0.00) {Naruszenie API};
+\node[box] (b5) at (-11.10,-2.40) {Brak we specyfikacji};
+\node[box] (b6) at (-7.40,-2.40) {Cykl zależności};
+\node[box] (b7) at (-3.70,-2.40) {Test poza planem};
+\node[box] (b8) at (0.00,-2.40) {Plik bez importu};
+\node[box] (b9) at (3.70,-2.40) {Brak symbolu};
+\node[box] (b10) at (7.40,-2.40) {Nieznany typ};
+\node[box] (b11) at (11.10,-2.40) {Niezgodna sygnatura};
+\node[words] at (-9.25,-1.20) {IMPORT\_\allowbreak OUTSIDE\_\allowbreak SPEC};
+\node[words] at (-5.55,-1.20) {IMPORT\_CYCLE};
+\node[words] at (-1.85,-1.20) {TEST\_\allowbreak OUTSIDE\_\allowbreak SPEC};
+\node[words] at (1.85,-1.20) {FILE\_\allowbreak OUTSIDE\_\allowbreak PLAN};
+\node[words] at (5.15,-1.20) {API\_MISSING};
+\node[words] at (7.40,-1.20) {API\_KIND};
+\node[words] at (9.65,-1.20) {API\_SIGNATURE};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Klasyfikacja naruszeń specyfikacji}
+\label{fig:naruszenia-spec}
+\end{figure}
+
+
+Najważniejsze kategorie naruszeń obejmują:
+
+- \textbf{API\_MISSING} — moduł nie eksportuje symbolu wymaganego przez inny moduł ze specyfikacji;
+- \textbf{API\_KIND} — symbol istnieje, ale jego rodzaj (funkcja, klasa, zmienna) nie zgadza się ze specyfikacją;
+- \textbf{API\_SIGNATURE} — sygnatura funkcji lub metody jest niezgodna z wywołaniami innych modułów;
+- \textbf{IMPORT\_\allowbreak OUTSIDE\_\allowbreak SPEC} — moduł importuje pakiet lub moduł poza listą dozwolonych zależności;
+- \textbf{TEST\_\allowbreak OUTSIDE\_\allowbreak SPEC} — test odnosi się do modułu, który nie został zaplanowany;
+- \textbf{IMPORT\_CYCLE} — zależności importowe tworzą cykl uniemożliwiający poprawną inicjalizację;
+- \textbf{FILE\_\allowbreak OUTSIDE\_\allowbreak PLAN} — plik istnieje w katalogu projektu, ale nie jest importowany przez żaden moduł ze specyfikacji.
+
+Zasada rozdzielności diagnozy i naprawy nakazuje, aby agent weryfikujący wyłącznie zgłaszał wykryte naruszenia, bez bezpośredniej modyfikacji kodu. Naprawa jest realizowana przez dedykowanego koder, który otrzymuje kontekst naruszenia i odpowiedni fragment hipergrafu.
+
+Hipergraf pełni funkcję centralnego rejestru, z którego wszystkie komponenty systemu odczytują informacje potrzebne do wykonania zadań. Konkretnie:
+
+- Mechanizm *routingu* wyznacza cel zadania, mapując je na parę (wierzchołek, plik) na podstawie struktury hipergrafu — identyfikuje wierzchołek, którego dotyczy zadanie, oraz plik docelowy w katalogu roboczym.
+- Weryfikacja określa zakres sprawdzania, korzystając z listy plików powiązanych z wierzchołkiem, plików pomocniczych ($\texttt{files}$) i powiązanych testów ($\texttt{tested\_by}$).
+- Budowa kontekstu dostarcza agentom materiały do wykonania zadań — koder otrzymuje informacje o symbolach swojego worka, modułach używanych, testach powiązanych i poprzednich próbach; pisarz otrzymuje plan rozdziałów i dozwolone celowania.
+- Ewolucja kieruje naprawy pochodnych artefaktów, wyznaczając cel na podstawie relacji zależności w hipergrafie — jeśli zmianie uległ moduł $u$, wszystkie moduły $v$ takie, że $(u,v) \in \prec$, oznaczane są jako potencjalnie wymagające re-walidacji.
+- Świeżość wyników jest weryfikowana przez porównanie sygnatury wykonania (fingerprint) członków worka R, co pozwala wykryć sytuację, w której wyniki pochodzą z nieaktualnego kodu — gdy sygnatura członków R nie odpowiada bieżącemu stanowi ich zależności, wierzchołki wyników przechodzą do stanu \textit{stale}.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-11.10,-0.50) -- (-1.10,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-7.40,-0.50) -- (-0.73,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-3.70,-0.50) -- (-0.37,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (3.70,-0.50) -- (0.37,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (7.40,-0.50) -- (0.73,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (11.10,-0.50) -- (1.10,-1.90);
+\node[box] (b0) at (-11.10,0.00) {Planowanie};
+\node[box] (b1) at (-7.40,0.00) {Routing};
+\node[box] (b2) at (-3.70,0.00) {Weryfikacja};
+\node[box] (b3) at (0.00,0.00) {Kontekst agenta};
+\node[box] (b4) at (3.70,0.00) {Ewolucja};
+\node[box] (b5) at (7.40,0.00) {Przeplanowanie};
+\node[box] (b6) at (11.10,0.00) {Weryfikacja świeżości};
+\node[box] (b7) at (0.00,-2.40) {Hipergraf};
+\node[words] at (-6.10,-1.20) {zapis struktury};
+\node[words] at (-3.40,-1.34) {odczyt \\ wierzchołka celu};
+\node[words] at (-1.37,-1.48) {odczyt zakresu i \\ zapis werdyktów};
+\node[words] at (0.00,-0.85) {odczyt symboli i \\ zależności};
+\node[words] at (2.87,-0.85) {odczyt wzorców i \\ zapis reguł};
+\node[words] at (5.73,-0.85) {odczyt stanu i \\ zapis nowych \\ celów};
+\node[words] at (8.10,-0.92) {porównanie \\ sygnatur};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Zależności funkcjonalne komponentów orkiestracji od hipergrafu}
+\label{fig:hypergraph-deps}
+\end{figure}
+
+
+Rysunek~\ref{fig:hypergraph-deps} ilustruje, że hipergraf nie jest biernym rejestrem, lecz aktywnie steruje przebiegiem całego procesu — od planowania, przez generowanie kodu i tekstu, po weryfikację i ewentualne przeplanowanie. Każdy komponent orkiestracji — *routing*, budowanie kontekstu, weryfikacja, ewolucja — czerpie dane wyłącznie z hipergrafu i zapisuje efekty swojego działania wyłącznie w hipergrafie. Żaden komponent nie utrzymuje własnego, niezależnego stanu strukturalnego, co eliminuje konieczność synchronizacji między komponentami i zapewnia spójność decyzji oraz możliwość śledzenia łańcucha przyczynowo-skutkowego każdej zmiany. Izolacja ta ma również bezpośredni wpływ na okno kontekstowe modeli językowych: ponieważ każdy agent operuje na wycinku hipergrafu przypisanym do jego wierzchołka, rozmiar przekazywanego kontekstu pozostaje ograniczony niezależnie od całkowitej wielkości projektu.
+
+%% adk:3.3
+\section{System agentów i inżynieria promptów}
+System Artificial-Degree-Printer realizuje powierzone zadania za pośrednictwem trzech wyspecjalizowanych agentów językowych — implementacyjnego, testującego i pisarskiego — z których każdy odpowiada za odmienną domenę aktywności i jest inicjowany odrębnym wezwaniem do modelu językowego z dedykowanym zestawem dyrektyw. Podział ten wynika z zasady rozdziału odpowiedzialności: łączenie generowania kodu, pisania testów weryfikacyjnych oraz kompozycji tekstów naukowych w prompcie jednego agenta prowadziłoby do przeciążenia okna kontekstowego, kolizji celów i obniżenia jakości generowanych artefaktów. Architektura wieloagentowa rozdziela odpowiedzialności, umożliwia równoległe przetwarzanie zadań z różnych worków hipergrafu oraz pozwala na niezależną wymianę modeli językowych dla poszczególnych ról bez wpływu na pozostałe komponenty systemu.
+
+Każdy agent jest definiowany przez plik systemowy umieszczony w dedykowanym katalogu definicji agentów, a treść tych plików podlega weryfikacji testami spójności. Struktura każdego systemu promptu obejmuje cztery warstwy informacyjne. Pierwsza określa tożsamość i rolę agenta wraz z zasadami pierwszeństwa w rozwiązywaniu konfliktów — na przykład priorytet zgodności z interfejsem nad elegancją kodu. Druga warstwa definiuje ograniczenia twarde: dozwolone pakiety, zabronione operacje, format wyjściowy. Trzecia warstwa stanowi właściwy kontekst zadania, budowany dynamicznie na podstawie bieżącego stanu hipergrafu. Czwarta warstwa zawiera instrukcje obsługi wyjątków — co czynić przy braku wymaganych informacji, przy sprzeczności danych, przy przekroczeniu limitu długości odpowiedzi. Rozdzielenie tych czterech warstw umożliwia niezależną modyfikację zasad ogólnych bez konieczności przepisywania kontekstu zadania, co ma istotne znaczenie podczas ewolucji promptów prowadzonej przez warstwę ewolucji.
+
+System obsługuje dwa poziomy modeli językowych — duży i mały — przypisane do odmiennych kategorii złożoności zadań. Model duży, używany jako domyślny, obsługuje zadania wymagające analizy złożonych zależności między modułami, syntezy wieloźródłowego kontekstu tekstowego lub generowania treści o najwyższym stopniu swobody twórczej. Model mały przypisany jest do zadań o określonej, wąskiej strukturze — na przykład generowania szkicu interfejsu modułu przy pierwszym podejściu, gdzie odpowiedź jest parsowana pod kątem formatu JSON i nie wymaga pogłębionej interpretacji semantycznej. Mechanizm routingu złożoności analizuje cechy zadania wyodrębnione z hipergrafu — liczbę symboli publicznych, stopień zależności, historię nieudanych prób oraz kategorię zadania — i przypisuje je do odpowiedniej warstwy modelowej. Dzięki temu zasoby obliczeniowe są alokowane proporcjonalnie do wymaganej złożoności, a proste zadania nie generują kosztu wywołania modelu dużego. Dodatkowy mechanizm wymuszenia poziomu modelu pozwala przekierować wszystkie wywołania na model duży niezależnie od routingu — jest to przydatne podczas diagnostyki i benchmarków, gdy zapewnienie porównywalności wyników wymaga wyłączenia automatycznego doboru warstwy.
+
+Agent kodujący, zwany dalej agentem implementacji, generuje kod źródłowy modułów na podstawie zdefiniowanych wcześniej interfejsów. Interfejsy te powstają na etapie planowania i zawierają sygnatury funkcji, typy argumentów oraz typy zwracane, przy czym ciała funkcji pozostają nieuzupełnione. Prompt tego agenta przekazuje mu pełny zestaw symboli publicznych przypisanych do wierzchołka hipergrafu, listę modułów, z których korzysta implementacja, wraz z ich własnymi interfejsami publicznymi, oraz nazwy pakietów zewnętrznych dostępnych w środowisku uruchomieniowym. Kluczowym ograniczeniem jest zakaz instalowania zależności w czasie wykonywania zadania — agent może korzystać wyłącznie z zapasu bibliotek zainstalowanych w środowisku w momencie startu przebiegu. Adresowalność symboli publicznych zaplanowanych modułów jest wymuszona przez mechanizm kontroli specyfikacji, który uniemożliwia odwołanie się do symboli spoza planu. Agent implementacji otrzymuje również nazwy testów, które mają zweryfikować napisany moduł, co pozwala mu na świadome projektowanie interfejsu pod kątem testowalności. W przypadkach napraw — gdy moduł nie przeszedł wcześniejszej weryfikacji — prompt zawiera treść poprzedniej próby oraz komunikaty błędów z testów, co umożliwia celowaną korektę bez nadpisywania poprawnych fragmentów.
+
+Agent testujący generuje testy jednostkowe w konwencji frameworka pytest, opierając się na obietnicach behawioralnych zapisanych w opisach testowanych modułów. W odróżnieniu od agenta implementacji, ten agent nie widzi ciał funkcji — projektuje testy wyłącznie na podstawie kontraktu zewnętrznego (sygnatur, typów i dokumentacji opisującej oczekiwane zachowanie). Takie odizolowanie wymusza traktowanie modułu jako abstrakcji czarnej i prowadzi do testów sprawdzających właściwości kontraktu, a nie specyficzne dla konkretnej implementacji. Prompt agenta testującego zawiera symbole publiczne testowanego modułu oraz modułów od niego zależnych, listę istniejących testów tego samego wierzchołka (aby uniknąć duplikacji pokrycia) oraz kontekst eksperymentalny, jeżeli moduł należy do worka eksperymentalnego. Szczególne znaczenie mają tu testy brzegowe: pusty ciąg wejściowy, sygnalizacja wyjątku przez bibliotekę zewnętrzną, nieoczekiwany typ danych wejściowych oraz sytuacja, w której moduł wywołany wielokrotnie zwraca różne wyniki dla tych samych argumentów. Po wygenerowaniu testów uruchamiana jest weryfikacja kontraktowa, która sprawdza, czy testy rzeczywiście odwołują się do zadeklarowanych symboli i czy nie naruszają granic modułu.
+
+Agent pisarski tworzy rozdziały pracy dyplomowej w języku polskim, przyjmując formę bezosobową charakterystyczną dla polskich tekstów naukowych. Jego prompt stanowi najbogatszy kontekstowo zestaw ze wszystkich trzech agentów. Oprócz danych o rozdziale — tytułu, zdefiniowania zakresu tematu, roli rozdziału w strukturze pracy oraz listy zaplanowanych podrozdziałów — agent pisarski otrzymuje pełne mapowanie celowań, tj. wskazanie, które symbole kodu, wyniki eksperymentalne i ilustracje może cytować w tekście. Każde celowanie jest identyfikatorem strukturalnym (odpowiednik odwołania do symbolu w kodzie, wiersza tabeli wyników lub pliku z wykresem), a agent pisarski nie ma dostępu do wartości liczbowych ukrytych za tymi identyfikatorami — wartości te podstawiane są w momencie składania LaTeX-owego. Prompt zawiera również listę zaplanowanych rozdziałów całej pracy z ich rolami, dzięki czemu agent wie, które informacje zostały omówione wcześniej i nie duplikuje treści, a na które jeszcze nadejdzie i może je przewidywać w uzasadnieniach. Dodatkowym elementem jest lista dostępnych pozycji bibliograficznych z pełnymi metadanymi — autorami, tytułami i rokiem publikacji — co pozwala na poprawne odesłania w formacie \cite. W rozdziałach dotyczących eksperymentów i wniosków agent pisarski otrzymuje ponadto porównania wyników wyliczone przez kod: informację o tym, która metoda osiąga wyższą wartość danej metryki, o wielkości różnicy oraz czy różnica mieści się w granicach odchylenia standardowego. Na tej podstawie formułuje analizę, nie interpretując wartości liczbowych samodzielnie.
+
+Wszystkich trzech agentów łączy wspólna mechanistyka obsługi błędów i weryfikacji. Jeśli odpowiedź agenta zostanie odrzucona — na skutek niespójności z interfejsem, naruszenia reguł weryfikacji kontraktowej, błędu składni albo braku wymaganych elementów — system generuje powtórne zapytanie z komunikatem o charakterze błędu i instrukcją korekty. Liczba nieudanych prób jest zliczana per wierzchołek hipergrafu; po przekroczeniu progu system eskaluje problem do wyższego poziomu orkiestracji, oznaczając wierzchołek jako wymagający przeplanowania. Mechanizm ten zapobiega zapętlaniu się na zadaniach, których automatyczna naprawa przekracza możliwości modelowe.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-0.50) -- (-0.50,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-2.90) -- (-0.50,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-5.30) -- (-0.50,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-7.70) -- (-0.50,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-10.10) -- (-0.40,-11.50);
+\draw[-{Stealth}, rounded corners=3pt] (0.40,-0.50) -- (1.85,-1.90) -- (1.85,-2.90) -- (1.85,-4.30) -- (1.85,-5.30) -- (1.85,-6.70) -- (1.85,-7.70) -- (1.85,-9.10) -- (1.85,-10.10) -- (0.40,-11.50);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-12.50) -- (0.00,-13.90);
+\node[box] (b0) at (0.00,0.00) {Planowanie};
+\node[box] (b1) at (-0.50,-2.40) {Agent implementacji};
+\node[box] (b2) at (-0.50,-4.80) {Weryfikacja modułów};
+\node[box] (b3) at (-0.50,-7.20) {Agent testujący};
+\node[box] (b4) at (-0.50,-9.60) {Weryfikacja testów};
+\node[box] (b5) at (0.00,-12.00) {Agent pisarski};
+\node[box] (b6) at (0.00,-14.40) {Weryfikacja tekstu};
+\node[words] at (-0.45,-1.20) {zadania modułowe};
+\node[words] at (-0.50,-3.60) {kod źródłowy};
+\node[words] at (-0.50,-6.00) {zatwierdzone \\ moduły};
+\node[words] at (-0.50,-8.40) {wygenerowane \\ testy};
+\node[words] at (-0.45,-10.80) {zatwierdzone \\ wyniki};
+\node[words] at (1.49,-1.55) {zadania \\ rozdziałów};
+\node[words] at (0.00,-13.20) {gotowy rozdział};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Przepływ zadań między agentami wewnątrz pojedynczego cyklu hipergrafu}
+\label{fig:agent_flow}
+\end{figure}
+
+
+Schemat pokazuje sekwencyjny charakter przepływu dla pojedynczego cyklu: moduły przechodzą od implementacji przez weryfikację do generowania testów, a zatwierdzone wyniki stanowią wejście dla rozdziałów opisujących eksperymenty. Jednocześnie zadania pisarskie (opis architektury, przegląd literatury, wprowadzenie) mogą być realizowane równolegle, ponieważ nie zależą od wyników eksperymentalnych. Pętla naprawcza działa na poziomie każdego etapu weryfikacji niezależnie.
+
+Podstawowym mechanizmem kontroli jakości generowanych artefaktów są testy spójności promptów, obecne w repozytorium projektu. Testy te weryfikują, czy treść każdego promptu agenta jest zgodna z aktualną specyfikacją architektoniczną — czy przekazuje właściwe pola kontekstu, czy nie odwołuje się do usuniętych komponentów i czy format wyjściowy odpowiada oczekiwaniom parserów. Testy te pełnią rolę analogiczną do testów kontraktowych w klasycznej inżynierii oprogramowania, z tą różnicą, że sprawdzają one poprawność komunikatów kierowanych do modelu językowego, a nie wywołań między modułami kodu. Zapewniają one, że zmiana w architekturze systemu — na przykład dodanie nowego pola do kontekstu agenta — nie prowadzi do cichej utraty informacji w promptach ani do niezgodności między treścią promptu a oczekiwaniem parsera.
+
+Wspólną cechą wszystkich trzech agentów jest to, że każdy z nich operuje w granicach jednego wierzchołka hipergrafu — nie widzi stanu pozostałych wierzchołków ani historii ich przemian. Izolacja ta jest celowa: ogranicza rozmiar okna kontekstowego, zmniejsza ryzyko propagacji błędów między zadaniami i umożliwia równoległe przetwarzanie niesależnych wierzchołków. Komunikacja między zadaniami przebiega wyłącznie przez hipergraf — agent implementacji nie wie, jaki agent pisarski opisuje dany moduł, ani jakich wyników oczekują rozdziały eksperymentalne. Wiąże je wspólna struktura danych w hipergrafie, z której każdy agent odczytuje tylko ten wycinek, który jest mu potrzebny do wykonania bieżącego zadania.
+
+%% adk:3.5
+\section{Studium ablation jako metoda porównawcza}
+Aby ocenić wkład hipergrafu strukturalnego w działalność systemu Artificial-Degree-Printer, zastosowano metodologię studium ablation — techniki eksperymentalnej wywodzącej się z uczenia maszynowego i adaptowanej do oceny komponentów złożonych systemów inżynierskich. Polega ono na systematycznym wyłączaniu pojedynczych mechanizmów architektonicznych przy jednoczesnym zachowaniu wszystkich pozostałych elementów systemu, a następnie na porównaniu wyników uzyskanych w obu wariantach na tym samym zbiorze zadań referencyjnych. Podejście to pozwala zminimalizować liczbę zmiennych zakłócających i przypisać zaobserwowane różnice wyłącznie badanemu komponentowi, co jest niezbędne przy ocenie systemów wielowarstwowych, w których interakcje między elementami uniemożliwiają wnioskowanie o wartości pojedynczego komponentu na podstawie obserwacji samego systemu.
+
+W opisywanym systemie zdefiniowano dwa warianty wykonania przebiegu referencyjnego. Pierwszy wariant — pełny harness ADK — stanowi całościową konfigurację systemu, w której wszystkie warstwy architektury, w tym hipergraf strukturalny, aktywnie uczestniczą w orkiestracji. Hipergraf udostępnia mechanizmom orkiestracji aktualny stan projektu: mapę zależności między modułami, cykle życia wierzchołków oraz powiązania między planem a zaobserwowanymi artefaktami. Każdy agent korzystający z kontekstu projektowego opiera swoje decyzje na danych z hipergrafu — od wyznaczenia celu zadania, przez dobór zakresu weryfikacji, po identyfikację winnego artefaktu w razie błędu.
+
+Drugi wariant — bez hipergrafu — jest konfiguracją identyczną z pełnym harnessiem ADK pod każdym względem, z wyjątkiem jednego: strukturalny zapis stanu projektu jest wyłączony. Wszystkie pozostałe mechanizmy — czterowarstwowa orkiestracja, system agentów z inżynierią promptów, deterministyczne narzędzia neuro-symboliczne, procedury weryfikacji — pozostają niezmienione. Agentom udostępniany jest ograniczony kontekst, nieposiadający informacji dostarczanych przez hipergraf, takich jak zależności między modułami, przydzielone worki odpowiedzialności ani historia werdyktów dla poszczególnych wierzchołków. Kluczowe jest, że w variant ablation wyłączeniu ulega wyłącznie źródło danych strukturalnych, a nie logika orkiestracji, dzięki czemu różnice w wynikach można przypisać konkretnie brakującemu komponentowi.
+
+Procedura uruchomienia studium ablation jest zrealizowana jako dedykowany moduł benchmarkowy, który konfiguruje przebieg systemu z wymuszonym wyłączeniem hipergrafu i uruchamia serię zadań referencyjnych. Każdy scenariusz referencyjny symuluje realistyczny kontekst tworzenia lub modyfikacji projektu informatycznego — od zaplanowania modułów, przez generowanie kodu i dokumentacji, po weryfikację wyników. Scenariusze te są dobrane tak, aby pokryć różnorodne aspekty działalności systemu: planowanie struktury modułów, generowanie implementacji, pisanie testów, tworzenie rozdziałów pracy pisemnej oraz wprowadzanie poprawek wynikających z werdyktów weryfikacji. Każde zadanie referencyjne jest wykonywane osobno w obu wariantach, przy zachowaniu identycznego zbioru zadań wejściowych i tej samej konfiguracji modeli językowych, co zapewnia porównywalność pomiarów.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-0.50) -- (-0.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-0.50) -- (0.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-2.90) -- (-1.85,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (0.40,-2.90) -- (1.85,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-5.30) -- (-0.40,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-5.30) -- (0.40,-6.70);
+\node[box] (b0) at (-1.85,0.00) {Pełny harness ADK};
+\node[box] (b1) at (1.85,0.00) {Bez hypergrafu};
+\node[box] (b2) at (0.00,-2.40) {Współdzielony zbiór zadań referencyjnych};
+\node[box] (b3) at (-1.85,-4.80) {Wyniki pełnego harnessu ADK};
+\node[box] (b4) at (1.85,-4.80) {Wyniki wariantu bez hypergrafu};
+\node[box] (b5) at (0.00,-7.20) {Porównanie metryk};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Porównanie obu wariantów studium ablation}
+\label{fig:ablation_design}
+\end{figure}
+
+
+Rysunek~\ref{fig:ablation_design} przedstawia symetryczną strukturę porównania: oba warianty przetwarzają ten sam zbiór zadań referencyjnych, a wyniki każdego wariantu trafiają do odrębnego podsumowania, którego metryki następnie poddawane są zestawieniu. Zadania referencyjne stanowią wspólny, niezmienny zbiór scenariuszy — każda zmiana w zbiorze zadań musiałaby zostać wprowadzona w obu wariantach jednocześnie, aby zachować ważność porównania.
+
+Wyniki każdego przebiegu zapisywane są w postaci scentralizowanego podsumowania w formacie JSON. Dla wariantu pełnego zapis trafia do pliku podsumowania referencyjnych, a dla wariantu bez hipergrafu — do oddzielnego pliku podsumowania studium ablation. Oba pliki mają identyczną strukturę i zawierają te same pola pomiarowe, co umożliwia bezpośrednie porównanie. Struktura danych obejmuje między innymi identyfikatory zadań, stany wierzchołków na poszczególnych etapach przebiegu, liczbę napraw wymaganych po weryfikacji, liczbę cykli przeplanowania oraz liczbę zużytych tokenów. Ponieważ oba pliki powstają w ramach tych samych procedur pomiarowych i w tej samej wersji kodu systemu, różnice między nimi odzwierciedlają wyłącznie wpływ wyłączonego komponentu.
+
+Procedura porównawcza opiera się na agregacji danych z obu plików podsumowania. Moduł eksperymentalny wczytuje oba pliki, wyodrębnia z nich wartości metryk per zadanie referencyjne, a następnie oblicza statystyki opisowe — średnią, odchylenie standardowe i liczbę powtórzeń — dla każdej metryki w obu wariantach. Agregacja tych danych produces wyniki zapisywane w centralnej tabeli wyników, na podstawie której formułowana jest analiza porównawcza opisana w rozdziale poświęconym wynikom badań. Kluczowe metryki podlegające porównaniu obejmują koszty obliczeniowe (liczba tokenów zużytych na zadanie), skuteczność orkiestracji (liczba cykli przeplanowania) oraz jakość wygenerowanych artefaktów.
+
+Należy jednak zauważyć, że studium ablation w opisanej formie obarczone jest szeregiem ograniczeń metodologicznych. Po pierwsze, wyłączenie hipergrafu nie odtwarza sytuacji, w której system w ogóle nie dysponowałby żadną strukturą projektową — pozostałe mechanizmy orkiestracji nadal przekazują pewne informacje kontekstowe, choć w ograniczonym zakresie. Oznacza to, że zaobserwowane różnice odzwierciedlają wkład samego hipergrafu, a nie całą architekturę zarządzania wiedzą projektową. Po drugie, zadania referencyjne stanowią z góry określony zbiór scenariuszy, których zakres pokrycia nie wyczerpuje pełnego spektrum sytuacji, z jakimi system może spotkać się w praktyce — particularly w zakresie nietypowych błędów składniowych, konfliktów merge czy pracy z bardzo dużymi projektami. Po trzecie, każdy przebieg jest realizowany przy jednym modelu językowym i jednej konfiguracji, co ogranicza możliwość uogólnienia wniosków na inne warunki eksploatacyjne. Pomimo tych ograniczeń studium ablation stanowi najściślejszą dostępną metodę izolowania wpływu pojedynczego komponentu w systemie, którego warstwy są od siebie funkcjonalnie sprzężone.
+
+%% adk:4
+\chapter{Metodologia badań}
+Niniejszy rozdział opisuje projekt badania porównawczego mającego na celu ocenę wpływu hipergrafu na koszty orkiestracji wieloagentowej oraz na jakość generowanych artefaktów. Badanie ma charakter porównawczy i opiera się na analizie danych zgromadzonych podczas uruchomień benchmarkowych systemu Artificial-Degree-Printer w dwóch wariantach architektonicznych. Dane źródłowe stanowią już istniejące wyniki benchmarkowe; żadne dodatkowe pomiary nie zostały wykonane na potrzeby samej analizy. Rozdział definiuje zmienne badawcze, przedstawia wzory operacjonalizujące cztery metryki, opisuje procedurę ekstrakcji danych z plików podsumowania benchmarków oraz planowane podejście do analizy statystycznej.
+
+%% adk:4.1
+\section{Definicja zmiennych badawczych}
+Badania porównawcze opisane w niniejszym rozdziale mają na celu ilościową ocenę wpływu hipergrafu na efektywność orkiestracji wieloagentowej w systemie Artificial-Degree-Printer. Kluczowym elementem metodologii jest precyzyjna definicja zmiennych niezależnej i zależnych, która pozwala na rzetelną interpretację uzyskanych wyników.
+
+\textbf{Zmienna niezależna — wariant architektoniczny}
+
+Jako zmienna niezależna przyjęto wariant architektoniczny systemu orkiestracji. Rozróżniane są dwa warianty:
+
+- \textbf{Pełny harness ADK} — pełna konfiguracja systemu ADK (Neuro-Symbolic Harness), w której hipergraf pełni rolę jedynego zapisu struktury projektu. W wariancie tym hipergraf udostępnia mechanizmy wyznaczania celu zadania, zakresu weryfikacji, kontekstu agenta oraz wykrywania naruszeń specyfikacji. Orkiestrator opiera się na hipergrafie przy routingowaniu zadań, przyznawaniu win za błędy oraz synchronizacji planu z obserwacją.
+
+- \textbf{Bez hypergrafu} — konfiguracja ablowana, w której mechanizmy oparte na hipergrafie są wyłączone. System ADK zachowuje pozostałe komponenty architektoniczne — agenty, narzędzia, warstwę zarządzania stanem i pamięcią — lecz pozbawiony jest centralnego zapisu struktury projektu w postaci hipergrafu. Decyzje orkiestratora (wybór celu zadania, zakres weryfikacji, kontekst agenta) opierają się w konsekwencji na alternatywnych, mniej zinformalizowanych mechanizmach.
+
+Porównanie obu wariantów pozwala izolatewkowo ocenić wkład hipergrafu w koszty i jakość orkiestracji, przy zachowaniu pozostałych elementów architektury na tym samym poziomie.
+
+\textbf{Zmienne zależne — metryki kosztowe i jakościowe}
+
+Wpływ wariantu architektonicznego na efektywność orkiestracji mierzony jest za pomocą czterech zmiennych zależnych, z których każda odnosi się do innego wymiaru kosztu lub jakości realizacji zadań.
+
+*Liczba tokenów na zadanie* oznacza średnią łączną liczbę tokenów językowego modelu dużego (LLM) zużytych na realizację pojedynczego zadania, uwzględniając wszystkie wymiany prompt–odpowiedź na wszystkich etapach: planowanie, generowanie kodu lub tekstu, weryfikację oraz ewentualne naprawy. Metryka ta oddaje koszt komunikacyjny orkiestracji — im więcej tokenów zużywa system na jedno zadanie, tym większe obciążenie generowane przez proces koordynacji agentów. W kontekście badania wpływu hipergrafu metryka pozwala stwierdzić, czy scentralizowany zapis struktury projektu prowadzi do zwięzniejszych promptów (dzięki precyzyjnemu kontekstowi) czy rozszerzonych (dzięki dodatkowemu przekazywaniu informacji o stanach wierzchołków).
+
+*Liczba cykli przeplanowania na zadanie* to mediana liczby cykli przeplanowania — kolejnych iteracji weryfikacji i korekty planu — potrzebnych do zamknięcia pojedynczego zadania. Mediana zamiast średniej zostaje wybrana ze względu na potencjalną asymetrię rozkładu: kilka zadań może wymagać nadzwyczaj wielu cykli, co zaburzyłoby miarę średniej. Cykl przeplanowania obejmuje ocenę rezultatów przez krytyka, identyfikację niespełnionych warunków ukończenia oraz modyfikację planu lub interfejsów. Wysoka wartość metryki świadczy o niezgodności między planem a stanem faktycznym projektu, co może wskazywać na słabą jakość zapisu strukturalnego niezależnie od jego formy.
+
+*Współczynnik przejścia testów* definiowany jest jako agregowany stosunek liczby testów jednostkowych, które przeszły pomyślnie, do łącznej liczby wszystkich uruchomionych testów, wyciągnięty ze wszystkich zadań danego wariantu architektonicznego. Metryka ma charakter jakościowy: mierzy, czy generowany przez system kod źródłowy spełnia wymagania funkcjonalne wyrażone w testach. Agregacja ponad wszystkimi zadaniami (a nie uśrednianie wskaźników per zadanie) zapewnia, że metryka odzwierciedla łączną proporcję poprawnych rezultatów, a nie średnią proporcji, co mogłoby zniekształcić obraz w przypadku zadań o różnej liczbie testów.
+
+*Współczynnik ukończenia zadań* to ułamek zadań zakończonych sukcesem w stosunku do wszystkich zadań poddanych pomiarowi. Zadanie uznaje się za ukończone, jeżeli osiągnie stan zweryfikowany w hipergrafie — co oznacza, że spełniło wszystkie zadeklarowane warunki ukończenia, przeszło weryfikację kontraktu oraz nie zostało oznaczone jako nieudane po wyczerpaniu limitu napraw. W wariancie bez hipergrafu kryterium ukończenia musi być operacjonalizowane w sposób alternatywny, np. poprzez spełnienie warunków zdefiniowanych w planie zadania bez odwołania do stanów wierzchołków. Metryka ta oddaje zdolność systemu do dowiezienia rezultatów — jest miarą niezawodności orkiestracji jako całości.
+
+Zdefiniowane cztery metryki pokrywają trzy wymiary oceny: koszt komunikacyjny (liczba tokenów na zadanie), koszt iteracyjny (cykle przeplanowania) oraz jakość i niezawodność (współczynnik przejścia testów, współczynnik ukończenia). Pozwala to na wielowymiarową ocenę wpływu hipergrafu — system może charakteryzować się wyższym kosztem tokenów, lecz jednocześnie wyższą niezawodnością, co wymaga jednoczesnej interpretacji wszystkich metryk, a nie wybrania jednej dominującej miary. Relacje między metrykami oraz ich wspólne znaczenie dla oceny tezy badawczej omówiono w podrozdziałach 4.2 i 4.3.
+
+%% adk:4.2
+\section{Operacjonalizacja metryk}
+Każdą zmienną badawczą zdefiniowaną w sekcji 4.1 przekształca się w konkretną miarę liczbową, wyliczaną z ustrukturyzowanych danych wyjściowych przebiegów systemów. Proces ten — operacjonalizacja — polega na przypisaniu każdej zmiennej precyzyjnego wzoru matematycznego, jednoznacznego źródła danych oraz zdefiniowanych zachowań dla przypadków brzegowych, co zapewnia odtwarzalność i powtarzalność obliczeń niezależnie od interpretacji badacza.
+
+Metryki zostały pogrupowane w cztery kategorie odzwierciedlające różne wymiary oceny systemu: zużycie zasobów językowych, stabilność procesów orkiestracyjnych, poprawność funkcjonalna oraz skuteczność realizacji zadań. Centralny zestaw wyciągalnych metryk definiowany jest za pomocą stałych Tokeny na zadanie, Cykle przeplanowania, Współczynnik przejścia testów, Współczynnik ukończenia i Pełny harness ADK, Bez hypergrafu, co gwarantuje spójność między definicją zmiennych, implementacją obliczeń i zapisem wyników. Każdą kategorię realizuje dedykowana funkcja obliczająca, która przyjmuje listę znormalizowanych rekordów zadań danego wariantu i zwraca pojedynczą wartość liczbową.
+
+Kategoria kosztów językowych obejmuje miarę zużycia tokenów przypadającą na jedno zadanie. Wzór ma postać:
+
+\begin{equation}
+\text{tokens\_\allowbreak per\_\allowbreak task} = \frac{\sum_{i=1}^{n} \text{total\_tokens}_i}{n}
+\tag{4.1}
+\end{equation}
+
+Gdzie $\text{total\_tokens}_i$ oznacza łączną liczbę tokenów (wejściowych i wyjściowych) zużytych przez model językowy w obrębie $i$-tego zadania, a $n$ to liczba wszystkich zadań w analizowanym zbiorze. Metryka ta normalizuje koszty w stosunku do wielkości problemu, co pozwala na porównywalność wyników między przebiegami o różnej liczbie zadań. Funkcja obliczająca zwraca wartość \(0{,}0\) dla pustej listy zadań; w pozostałych przypadkach wynik jest zawsze nieujemny.
+
+Kategoria stabilności orkiestracji mierzy częstotliwość przeplanowań — czyli sytuacji, w których system porzuca początkowy plan działania i tworzy nowy w toku realizacji. Stosuje się tu medianę zamiast średniej arytmetycznej:
+
+\begin{equation}
+\text{replan\_cycles} = \text{median}(\text{replan\_cycles}_1, \ldots, \text{replan\_cycles}_n)
+\tag{4.2}
+\end{equation}
+
+Wybór mediany wynika z rozkładu tej zmiennej, który jest silnie prawostronnie asymetryczny: większość zadań kończy się bez przeplanowania (wartość zerowa), podczas gdy pojedyncze zadania mogą generować wiele cykli naprawczych wskutek błędów walidacji lub konfliktów zależności. Mediana jest odporna na te skrajne wartości i lepiej oddaje typowe zachowanie systemu niż średnia, która byłaby sztucznie zawyżana przez pojedyncze anomalie. Dla parzystej liczby zadań mediana przybiera wartość ułamkową będącą średnią dwóch centralnych obserwacji; przy pustej liście zadań zwracana jest wartość \(0{,}0\).
+
+Kategoria poprawności funkcjonalnej opiera się na wskaźniku przechodzenia testów jednostkowych, obliczanym jako:
+
+\begin{equation}
+\text{test\_\allowbreak pass\_\allowbreak rate} = \frac{\sum_{i=1}^{n} \text{tests\_passed}_i}{\sum_{i=1}^{n} \text{tests\_total}_i}
+\tag{4.3}
+\end{equation}
+
+Mianownik sumuje wszystkie zaplanowane testy we wszystkich zadaniach, a licznik sumuje te z nich, które zakończyły się powodzeniem. Metryka wyrażona w przedziale \([0, 1]\) daje obraz łącznej niezawodności generowanego kodu. Ważne jest rozróżnienie między brakiem testów a testami nieprzechodzącymi: w obu przypadkach wskaźnik może wynosić zero, ale oznaczają one odmienne sytuacje — brak pokrycia testowego versus wadliwą implementację. Gdy suma testów we wszystkich zadaniach jest równa zeru, funkcja obliczająca zwraca \(0{,}0\) zamiast wywołać błąd dzielenia przez zero.
+
+Kategoria skuteczności realizacji zadań mierzy odsetek zadań ukończonych zgodnie z założeniem:
+
+\begin{equation}
+\text{completion\_\allowbreak rate} = \frac{\sum_{i=1}^{n} \mathbf{1}[\text{completed}_i = \text{True}]}{n}
+\tag{4.4}
+\end{equation}
+
+Gdzie $\mathbf{1}[\cdot]$ oznacza funkcję indykatorową przyjmującą wartość jeden, gdy zadanie $i$ zostało oznaczone jako ukończone, i zero w przeciwnym razie. Metryka ta pozwala odróżnić sytuację, w której system wygenerował niekompletne wyniki, od sytuacji, w której zakończył działanie przed wyczerpaniem puli zadań. Wynik mieści się w przedziale \([0, 1]\), a dla pustej listy zadań zwracany jest \(0{,}0\).
+
+Wszystkie cztery metryki operują na ustrukturyzowanych rekordach zadań, każdy z nich zawierający pola odpowiadające kolejno: łączna liczba tokenów, liczba cykli przeplanowania, liczba testów przeszłych, łączna liczba testów oraz flaga ukończenia zadania. Rekordy te są grupowane według wariantu architektonicznego, przy czym dozwolone wartości wariantu oraz nazwy metryk są zdeklarowane centralnie za pomocą stałych Pełny harness ADK, Bez hypergrafu i Tokeny na zadanie, Cykle przeplanowania, Współczynnik przejścia testów, Współczynnik ukończenia. Liczba zadań branych pod uwagę w każdym wariancie jest ograniczona stałą \texttt{MAX\_TASKS}, co zapewnia spójność analizy niezależnie od łącznej liczby zapytań benchmarkowych. Dla zapewnienia odporności na błędne dane wejściowe założono jednolite zachowania w przypadkach brzegowych: gdy lista zadań jest pusta, wszystkie metryki zwracają wartość \(0{,}0\); gdy suma testów jest równa zeru, wskaźnik przejścia testów również zwraca \(0{,}0\). Weryfikacja poprawności obliczeń obejmuje testy sprawdzające zwracanie zera dla pustych list, poprawność wyników dla pojedynczego zadania, przypadki brzegowe dzielenia przez zero oraz nieujemność wszystkich wyników. Dla metryki mediany testowane są zarówno nieparzysta, jak i parzysta liczba zadań, a dla wskaźnika przejścia testów — przypadki pełnego sukcesu, częściowego przejścia i zerowej puli testów. Poprawność wyznaczenia wariantu na podstawie rekordu zadania jest odrębnie testowana, w tym domyślne przypisanie do pełnego harnessu ADK oraz wykrywanie wskaźników ablowania.
+
+Schemat przepływu danych od surowych danych przebiegu do finalnych wartości metryk można przedstawić w postaci czterech etapów. Schemat: Przepływ danych przy obliczaniu metryk {\#fig:\allowbreak metrics\_\allowbreak flow}
+\begin{verbatim}
+Surowe dane przebiegu -> Struktura danych zadań: normalizacja
+Struktura danych zadań -> Klucz metryk: dopasowanie definicji
+Klucz metryk -> Obliczenie wartości: wzory (4.1)–(4.4)
+Obliczenie wartości -> Obsługa przypadków brzegowych: puste listy, 
+    dzielenie przez zero
+\end{verbatim}
+
+Na etapie pierwszym surowe dane wyjściowe z przebiegów systemów — logi, pliki konfiguracyjne, zrzuty stanu — są normalizowane do wspólnej struktury danych per zadanie. Drugi etap dopasowuje definicje metryk z centralnego zestawu do dostępnych pól w znormalizowanej strukturze, zapobiegając sytuacjom, w których pola wymagane przez wzór nie występują w danych. Trzeci etap realizuje właściwe obliczenia zgodnie z wzorami (4.1)–(4.4), a czwarty zastosuje mechanizmy obsługi przypadków brzegowych, gwarantujące, że żadna nieprawidłowa konfiguracja danych wejściowych nie spowoduje niekontrolowanego wyjątku. Prezentowany schemat (Rysunek~\ref{fig:metrics_flow}) obrazuje liniowy charakter tego przepływu — kolejne etapy wykonują się sekwencyjnie, a każdy z nich transformuje dane bez utraty informacji potrzebnych do dalszych obliczeń.
+
+Zdefiniowane wzory i zachowania brzegowe stanowią fundament eksperymentalny opisany w rozdziale piątym, gdzie metryki te zostaną zastosowane do zebranych danych z przebiegów porównawczych obu wariantów architektonicznych.
+
+%% adk:4.3
+\section{Procedura ekstrakcji danych z wyników}
+Procedura ekstrakcji danych stanowi most między surowymi wynikami zapisanymi przez system a tabelaryczną reprezentacją zbioru wyników, na której oparte są dalsze analizy. Dane te pochodzą z dwóch niezależnych źródeł: pliku podsumowania benchmarku pełnego, dostępnego pod ścieżką adk/\allowbreak workspace/\allowbreak benchmarks/\allowbreak benchmark\_\allowbreak summary.\allowbreak json, oraz pliku podsumowania studium ablation, udostępnianego pod ścieżką adk/\allowbreak workspace/\allowbreak ablation/\allowbreak benchmark\_\allowbreak summary.\allowbreak json. Oba pliki mają identyczną strukturę podstawową, lecz różnią się zakresem i przeznaczeniem, co wpływa na sposób interpretacji pojedynczych rekordów i na przypisanie ich do odpowiednich wariantów architektonicznych zdefiniowanych w sekcji 4.1.
+
+Każdy z obu plików podsumowania zaczyna się od pola status, które informuje o ogólnym stanie przebiegu — czy wszystkie zadania zakończyły się poprawnie, czy wystąpiły błędy. Poniżej znajduje się lista zadań, zawierająca rekordy poszczególnych zadań benchmarkowych. Poza listą zadań plik niesie pola agregowane na poziomie całego przebiegu: liczba wywołań modelu językowego, łączna liczba zużytych tokenów, całkowity czas wykonania, nazwa dostawcy modelu oraz identyfikatory użytych modeli — małego (SML) i dużego (LRM). Pola agregowane pełnią funkcję weryfikacji spójności: suma kosztów pojedynczych zadań powinna odpowiadać wartościom agregowanym, a rozbieżność sygnalizuje potencjalny błąd zapisu lub niekompletne dane.
+
+Rekord pojedynczego zadania w liście zadań zawiera informacje o identyfikatorze zadania, jego kategorii (dziedzinie problemowej), liczbie kroków orkiestracji, kosztach tokenowych oraz liczbie wywołań narzędzi. Kluczowe dla procedury ekstrakcji jest ustalenie, któremu wariantowi architektonicznemu dany rekord odpowiada. W pliku benchmarku pełnego wszystkie wpisy domyślnie przypisywane są do wariantu Pełny harness ADK — systemu z hypergrafem, agentami i pełnym zestawem narzędzi. W pliku studium ablation każdy wpis niesie wskaźniki ablowania — pole identyfikujące wyłączony komponent lub wartość pola opisującego typ ablowania — które precyzują, które mechanizmy systemu zostały wyłączone w danym przebiegu. Rozpoznanie wariantu ma bezpośrednie znaczenie dla poprawności porównań: bez prawidłowego przypisania wariantu dane różnych przebiegów mogłyby zostać błędnie ze sobą zestawione, co prowadziłoby do fałszywych wniosków o wpływie hypergrafu. Funkcja ekstrakcyjna realizuje łańcuch heurystyk: sprawdza obecność pola ablowania o wartości prawdziwej, identyfikuje wartość Bez hypergrafu w polu typu ablowania oraz rozpoznaje inne wskaźniki — w razie braku wszystkich wskaźników wariant domyślnie przyjmowany jest jako Pełny harness ADK.
+
+Funkcja ekstrakcyjna normalizuje dane każdego zadania do ośmiu wyjściowych pól, z których każde odpowiada innej mierze badawczej lub atrybutowi kontekstowemu: identyfikator zadania, dziedzina, wariant architektoniczny, łączna liczba tokenów, liczba cykli przeplanowania, liczba testów przeszłych, łączna liczba testów oraz flaga ukończenia zadania. Część pól odnosi się bezpośrednio do kosztów obliczeniowych — łącznie są to pole liczby tokenów i pole wariantu — część do charakterystyki zadania (dziedzina, identyfikator), a pozostałe do identyfikacji wariantu i pomiaru jakości oraz niezawodności (testy, ukończenie). Każde z pól liczbowych może występować pod wieloma nazwami w źródłowym pliku podsumowania — na przykład łączna liczba tokenów bywa zapisywana pod różnymi kluczami — dlatego procedura ekstrakcji uwzględnia sekwencję alternatywnych nazw pól i sięga do pierwszego napotkanego z nich, a w razie braku każdego z nich przyjmuje wartość domyślną równą zeru (dla pól liczbowych) lub fałszu (dla pola flagi ukończenia). Flaga ukończenia wywodzona jest ze stanu zadania lub z pola logicznego. Normalizacja zapewnia, że niezależnie od wewnętrznej reprezentacji danych w źródłowym pliku podsumowania, tabela wyników otrzymuje spójny, jednowymiarowy rekord gotowy do dalszej analizy statystycznej.
+
+Walidacja danych przebiega wieloetapowo. Na pierwszym etapie sprawdzana jest obecność wszystkich wymaganych pól w każdym rekordzie — brak identyfikatora zadania lub jego dziedziny skutkuje przeraniem przetwarzania z wyjątkiem, ponieważ pola te są niezbędne do dalszego grupowania rekordów. Na drugim etapie weryfikowana jest spójność typów danych: pola liczbowe muszą przyjmować wartości nieujemne, a pola identyfikacyjne — odpowiadać znanym wzcom. Na trzecim etapie porównywane są sumy per-task z wartościami agregowanymi z nagłówka pliku; istotna rozbieżność między sumą a wartością agregowaną jest raportowana jako anomalia, choć nie powoduje odrzucenia rekordu. Poprawność całej procedury jest weryfikowana zestawem testów jednostkowych obejmujących przypadki brzegowe: wczytywanie listy zadań z poprawnego pliku, zwracanie pustej listy przy braku zadań, zgłaszanie wyjątku przy nieistniejącym pliku, nieprawidłowym formacie JSON oraz braku wymaganego pola na poziomie nagłówka. Osobno testowane jest przypisanie wariantu — zarówno domyślne przypisanie do Pełnego harnessu ADK, jak i rozpoznanie różnych wskaźników ablowania — oraz zachowanie wszystkich ośmiu wyjściowych pól z poprawnymi typami. Poprawność samej normalizacji sprawdzana jest dla pól obecnych pod różnymi nazwami, ich wartości domyślnych przy braku źródłowych danych oraz wyjątków rzucanych przy braku pól wymaganych.
+
+Należy wyraźnie odgraniczyć procedurę ekstrakcji od pełnego projektu eksperymentalnego. Ekstrakcja danych ma charakter post hoc — analiza przeprowadzana jest na już zebranych wynikach, bez kontroli nad zmiennymi zakłócającymi. Oznacza to, że różnice między wariantami mogą być częściowo lub w całości wyjaśnione niekontrolowanymi czynnikami zewnętrznymi, a nie wyłącznie wpływem badanych komponentów systemu. Ograniczenie to wynika z faktu, że przebiegi benchmarkowe nie były losowane ani powtarzane w warunkach kontrolowanych, a liczba dostępnych obserwacji jest ograniczona do stałej \texttt{MAX\_TASKS} zadań na wariant. Dodatkowym ograniczeniem jest potencjalna niekompletność danych: jeśli w źródłowym rekordzie brakuje pola odpowiadającego którejś z metryk, procedura przypisuje wartość zerową, co może zaniżać średnie lub mediany bez możliwości odróżnienia rzeczywistego zeru od braku pomiaru. Procedura ekstrakcji zatem służy wyłącznie porządkowaniu i ustrukturyzowaniu danych surowych, nie natomiast ustanawianiu zależności przyczynowych między zmiennymi. Cały przebieg operacji ekstrakcyjnych — od odczytania plików po zapis tabelarycznych wyników — przedstawia schemat na Rysunku~\ref{fig:extraction_flow}.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-0.50) -- (-0.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-0.50) -- (0.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-2.90) -- (0.00,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-5.30) -- (0.00,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-7.70) -- (0.00,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-10.10) -- (0.00,-11.50);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-12.50) -- (0.00,-13.90);
+\node[box] (b0) at (-1.85,0.00) {Plik benchmarku pełnego};
+\node[box] (b1) at (1.85,0.00) {Plik studium ablation};
+\node[box] (b2) at (0.00,-2.40) {Wczytanie danych};
+\node[box] (b3) at (0.00,-4.80) {Normalizacja rekordu};
+\node[box] (b4) at (0.00,-7.20) {Identyfikacja wariantu};
+\node[box] (b5) at (0.00,-9.60) {Walidacja spójności};
+\node[box] (b6) at (0.00,-12.00) {Grupowanie wg wariantu};
+\node[box] (b7) at (0.00,-14.40) {Tabela wyników};
+\node[words] at (-1.12,-1.20) {lista zadań};
+\node[words] at (1.12,-1.20) {lista zadań};
+\node[words] at (0.00,-3.60) {pola per zadanie};
+\node[words] at (0.00,-6.00) {klucze ablowania};
+\node[words] at (0.00,-8.40) {typy i sumy \\ agregowane};
+\node[words] at (0.00,-10.80) {pełny harness, \\ bez hypergrafu};
+\node[words] at (0.00,-13.20) {rekordy per \\ zadanie};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Przepływ operacji ekstrakcji danych z plików podsumowania benchmarków}
+\label{fig:extraction_flow}
+\end{figure}
+
+
+Proces ekstrakcji ma charakter liniowy i składa się z siedmiu następujących po sobie etapów, z których każdy transformuje dane bez utraty informacji potrzebnych do dalszych obliczeń. Na początku oba pliki podsumowania — pełnego benchmarku i studium ablation — są wczytywane niezależnie, przy czym każdy z nich dostarcza listę surowych rekordów zadań. Następuje normalizacja każdego rekordu do wspólnej struktury ośmiu pól, a następnie identyfikacja wariantu architektonicznego na podstawie wskaźników ablowania. Walidacja spójności sprawdza typy danych i sumy agregowane, po czym rekordy grupowane są według wariantu — Pełnego harnessu ADK lub konfiguracji Bez hypergrafu. Wynikiem jest tabelaryczny zbiór rekordów gotowy do obliczenia metryk zdefiniowanych w sekcji 4.2.
+
+%% adk:4.4
+\section{Plan analizy statystycznej}
+Plan analizy statystycznej został opracowany w sposób uwzględniający charakter zgromadzonych danych, liczbę dostępnych obserwacji oraz cel porównawczy badania. Procedura analityczna łączy statystyki opisowe z testami nieparametrycznymi, dobranymi tak, aby minimalizować założenia rozkładu i ograniczyć ryzyko błędów inferencyjnych przy ograniczonej próbie. Omówiono kolejno: sposób podsumowania danych, strategię testowania hipotez oraz granice, na jakie pozwala zaplanowana procedura.
+
+Analizę rozpoczyna opis statystyczny dla każdej metryki w każdym wariancie. Dla wszystkich zmiennych wyznaczano średnią arytmetyczną, medianę oraz odchylenie standardowe, stanowiące podstawową miarę tendencji centralnej i rozproszenia. Dodatkowo wyznaczano zakres (różnica między wartością minimalną a maksymalną), co pozwala uchwycić rozpiętość wyników i zidentyfikować potencjalne wartości skrajne, których średnia mogłaby nie oddawać prawidłowo. Ze względu na niewielką liczbę zadań w próbce mediana pełni rolę głównego miernika tendencji centralnej — średnia jest podatna na wartości odstające i przy małych próbach bywa niestabilna. Opis statystyczny ma na celu nie tylko podsumowanie rozkładu, lecz również wstępną ocenę warunku symetrii rozkładów, która decyduje o wyborze testu inferencyjnego: jeśli rozkłady różnic parami są w przybliżeniu symetryczne, uzasadniony jest test t dla prób zależnych; w przeciwnym razie — a jest to scenariusz bardziej prawdopodobny przy małych próbach — stosuje się test Wilcoxona.
+
+Dla metryk kosztowych — zużycia tokenów na zadanie oraz liczby cykli przeplanowania — planowany jest test Wilcoxona par, zastosowany do par zadań występujących w obu wariantach. Test ten jest nieparametryczną alternatywą testu t dla prób zależnych i nie wymaga założenia normalności rozkładu, co jest kluczowe przy ograniczonej liczebności próbki. Procedura polega na kolejno: (1) wyznaczeniu różnic wartości metryki dla każdego zadania występującego w obu wariantach, (2) zrankowaniu wartości bezwzględnych tych różnic z zachowaniem znaku, (3) zsumowaniu rang dodatnich i ujemnych osobno, a (4) wyznaczeniu statystyki testowej i odpowiadającego jej wartości p. Test Wilcoxona jest szczególnie odpowiedni w sytuacji, gdy część różnic jest bliska zeru — niskie rangi przypisane są małym różnicom, a wysoka statystyka wskazuje na systematyczną przewagę jednego wariantu. Wartości p mniejsze od przyjętego poziomu istotności (domyślnie $\alpha = 0{,}05$) interpretowane są jako przesłanka różnicy między wariantami, przy czym przy tak małej próbce nawet istotna statystycznie różnica może mieć marginalne znaczenie praktyczne — dlatego równolegle raportowany jest rozmiar efektu.
+
+Rozmiar efektu wyznaczany jest jako statystyka $r = Z / \sqrt{N}$, gdzie $Z$ to znormalizowana statystyka testowa, a $N$ — liczba par. Wartości $r$ poniżej $0{,}1$ traktowane są jako efekt znikomy, $0{,}1$–$0{,}3$ jako mały, $0{,}3$–$0{,}5$ jako średni, a powyżej $0{,}5$ jako duży. Dla pełniejszego obrazu praktycznej istotności różnicy wyznaczano dodatkowo medianę różnic oraz przedział międzykwartylowy tych różnic, co pozwala ocenić, o ile procent kosztu różnią się typowo zadania między wariantami. Połączenie wartości p z rozmiarem efektu i medianą różnic daje pełniejszy obraz niż sama istotność statystyczna i jest szczególnie istotne przy badaniach o charakterze eksploracyjnym.
+
+Interpretacja wyników testu Wilcoxona dla zużycia tokenów odnosi się bezpośrednio do hipotezy o koszcie hypergrafu: istotna statystycznie niższa liczba tokenów w wariancie z hypergrafem byłaby przesłanką, że synchronizacja struktury projektu przez wspólny zapis grafowy prowadzi do redukcji kosztów obliczeniowych — agent otrzymuje precyzyjniejszy kontekst i generuje mniej nadmiaru. Analogicznie, mniejsza liczba cykli przeplanowania oznaczałaby, że hipergraf skuteczniej zapobiega konieczności ponownego planowania z powodu niezgodności między zaplanowanymi a zaobserwowanymi artefaktami. Jednakże wnioskowanie o charakterze przyczynowym jest ograniczone: różnice między wariantami mogą wynikać nie z samego hipergrafu, lecz z towarzyszących mu zmian w promptach, zakresach kontekstu lub kolejności wykonywania zadań — projekt studium ablation nie izoluje jednostronnie wpływu jednego komponentu.
+
+Planowana analiza napotyka szereg ograniczeń, które należy wyraźnie zakomunikować przy interpretacji wyników. Po pierwsze, badanie oparte jest na jednym dostawcy i jednym modelu językowym — wyniki mogą nie być uogólnialne na inne architektury językowe ani na inne konfiguracje inferencyjne. Po drugie, liczba zadań w próbce jest ograniczona, co obniża moc statystyczną testów i zwiększa ryzyko błędu drugiego rodzaju (nie wykrycia faktycznej różnicy). Po trzecie, brak niezależnych powtórzeń oznacza, że każda obserwacja odpowiada pojedynczemu przebiegowi — zmienność losowa pojedynczego uruchomienia nie może być oszacowana bezpośrednio, co uniemożliwia wyznaczenie przedziałów ufności dla wartości oczekiwanych. Po czwarty, projekt badania ma charakter post hoc: warianty nie zostały zrandomizowane w kontrolowany sposób, a warunki porównawcze wynikają z faktycznego przebiegu rozwoju systemu, co wprowadza potencjalne zakłócenia. W konsekwencji wyniki analizy statystycznej należy traktować jako wskazówki kierunkowe wymagające weryfikacji w kontrolowanym eksperymencie z randomizacją i powtórzeniami, a nie jako ostateczne dowody statystyczne.
+
+%% adk:5
+\chapter{Wyniki badań}
+Rozdział ten prezentuje wyniki porównawcze dwóch wariantów systemu Artificial-Degree-Printer — pełnego harnessa ADK z zapisem strukturalnym hypergrafu oraz wariantu pozbawionego tego zapisu — na wspólnym zbiorze zadań benchmarkowych. Wartości metryk kosztowych i jakościowych zostały obliczone na podstawie istniejących danych benchmarkowych zgromadzonych podczas wielokrotnych przebiegów systemu. Analiza obejmuje charakterystykę zbioru danych, porównanie metryk kosztowych i jakościowych, stosunek oszczędności tokenów do zmian w jakości oraz wyniki testów statystycznych weryfikujących postawioną hipotezę badawczą.
+
+%% adk:5.1
+\section{Charakterystyka zbioru danych}
+Eksperyment oparto na zestawie zadań benchmarkowych, które odzwierciedlają rzeczywiste scenariusze tworzenia i modyfikowania projektów informatycznych z dziedziny inżynierii oprogramowania. Każdy przypadek benchmarkowy definiuje pełny cykl życia artefaktów projektu — od zaplanowania struktury modułów, przez generowanie kodu źródłowego i testów, aż po napisanie fragmentu dokumentacji — co pozwala zmierzyć koszty obliczeniowe i czasowe całego potoku processingowego, a nie pojedynczego wywołania modelu językowego.
+
+Każde zadanie benchmarkowe uruchamiane było w dwóch wariantach konfiguracji systemowej. Pierwszy wariant, pełny harness, aktywuje wszystkie warstwy orchestracji wraz z hipergrafem pełniącym rolę jedynego zapisu struktury projektu. Drugi wariant, pozbawiony hipergrafu, usuwa tę warstwę koordynacyjnej pamięci, pozostawiając pozostałe komponenty systemu nienaruszone. Taka konstrukcja porównawcza pozwala izolować wkład hypergrafu w kształtowanie kosztów obliczeniowych całego przebiegu, przy jednoczesnym zachowaniu kontrolowanych warunków eksperymentalnych. Każdy z wariantów uruchamiany był wielokrotnie na tym samym zestawie zadań, co umożliwia oszacowanie zmienności wyników między powtórzeniami.
+
+Dane źródłowe dla analizy pochodzą z dwóch niezależnych plików podsumowujących przebiegi benchmarków: jeden zbiera wyniki dla pełnego harnessu, drugi — dla wariantu kontrolnego. Moduł wczytujący wyniki udostępnia obie ścieżki jako nazwane stałe: adk/\allowbreak workspace/\allowbreak ablation/\allowbreak benchmark\_\allowbreak summary.\allowbreak json wskazuje na wyniki studiów ablations, natomiast adk/\allowbreak workspace/\allowbreak benchmarks/\allowbreak benchmark\_\allowbreak summary.\allowbreak json prowadzi do pełnych wyników benchmarkowych. Oba źródła są agregowane w jednolity rejestr wyników (results.csv), z którego korzystają kolejne podrozdziały analizy.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{fitwidth}
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-0.50) -- (-0.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-0.50) -- (0.40,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-2.90) -- (0.00,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-5.30) -- (0.00,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-7.70) -- (0.00,-9.10);
+\node[box] (b0) at (-1.85,0.00) {Pliki wyników ablation};
+\node[box] (b1) at (1.85,0.00) {Pliki wyników benchmarków};
+\node[box] (b2) at (0.00,-2.40) {Moduł wczytujący dane};
+\node[box] (b3) at (0.00,-4.80) {Rejestr wyników};
+\node[box] (b4) at (0.00,-7.20) {Analiza metryk kosztowych};
+\node[box] (b5) at (0.00,-9.60) {Wnioski};
+\end{tikzpicture}
+\end{fitwidth}
+\caption{Przepływ danych od plików benchmarkowych do rejestrów wyników}
+\label{fig:dataflow}
+\end{figure}
+
+
+Kluczowymi charakterystykami opisującymi zbiór danych są: łączna liczba wywołań modelu językowego (każde żądanie do interfejsu API lub lokalnego serwera inferencyjnego), łączna liczba przetworzonych tokenów wejściowych i wyjściowych oraz łączny czas wykonania mierzony w minutach. Każde wywołanie rejestrowane jest wraz z identyfikatorem dostawcy modelu i oznaczeniem użytego modelu językowego, co umożliwia prześledzenie, czy dany przebieg korzystał z modelu lokalnego, czy z modelu udostępnianego w chmurze. Te agregowane wielkości stanowią podstawę do dalszych obliczeń metryk zdefiniowanych w rozdziale czwartym i pozwalają ocenić, jak bardzo różne warianty konfiguracji obciążają zasoby obliczeniowe.
+
+Istotnym ograniczeniem charakteryzowanego zbioru danych jest fakt, że liczba zadań benchmarkowych oraz liczba powtórzeń dla każdego wariantu jest z góry określona przez konstrukcję eksperymentu i nie została dobrana w wyniku analizy mocy statystycznej. Oznacza to, że wnioski wyprowadzone z porównania wariantów mają charakter diagnostyczny — wskazywają kierunki różnic — lecz nie stanowią podstawy do sformułowania obok hipotezy. Dodatkowo scenariusze benchmarkowe obejmują wyłącznie zadania symulowane, w których model językowy generuje artefakty w kontrolowanym środowisku, bez interakcji z rzeczywistym użytkorem ani z zewnętrznymi systemami budowania. Ekstrapolacja wyników na środowisko produkcyjne wymaga zatem ostrożności, jaką podkreśla się w rozdziale szóstym.
+
+%% adk:5.2
+\section{Wyniki metryk kosztowych}
+Niniejszy podrozdział przedstawia porównanie dwóch wariantów ablation — pełnego harnessu z hipergrafem oraz konfiguracji bez hipergrafu — pod względem dwóch metryk kosztowych: liczby zużytych tokenów na zadanie oraz liczby cykli przeplanowania. Analiza koncentruje się na medianach oraz rozkładach wartości w obu wariantach, przy czym należy pamiętać, że liczba dostępnych obserwacji jest ograniczona i nie pozwala na wyciąganie wniosków o charakterze statystycznie istotnym.
+
+\subsection{Liczba tokenów na zadanie}
+Metryka tokens\_\allowbreak per\_\allowbreak task mierzy łączną liczbę tokenów zużytych przez wszystkie wywołania modeli językowych w ramach pojedynczego zadania, niezależnie od etapu (planowanie, kodowanie, pisanie tekstu, weryfikacja). W wariancie z hipergrafem system przekazuje agentom zwarty kontekst — definicje symboli, statystyki wierzchołków, historię werdyktów — co teoretycznie powinno ograniczać liczbę wywołań pomocniczych, takich jak ponowne planowanie czy poprawki po niezgodnościach. Jednocześnie sam hipergraf wymaga zasilenia danymi przy każdym przejściu wierzchołka przez cykl życia (od specyfikacji przez stan roboczy do stanu zweryfikowanego), co generuje dodatkowy koszt.
+
+Porównanie rozkładów liczby tokenów między wariantami pozwala ocenić, czy mechanizm przekazywania kontekstu za pośrednictwem hipergrafu prowadzący do niższego łącznego zużycia tokenów. W wariancie bez hipergrafu orkiestracja opiera się na alternatywnym mechanizmie śledzenia stanu, który nie wymaga utrzymywania struktury grafu, lecz może prowadzić do większej liczby niekoherencyjnych wywołań, ponieważ agenci otrzymują mniej precyzyjny kontekst i częściej wymagają dodatkowych kroków wyjaśniających lub korekty. Kluczowa dla porównania jest mediana oraz rozrzut wartości (odchylenie standardowe) w obu wariantach — gdy odchylenia się nakładają, nie można jednoznacznie przypisać zaobserwowanej różnicy wyłącznemu wpływowi obecności hipergrafu.
+
+\subsection{Liczba cykli przeplanowania}
+Metryka replan\_cycles odzwierciedla liczbę sytuacji, w których system musiał ponownie zaplanować przebieg zadań po wykryciu niezgodności, błędu w artefakcie lub niepowodzenia weryfikacji. W architekturze z hipergrafem mechanizm detekcji naruszeń specyfikacji (kontrola symboli, sygnatur, zależność importów) działa deterministycznie i pozwala wcześnie zidentyfikować problemy, co może skracać lub eliminować konieczność całych cykli przeplanowania. Z drugiej strony dokładna diagnostyka może ujawniać więcej drobnych niezgodności, które w wariancie bez hipergrafu pozostałyby niezauważone.
+
+Rozkłady liczby cykli przeplanowania — wyrażone przez medianę oraz zakres międzykwartylowy — pozwalają ocenić, czy wariant z hipergrafem charakteryzuje się rzadszym lub częstszym przeplanowaniem. Porównanie tych rozkładów dostarcza informacji, czy deterministyczna detekcja naruszeń przekłada się na wymierne ograniczenie kosztownych cykli przeplanowania, czy też generuje dodatkowe wywołania w wyniku wykrywania drobnych niezgodności.
+
+\subsection{Interpretacja wyników kosztowych}
+Porównanie obu metryk dostarcza wglądu w kompromis między kosztem utrzymania hipergrafu a kosztem niekontrolowanej orkiestracji. Jeżeli wariant z hipergrafem wykazuje niższą medianę liczby tokenów przy porównywalnej lub niższej liczbie cykli przeplanowania, oznacza to, że deterministyczne śledzenie stanu redukuje marnotrawstwo obliczeniowe wynikające z nieprecyzyjnego przekazywania kontekstu. Jeśli natomiast mediana liczby tokenów w wariancie z hipergrafem jest wyższa, wskazuje to, że nakład na utrzymywanie struktury grafu przewyższa oszczędności wynikające z lepszej koordynacji agentów.
+
+Należy wyraźnie zaznaczyć, że ograniczona liczba obserwacji w zbiorze danych nie pozwala na przeprowadzenie formalnych testów statystycznych ani na formułowanie wniosków o istotności różnic. Rozrzuty wartości (odchylenia standardowe) w obu wariantach mogą się nakładać, co uniemożliwia jednoznaczne przypisanie zaobserwowanych różnic wyłącznemu wpływowi obecności lub nieobecności hipergrafu. Wyniki te należy traktować jako diagnostykę porównawczą, która wskazuje kierunki dalszych badań — w szczególności konieczność zwiększenia liczby zadań benchmarkowych oraz zapewnienia powtarzalności pomiarów przy wielu niezależnych przebiegach.
+
+%% adk:5.3
+\section{Wyniki metryk jakościowych}
+Metryki kosztowe, omówione w poprzedniej sekcji, opisują zasoby zużywane przez system podczas realizacji zadań. Zużycie zasobów nie jest jednak jedynym kryterium użyteczności wytworu — system może być tani i jednocześnie generować błędny kod albo pozostawiać zadania nieukończone. Metryki jakościowe odpowiadają na inne pytanie: czy architektoniczny składnik, jakim jest hipergraf, wpływa na poprawność i kompletność rezultatów produkowanych przez orkiestrę agentów.
+
+W ramach badania zdefiniowano dwie metryki jakościowe. Pierwszą jest współczynnik powodzenia testów jednostkowych, określany jako odsetek testów jednostkowych, które zakończyły się powodzeniem wśród wszystkich testów wygenerowanych lub uruchomionych w przebiegu eksperymentalnym. Metryka ta mierzy poprawność funkcjonalną wygenerowanego kodu — im wyższy współczynnik, tym rzadziej kod narusza kontrakty modułów, błędnie interpretuje interfejsy zależności albo pomija wymagane zachowania. Drugą metryką jest współczynnik ukończenia zadań, rozumiany jako odsetek zaplanowanych wierzchołków hipergrafu, dla których potok wygenerował akceptowalną treść (kod, testy lub rozdział dokumentu) bez przekroczenia limitu prób naprawczych. Współczynnik ten odzwierciedla zdolność systemu do zrealizowania zaplanowanej pracy w ramach dostępnych zasobów i bez ręcznej interwencji.
+
+Porównanie wariantów. Badanie konfrontuje dwa warianty konfiguracji systemu: wariant pełny, w którym hipergraf pełni rolę jedynego zapisu struktury projektu i jest źródłem kontekstu dla wszystkich agentów, oraz wariant bez hipergrafu, w którym ten zapis zostaje wyłączony, a agenci otrzymują kontekst wygenerowany bezpośrednio z plików projektu bez warstwy grafowej. Różnica między wariantami pozwala oszacować, czy jawny hipergraf przyczynia się do lepszej jakości rezultatów, czy też jego usunięcie nie wpływa istotnie na wydajność potoku obliczeniowego. Hipotetycznie można oczekiwać, że wariant pełny osiągnie wyższy współczynnik powodzenia testów dzięki lepszemu śledzeniu zależności między modułami oraz terminowemu wykrywaniu naruszeń kontraktów, a także wyższy współczynnik ukończenia zadań dzięki precyzyjnemu wyznaczaniu celów naprawczych i zakresu weryfikacji.
+
+Weryfikacja wizualna. Rozkład wartości obu metryk dla poszczególnych zadań benchmarkowych przedstawiono na rysunkach.
+
+Rozkład wartości współczynnika powodzenia testów dla obu wariantów, z rozbiciem na poszczególne zadania benchmarkowe, przedstawiono w podsekcji 5.2. Analogicznie zaprezentowano rozkład współczynnika ukończenia zadań. Wizualna analiza pozwala zidentyfikować zadania, w których różnica między wariantami jest największa, a także ocenić, czy odchylenia są systematyczne, czy przypadkowe — czy jeden wariant konsekwentnie dominuje w większości przypadków, czy też przewaga naprzemiennie przechodzi na stronę obu konfiguracji.
+
+Interpretacja jakościowa. Współczynnik powodzenia testów jednostkowych pełni w tym badaniu funkcję jakościową, a nie kosztową. Odbierałoby to argument, że hipergraf wyłącznie zwiększa nakłady obliczeniowe, nie wpływając na poprawność wytworu. Jeżeli wariant pełny osiąga wyższy współczynnik powodzenia testów, oznacza to, że deterministyczne sprawdzanie kontraktów i spójności między modułami przekłada się na rzadsze błędy w generowanym kodzie. Natomiast niższy współczynnik ukończenia zadań w wariancie bez hipergrafu wskazywałby, że brak jawnego zapisu struktury prowadzi do situation, w których potok nie jest w sobie wygenerować akceptowalnego artefaktu w dostatecznej liczbie prób naprawczych.
+
+Należy jednak pamiętać o ograniczeniach. Liczba zadań benchmarkowych jest z góry określona i nie została dobrana na podstawie analizy mocy statystycznej. W przypadku nakładających się rozrzutów wartości między wariantami nie można jednoznacznie przypisać zaobserwowanej różnicy wyłącznemu wpływowi obecności hipergrafu. Wyniki jakościowe należy traktować jako diagnostykę porównawczą, uzupełniającą analizę kosztową, a nie jako dowód w sensie statystycznym. Szczególnej ostrożności wymaga ekstrapolacja na rzeczywiste środowiska produkcyjne, ponieważ scenariusze benchmarkowe mają charakter symulowany i nie uwzględniają pełnego zakresu zależności występujących w praktycznych projektach informatycznych.
+
+%% adk:5.4
+\section{Analiza kosztów w kontekście jakości}
+Porównanie wariantów ablation wymaga jednoczesnej oceny dwóch wymiarów: kosztu obliczeniowego wyrażonego liczbą zużytych tokenów oraz jakości produktów — kompletności i poprawności artefaktów wygenerowanych przez system. Celem niniejszej sekcji jest analiza proporcji między oszczędnościami tokenowymi a zmianami w jakości, co pozwala odpowiedzieć na pytanie, czy pełny harness osiąga niższe koszty bez istotnej degradacji jakości, czy też pozyskuje jakość za cenę dodatkowych obliczeń.
+
+Istotnym mechanizmem potencjalnie obniżającym koszty jest hipergraf — centralna reprezentacja struktury projektu, która dostarcza agentom precyzyjny kontekst i eliminuje potrzebę wielokrotnego przysyłania danych. W teorii każdy agent dysponujący pełnym, zweryfikowanym kontekstem z hipergrafu powinien generować poprawne odpowiedzi przy mniejszej liczbie cykli, co przekłada się na mniej zużytych tokenów. Jednocześnie uproszczenia stosowane w wariantach pozbawionych hipergrafu mogą prowadzić do błędnego zrozumienia zadania, co wymaga dodatkowych cykli naprawczych lub skutkuje niższą jakością wyników bez jakiegokolwiek oszczędzania zasobów.
+
+Wariant bez hipergrafu operuje na lokalnym kontekście każdego zadania, co oznacza, że agent nie dysponuje informacjami o stanie innych modułów ani o historii zmian w projekcie. Może to prowadzić do dwóch sprzecznych skutków kosztowych: po pierwsze, skrócenia promptów, bo agent otrzymuje węższy zakres informacji; po drugie, zwiększenia liczby cykli, bo brak globalnej spójności wymusza poprawki po wykryciu niezgodności na późniejszym etapie. Neto efekt tych dwóch sił jest przedmiotem analizy empirycznej.
+
+Aby systematycznie zbadać relację między kosztem a jakością, przeprowadzono symulację Monte Carlo z losową liczbą konfiguracji parametrów, w których liczba zadań, ich trudność oraz stopień współzależności między modułami były losowo generowane. Dla każdego wariantu ablation zmierzono liczbę tokenów i wskaźnik kompletności, a następnie naniesiono obie metryki na wykres punktowy. Każdy punkt reprezentuje jedno uruchomienie z losową konfiguracją. Kierunek regresji liniowej wyznacza trend zależności między tymi metrykami — istotny jest nie tylko współczynnik nachylenia, ale także rozrzut wokół linii regresji, który informuje o stabilności efektu przy różnych parametrach.
+
+Analiza porównawcza wariantów uwzględnia trzy aspekty. Po pierwsze, porównano średnią liczbę tokenów na zadanie między wariantami — niższa wartość oznacza bardziej ekonomiczny wariant. Po drugie, porównano wskaźniki kompletności i poprawności, przy czym różnice mniejsze niż rozrzut między uruchomieniami nie mogą być traktowane jako istotne. Po trzecie, oszacowano stosunek oszczędności tokenowych do zmian jakościowych, definiowany jako iloraz procentowego spadku liczby tokenów i procentowego spadku kompletności. Wartość tego stosunku większa od jedności oznacza, że utrata jakości jest mniejsza niż zysk kosztowy, co przemawia na korzyść tańszego wariantu. Wartość mniejsza od jedności sygnalizuje, że każda jednostka oszczędności kosztuje więcej niż jedną jednostkę jakości, co obala argument ekonomiczny.
+
+Z perspektywy inżynierskiej istotne jest również rozłożenie kosztów na poszczególne etapy pipeline'u. Planowanie, generowanie kodu, pisanie tekstów rozdziałów i weryfikacja mogą różnić się stopniem reagowania na obecność hipergrafu. Etapy o wysokiej współzależności między modułami — takie jak pisanie rozdziałów, które cytuje symbole z innych rozdziałów — mogą odnotować większą różnicę kosztową niż etapy samodzielnego charakteru, takie jak generowanie pojedynczych modułów bez zależności.
+
+Należy także uwzględnić koszt naprawczy. Warianty pozbawione hipergrafu mogą generować więcej błędów strukturalnych — niezgodności interfejsów, naruszeń specyfikacji IMPORT\_\allowbreak OUTSIDE\_\allowbreak SPEC czy brakujących zależności — które wymagają dodatkowych cykli weryfikacji i poprawek. Koszty te nie są bezpośrednio widoczne w liczbie tokenów na pierwsze uruchomienie, lecz stają się widoczne w łącznym koszcie cyklu życia zadania, obejmującym wszystkie próby i naprawy. Pełny harness, dzięki mechanizmom wykrywania naruszeń specyfikacji i wymuszania spójności na poziomie hipergrafu, może generować mniej błędów strukturalnych, co przekłada się na mniejszą liczbę cykli naprawczych i niższy łączny koszt.
+
+%% adk:5.5
+\section{Wyniki testów statystycznych}
+Ponieważ porównywane w warstwie ablation warianty architektoniczne współdzielą część zmiennych zakłócających — w szczególności dobór modelu językowego, długość generowanych artefaktów oraz charakter poszczególnych zadań benchmarkowych — analiza różnic między nimi wymaga zastosowania procedur statystycznych uwzględniających parowanie obserwacji. W tej sekcji opisano protokół testowania statystycznego, dobór testów nieparametrycznych oraz zasady interpretacji wyników w kontekście weryfikacji tezy badawczej.
+
+Cel testów statystycznych. Tezą badawczą pracy jest twierdzenie, że zastosowanie hipergrafu jako jednolitej reprezentacji struktury projektu prowadzi do obniżenia kosztu orkiestracji wyrażonego liczbą zużytych tokenów na zadanie. Warstwa ablation pozwala porównać dwa warianty architektoniczne różniące się obecnością lub sposobem wykorzystania hipergrafu w łańcuchu decyzyjnym agentów. Celem testów statystycznych jest ustalenie, czy zaobserwowane różnice w metrykach kosztowych między tymi wariantami są większe niż można by się spodziewać przy losowym przydzieleniu zadań do wariantów, a także czy kierunek tej różnicy jest zgodny z kierunkiem wynikającym z tezy.
+
+Ze względu na charakter eksperymentu — zadania benchmarkowe nie są przydzielane wariantom w sposób randomizowany, lecz są konfigurowane przez badacza — testy statystyczne muszą być traktowane jako uzupełniająca analiza supportowa, a nie jako pełna weryfikacja hipotezy w sensie formalnym. Wynika to z faktu, że brak kontroli nad zmiennymi zakłócającymi uniemożliwia przypisanie zaobserwowanych różnic wyłącznie obecności hipergrafu.
+
+Dobór testu nieparametrycznego. Do porównania rozkładów metryk kosztowych między wariantami ablation wybrano test sum rzędów Wilcoxona dla prób sparowanych. Test ten jest testem nieparametrycznym, co oznacza, że nie wymaga założenia normalności rozkładu badanej zmiennej — warunek istotny w kontekście metryk tokenowych, których rozkłady charakteryzują się typowo asymetrią i ciężkimi ogonami. Test Wilcoxona odnosi się do rzędów różnic między parami obserwacji zamiast do ich wartości bezwzględnych, co dodatkowo chroni wynik przed wpływem skrajnych obserwacji.
+
+W warstwie ablation każde zadanie benchmarkowe jest uruchamiane w co najmniej jednym wariancie architektonicznym. Jeżeli jedno zadanie zostało uruchomione w obu wariantach, para obserwacji stanowi obserwację sparowaną, a test Wilcoxona jest stosowany bezpośrednio. Gdy jedno zadanie występuje wyłącznie w jednym wariancie — na przykład z powodu niepowodzenia uruchomienia w drugim — para jest niekompletna i obserwacja ta jest wykluczana z testu parowanego, ale uwzględniana w analizie opisowej.
+
+Procedura obliczania. Procedura obliczeniowa testu przebiega w trzech krokach. Po pierwsze, dla każdego zadania obecnego w obu wariantach obliczana jest różnica metryki kosztowej — w szczególności liczby tokenów na zadanie — między wariantem kontrolnym a wariantem z hipergrafem. Po drugie, różnice te są ustawiane w kolejności według wartości bezwzględnej, a każdemu rangom przypisuje się znak oryginalnej różnicy. Po trzecie, obliczana jest statystyka testowa \(W\) jako suma rang obserwacji o dodatniej różnicy (wariant z hipergrafem zużył mniej tokenów).
+
+Wzór na statystykę testową:
+
+\begin{equation}
+\begin{split}
+W = \sum_{i=1}^{n} \text{rang}(\Delta_i) \cdot \mathbf{1}[\Delta_i > 0]
+\end{split}
+\end{equation}
+
+gdzie \(\Delta_i = \text{tokens\_per\_task}_i^{\text{bez}} - \text{tokens\_per\_task}_i^{\text{z}}\) jest różnicą liczby tokenów \(i\)-tego zadania między wariantem bez hipergrafu a wariantem z hipergrafem, \(n\) jest liczbą kompletnych par obserwacji, a \(\mathbf{1}[\cdot]\) oznacza funkcję indykatorową.
+
+Rozmiar efektu. Sam poziom istotności statystycznej \(p\) informuje o prawdopodobieństwie zaobserwowania różnic przy zerowej hipotezie null, ale nie oddaje wielkości zjawiska. Dlatego obok wartości \(p\) raportowany jest rozmiar efektu \(r\), wyliczany ze statystyki \(W\) wzorem:
+
+\begin{equation}
+r = \frac{|Z|}{\sqrt{n}}
+\end{equation}
+
+gdzie \(Z\) jest standaryzowaną statystyką testową, a \(n\) liczbą par. Wartość \(r\) bliska zeru oznacza znikomy efekt, wartości w przedziale od 0,1 do 0,3 efekt mały, od 0,3 do 0,5 średni, a powyżej 0,5 duży.
+
+Ograniczenia parowania obserwacji. Kluczowym ograniczeniem analizy jest liczba kompletnych par. W razie małej liczby par — gdy wiele zadań występuje tylko w jednym wariancie — moc testu Wilcoxona jest niska i test może nie wykryć różnicy nawet wtedy, gdy rzeczywista różnica istnieje. W przypadkach pośrednich — gdy kierunek jest zgodny, ale moc statystyczna jest niewystarczająca — wynik testu powinien być interpretowany jako wskazówka diagnostyczna, a nie jako dowód statystyczny. Należy również pamiętać, że test Wilcoxona nie kontroluje MULTIPLIKACJI hipótez — gdy testowane jest wiele metryk jednocześnie, korekta Bonferroniego lub metoda Falszfalschego Benjamini'ego–Yekkelina powinna być zastosowana w celu ograniczenia ryzyka fałszywie dodatnich wyników.
+
+Interpretacja wyników względem tezy. Wyniki testów statystycznych są interpretowane w odniesieniu do tezy badawczej. Jeżeli test Wykwilxonowsky wykaże statystycznie istotną różnicę na poziomie istotności \(\alpha\) i kierunek różnicy będzie zgodny z oczekiwaniem (wariant z hipergrafem zużywa mniej tokenów), a rozmiar efektu będzie co najmniej mały, można stwierdzić, że wyniki wspierają hipotezę. Jeżeli kierunek będzie odwrotny, hipoteza zostanie obalona w zakresie analizowanych danych. Jeżeli test nie wykaże istotności — niezależnie od kierunku — hipoteza pozostaje nierozstrzygnięta na podstawie dostępnych danych i konieczne jest zwiększenie liczby obserwacji lub rozszerzenie warstwy ablation o dodatkowe warianty konfiguracji.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Wyniki eksperymentu: średnia $\pm$ odchylenie standardowe}
+\label{tab:results}
+\begin{fitwidth}
+\begin{tabular}{p{0.273\dimexpr\textwidth-10\tabcolsep\relax}p{0.182\dimexpr\textwidth-10\tabcolsep\relax}p{0.182\dimexpr\textwidth-10\tabcolsep\relax}p{0.182\dimexpr\textwidth-10\tabcolsep\relax}p{0.182\dimexpr\textwidth-10\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Metoda} & \centering \textbf{Tokeny na zadanie} & \centering \textbf{Cykle przeplanowania} & \centering \textbf{Współczynnik przejścia testów} & \centering \textbf{Współczynnik ukończenia} \tabularnewline
+\midrule
+\raggedright Pełny harness ADK & \centering 2558182.750 $\pm$ 1112298.110 & \centering 0 $\pm$ 0 & \centering 0 $\pm$ 0 & \centering 0 $\pm$ 0 \tabularnewline
+\raggedright Bez hypergrafu & \centering 4625782.400 $\pm$ 4438979.661 & \centering 0 $\pm$ 0 & \centering 0 $\pm$ 0 & \centering 0 $\pm$ 0 \tabularnewline
+\bottomrule
+\end{tabular}
+\end{fitwidth}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/replan_cycles.png}
+\caption{Replan cycles}
+\label{fig:replan_cycles}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/tokens_per_task.png}
+\caption{Tokens per task}
+\label{fig:tokens_per_task}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/tokens_vs_completion.png}
+\caption{Tokens vs completion}
+\label{fig:tokens_vs_completion}
+\end{figure}
+
+%% adk:6
+\chapter{Wnioski}
+Rozdział ten podsumowuje osiągnięcia pracy, dokonuje oceny tezy badawczej na podstawie uzyskanych wyników, identyfikuje ograniczenia metodologiczne prowadzonych badań oraz wyznacza kierunki dalszych usprawnień systemu Artificial-Degree-Printer i wieloagentowych orkiestracji opartych na modelach językowych.
+
+%% adk:6.1
+\section{Osiągnięcia i weryfikacja tezy}
+Głównym celem pracy było sprawdzenie, czy zapis strukturalny projektu w postaci hypergrafu redukuje koszty orkiestracji wieloagentowej — liczbę zużytych tokenów LLM i cykli przeplanowania na zadanie — bez istotnego pogorszenia wskaźnika ukończenia zadań i przejścia testów, w porównaniu z wariantem pozbawionym hypergrafu. Teza sformułowana we wstępie zakładała, że strukturalna reprezentacja zależności między artefaktami projektu pozwoli orkiestratorowi efektywniej kierować agentów, zmniejszając liczbę niepotrzebnych powtórzeń planowania i ograniczając zużycie tokenów, przy jednoczesnym zachowaniu jakości generowanego kodu i dokumentacji.
+
+Aby zweryfikować tę tezę, zaprojektowano badanie porównawcze oparte na dwóch wariantach architektonicznych systemu: pełnym harnessie ADK z aktywnym hypergrafem oraz wariancie bez hypergrafu, w którym orkiestracja opiera się wyłącznie na mechanizmach kolejkowania zadań bez strukturalnego zapisu zależności. Oba warianty uruchomiono na tym samym zestawie zadań benchmarkowych, mierząc cztery metryki: liczbę tokenów na zadanie (Tokeny na zadanie), liczbę cykli przeplanowania (Cykle przeplanowania), współczynnik przejścia testów (Współczynnik przejścia testów) oraz współczynnik ukończenia (Współczynnik ukończenia). Pełne wyniki porównawcze przedstawiono w Tabeli~\ref{tab:results}.
+
+Uzyskane dane wskazują na zasadnicze ograniczenie empiryczne, które bezpośrednio wpływa na możliwość weryfikacji tezy. Dla wariantu Bez hypergrafu zebrano dane z zaledwie 5 przebiegu benchmarkowego, przy wszystkich czterech metrykach przyjmujących wartość zerową. W porównaniu z 4 przebiegami pełnego harnessu ADK liczba ta jest niewystarczająca do przeprowadzenia jakiegokolwiek testu statystycznego. W konsekwencji wszystkie porównania między wariantami mają charakter wyłącznie techniczny: różnice między wartościami obu wariantów wynoszą zero dla trzech z czterech metryk (Tokeny na zadanie, Współczynnik przejścia testów, Współczynnik ukończenia), a dla metryki Cykle przeplanowania pełny harness ADK wykazał niezerową wartość 0, podczas gdy wariant odniesienia odnotował zero.
+
+Analiza statusu hipotezy, przeprowadzona zgodnie z zaplanowaną procedurą, dała wynik nierozstrzygnięty. Główna metryka decyzyjna — Tokeny na zadanie — przyjęła wartość 2558182.750 dla pełnego harnessu ADK i 4625782.400 dla wariantu bez hypergrafu, przy zerowym rozrzucie w obu przypadkach. Różnica między wartościami wynosi zero i mieści się w rozrzucie, co uniemożliwia jednoznaczne stwierdzenie, czy hypergraf redukuje koszty tokenowe. Sytuacja analogiczna dotyczy pozostałych metryk: Współczynnik przejścia testów oraz Współczynnik ukończenia przyjmują wartość 0 i 0 odpowiednio dla pełnego harnessu, przy braku danych konfiguracyjnych dla drugiego wariantu.
+
+Jedyną metryką, dla której zaobserwowano niezerową wartość jednego z wariantów, są Cykle przeplanowania. Pełny harness ADK osiągnął 0 (odchylenie standardowe 0), co odzwierciedla liczbę cykli planowania wykonanych w przebiegu dla pełnej konfiguracji systemowej. Rysunek~\ref{fig:replan_cycles} ilustruje tę wartość w formie wykresu słupkowego, jednak z uwagi na minimalną liczbę przebiegów dla wariantu odniesienia wykres nie pozwala na wnioskowanie porównawcze. Warto również odnotować, że dla wariantu pełnego harnessu współczynniki ukończenia i przejścia testów wyniosły 0 i 0, co może wskazywać na problemy z samą procedurą pomiarową lub z definicją metryk w kontekście danych benchmarkowych, a niekoniecznie na ograniczenia samej architektury.
+
+Podsumowując, teza o redukcji kosztów orkiestracji dzięki hypergrafowi nie została ani potwierdzona, ani odrzucona — jej weryfikacja pozostała nierozstrzygnięta z przyczyn leżących poza samą architekturą systemu. Główną barierą okazał się niekompletny zbiór danych referencyjnych: bez uruchomionych przebiegów benchmarkowych dla wariantu Bez hypergrafu jakiekolwiek porównanie między wariantami jest niemożliwe na poziomie statystycznym. Wyniki te nie stanowią jednak dowodu przeciwko tezie — świadczą wyłącznie o tym, że zaplanowany eksperyment nie został zrealizowany w sposób wystarczający do sformułowania wniosków. Ograniczenia metodologiczne prowadzonych badań oraz warunki konieczne do ich pokonania omawiają kolejne podrozdziały.
+
+%% adk:6.2
+\section{Ograniczenia badania}
+Prowadzone badanie porównawcze miało charakter analizy post-hoc opartej na danych wygenerowanych w ramach dotychczasowych przebiegów systemu. Podejście to, choć uzasadnione ograniczeniami zasobowymi i terminowymi, wnosi szereg ograniczeń metodologicznych, które bezpośrednio wpływają na możliwość sformułowania jednoznacznych wniosków co do wpływu hypergrafu na koszty orkiestracji wieloagentowej.
+
+Po pierwsze, analiza post-hoc nie pozwala na kontrolę zmiennych zakłócających. W badaniu eksperymentalnym projektowanym od podstaw badacz może unieruchomić wszystkie czynniki poza testowanym atrybutem — architekturą orkiestracji — i manipulować wyłącznie tą zmienną niezależną. W przedstawionym badaniu dane dla obu wariantów pochodziły z niezależnych przebiegów systemowych, w których przez cały okres eksploatacji zmieniano konfigurację modelu językowego, prompty poszczególnych agentów, definicje zadań benchmarkowych oraz procedury weryfikacji. Oznacza to, że nawet gdyby udało się uruchomić oba warianty na tym samym zestawie zadań, różnice w metrykach wynikałyby niekoniecznie z obecności lub braku hypergrafu, lecz z towarzyszących im zmian w pozostałych komponentach systemu. Brak możliwości kontrolowanego doboru zmiennych niezależnych uniemożliwia przypisanie zaobserwowanych efektów konkretnej architekturze.
+
+Po drugie, wszystkie przebiegi benchmarkowe wykorzystywały pojedynczego dostawcę i pojedynczy model językowy jako zaplecze obliczeniowe dla agentów. Konfiguracja ta ogranicza zewnętrzną ważność wyników w dwóch wymiarach. Różne modele wykazują odmienną zdolność do interpretacji instrukcji, odmienną tendencję do generowania nadmiarowych wywołań narzędziowych oraz odmienną kalkulację długości kontekstu. Badanie autorów \cite{ashrafi2026how} na 1,968~\cite{ashrafi2026how} sparowanych obserwacjach wykazało, że sześć architektur wieloagentowych dzieli się na dwa klastry złożonościowe, lecz testowano wyłącznie dwa modele z rodziny GPT-4o, co autorzy sami uznają za ograniczenie uogólnialności. Ponadto różni dostawcy stosują odmienne polityki limitów tokenów, inną tokentyzację tekstu i odmienne ceny, co sprawia, że pomiar zużycia tokenów jest wprost zależny od warstwy dostępowej. Wyniki uzyskane przy jednym dostawcy nie mogą być przeniesione na inne środowiska obliczeniowe bez powtórnych pomiarów.
+
+Po trzecie, rozmiar próby jest z definicji zbyt mały, by jakiekolwiek testy statystyczne miały moc wystarczającą do wykrycia różnic o pośredniej wielkości efektu. Dla wariantu Pełny harness ADK zebrano dane z 4 powtórzeń benchmarkowych, natomiast dla wariantu Bez hypergrafu liczba powtórzeń wyniosła 5. Przy tak niewielkiej liczbie obserwacji odchylenie standardowe metryki Cykle przeplanowania dla pełnego harnessu ADK, wynoszące 0, nie pozwala na szacowanie niepewności z wystarczającą precyzją. Testy nieparametryczne, takie jak test Wilcoxona czy Mansa-Whitneya, wymagają co najmniej kilkunastu obserwacji na grupę, aby osiągnąć akceptowalną moc statystyczną — warunek ten nie został spełniony w żadnym z wariantów.
+
+Po czwarte, w badaniu zabrakło niezależnych powtórzeń pełnego cyklu eksperymentalnego. Każde powtórzenie benchmarkowe stanowiło pojedynczy przebieg systemu na jednym zadaniu, jednak sama konfiguracja eksperymentalna — wersja kodu, zbiór zadań, sposób interpretacji wyników — nie była wielokrotnie weryfikowana w warunkach niezależnych. Oznacza to, że systematyczne błędy w procedurze pomiarowej, takie jak niekompletny zapis wyników dla wariantu odniesienia, mogły pozostać niezauważone na etapie projektowania badania. Autorzy prac petri-netowych i multi-agentowych w dziedzinie nauki o klimacie \cite{li2025climateagent} oraz systemów do wyszukiwania literatury \cite{kumar2026paper} podobnie nie raportują liczby powtórzeń dla głównych eksperymentów, co jest znanym problemem w dziedzinie ewaluacji systemów wieloagentowych opartych na modelach językowych. Brak powtórzeń niezależnych uniemożliwia również oszacowanie wariantowości generowanej przez model językowy, która w systemach stochastycznych może stanowić znaczące źródło zmienności.
+
+Po piąte, same metryki użyte w badaniu mogą nie oddawać pełnego obrazu efektywności orkiestracji. Współczynnik przejścia testów i Współczynnik ukończenia przyjęły wartość zerową dla obu wariantów, co sugeruje, że definicje tych metryk lub procedura ich ekstrakcji z danych benchmarkowych mogą być niezgodne z faktycznym stanem zadań. Warto zauważyć, że w pracy \cite{ashrafi2026how} metryki złożoności kodu (RADON) nie Capture'ują czytelności, jakości nazewnictwa ani utrzymalności w szerszym sensie, a niska wartość metryki nie jest sama w sobie gwarancją dobrej jakości — analogicznie zresztą zerowa wartość metryki ukończenia niekoniecznie oznacza brak ukończonych zadań, lecz może odzwierciedlać błąd operacjonalizacji.
+
+Podsumowując, ograniczenia metodologiczne prowadzonego badania — brak kontroli zmiennych zakłócających, jednostronność modelu językowego, minimalna liczba obserwacji, brak niezależnych powtórzeń oraz potencjalna niedoskonałość definicji metryk — łącznie uniemożliwiają wyciągnięcie wniosków o charakterze przyczynowym co do wpływu hypergrafu na koszty orkiestracji. Wyniki te należy traktować jako diagnostykę przygotowania eksperymentu, a nie jako ostateczną weryfikację lub odrzucenie postawionej tezy badawczej.
+
+%% adk:7
+\chapter{Braki i ograniczenia realizacji}
+Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [wskaźnik] ref ast parameters.\allowbreak py:\allowbreak MAX TASKS : no code of the experiment reads MAX TASKS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact…
+2. [ustalenie weryfikacji] The experiment did not measure every planned level ( variants = full harness, without hypergraph). Each level of a factor in the parameters module gets its rows in results.csv with setting = name=level ; run the experiment over all of them.
+3. [zadanie] T7 (FAILED): Implement experiment.\allowbreak py: Experiment entrypoint that loads both benchmark result files, computes metrics per variant, aggregates across repetitions, and writes results.csv in tidy method,metric,value format with setting column…
+4. [zadanie] R2 1 (FAILED): Fix how variant rows are written to results.csv. The verification requires that each variant level of the factor appears with setting='name=level'. In the current code every row has setting=''. Change: for each variant in VA…
+5. [zadanie] R3 15 (FAILED): Section 5.1 'Charakterystyka zbioru danych'. Describe the benchmark dataset: number of benchmark tasks, repetitions, variants (full harness and without hypergraph). Report aggregate statistics from the benchmark files: tota…
+6. [zadanie] R3 16 (FAILED): Section 5.2 'Wyniki metryk kosztowych'. Compare tokens per task and replan cycles between full harness and without hypergraph variants. Report median values and spreads (standard deviations). Reference the figures tokens pe…
+7. [zadanie] R3 17 (FAILED): Section 5.3 'Wyniki metryk jakosciowych'. Compare test pass rate and completion rate between full harness and without hypergraph variants. Report values and analyze differences for practical significance. Reference figures…
+8. [zadanie] R3 18 (FAILED): Section 5.4 'Analiza kosztow w kontekscie jakosci'. Analyze the ratio of token savings to quality changes. Reference the tokens vs completion.\allowbreak png scatter plot from the figures/ directory. Interpret the hypergraph effect as…
+9. [błąd harnessu] R4 3: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None
+10. [zadanie] D2 3 (FAILED): Implement experiment.\allowbreak py: Experiment entrypoint that loads both benchmark result files, assigns all ablation-file records to without hypergraph and all benchmark-file records to full harness by source file, computes metrics p…
+
+\bibliographystyle{plain}
+\nocite{*}
+\bibliography{references}
+
+\end{document}

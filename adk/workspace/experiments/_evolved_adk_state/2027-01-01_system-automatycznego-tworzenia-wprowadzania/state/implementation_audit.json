@@ -1,0 +1,470 @@
+{
+  "failed": [
+    "data_loader.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 11,
+      "fingerprint": "ff45582be0f683c7bd7afa6bec29048deb330cb12b4223ef59a467b293ec4fd7",
+      "imports": [],
+      "constants": [
+        "VARIANTS_LEVELS",
+        "EXTRACTABLE_METRICS",
+        "MAX_TASKS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "ABLATION_RESULTS_PATH",
+        "BENCHMARK_RESULTS_PATH"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data_loader.py": {
+      "file": "data_loader.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 9,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_loader.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "Method 'full_harness' is exactly 0 in every run (std_dev 0) for completion_rate, replan_cycles, test_pass_rate: it measures nothing. Find the cause in the module of this method (a detector that never flags, a model that never predicts) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 123,
+      "fingerprint": "fd1a3898fb8ff8e2368bc9d925b297e8b288d61c987b6400ffd5a5001fab541d",
+      "imports": [
+        "import json",
+        "import logging",
+        "from pathlib import Path"
+      ],
+      "constants": [
+        "ABLATION_RESULTS_PATH",
+        "BENCHMARK_RESULTS_PATH",
+        "TASKS_KEY",
+        "TASK_ID_KEY",
+        "DOMAIN_KEY",
+        "ABLATION_VARIANT_KEY",
+        "VARIANT_FIELD_KEY",
+        "TOTAL_TOKENS_KEY",
+        "REPLAN_CYCLES_KEY",
+        "TESTS_PASSED_KEY",
+        "TESTS_TOTAL_KEY",
+        "COMPLETED_KEY",
+        "VARIANT_FULL_HARNESS",
+        "VARIANT_WITHOUT_HYPERGRAPH",
+        "HARDWARE_ABLATION_VARIANTS",
+        "ALT_FIELDS",
+        "STATUS_COMPLETED",
+        "STATUS_KEY",
+        "_log"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "load_ablation_results",
+          "signature": "load_ablation_results(path: str) -> list[dict]",
+          "docstring": "Reads the ablation benchmark summary JSON file at *path*.",
+          "calls": [
+            "Path",
+            "_log.info",
+            "file_path.open",
+            "json.load",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "load_benchmark_results",
+          "signature": "load_benchmark_results(path: str) -> list[dict]",
+          "docstring": "Reads the full benchmark summary JSON file at *path*.",
+          "calls": [
+            "Path",
+            "_log.info",
+            "file_path.open",
+            "json.load",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "detect_variant",
+          "signature": "detect_variant(task_entry: dict) -> str",
+          "docstring": "Determines the experimental variant from a single raw task-entry dict, searching top-level keys, nested dicts, task_id suffixes, and seriali",
+          "calls": [
+            "_check_dict",
+            "candidate.lower",
+            "d.get",
+            "isinstance",
+            "json.dumps",
+            "json.dumps(task_entry).lower",
+            "part.rsplit",
+            "suffix.lower",
+            "task_entry.get",
+            "task_entry.values",
+            "task_id.split",
+            "v.lower"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_lookup",
+          "signature": "_lookup(task_entry: dict, primary_key: str, alt_group: str) -> object",
+          "docstring": "Tries primary key, then each alternative key, recursing into nested dicts; returns first non-None value or None.",
+          "calls": [
+            "ALT_FIELDS.get",
+            "_lookup",
+            "isinstance",
+            "task_entry.values"
+          ],
+          "raises": []
+        },
+        {
+          "name": "extract_task_record",
+          "signature": "extract_task_record(task_entry: dict) -> dict",
+          "docstring": "Extracts a normalized task record from a single raw task-entry dict.",
+          "calls": [
+            "_lookup",
+            "bool",
+            "detect_variant",
+            "float",
+            "int",
+            "isinstance",
+            "task_entry.values",
+            "val.upper"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "load_ablation_results": "Takes a file path string, opens it as UTF-8, parses the JSON content, and returns the list of raw task-entry dicts stored under the top-level 'tasks' key. It logs the number of loaded tasks via _log.info before returning. No error handling is added beyond what Python raises natively (FileNotFoundError, json.JSONDecodeError, KeyError).",
+          "load_benchmark_results": "Identical in implementation to load_ablation_results: opens the file at the given path, parses JSON, extracts the 'tasks' key, logs the count, and returns the list of raw task-entry dicts. The only difference is the log message prefix.",
+          "detect_variant": "Takes a raw task-entry dict and returns either 'without_hypergraph' or 'full_harness'. It checks the 'ablation_variant' and 'variant' keys at the top level, then in any nested dict values, then inspects the 'task_id' field for variant-like suffixes after splitting on '__' and '_r', and finally serializes the entire entry to lowercase JSON and searches for any string in HARDWARE_ABLATION_VARIANTS. ",
+          "_lookup": "Tries the primary key in the task_entry dict, then each alternative key listed in ALT_FIELDS for the given alt_group, recursing into nested dict values at one level of depth. Returns the first non-None value found, or None if all lookups fail.",
+          "extract_task_record": "Reads 'task_id' and 'domain' directly from the task_entry (raising KeyError if absent), calls detect_variant for the variant string, and uses _lookup to retrieve total_tokens (float, default 0.0), replan_cycles (int, default 0), tests_passed (int, default 0), and tests_total (int, default 0). Determines 'completed' by scanning the top-level dict and one level of nested dicts for 'completed' or 'st"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "detect_variant: The planned interface specifies checking HARDWARE_ABLATION_VARIANTS against ABLATION_VARIANT_KEY and VARIANT_FIELD_KEY only, but the implementation adds three extra fallback strategies (nested dicts, task_id suffix parsing, serialized JSON string search) that the plan does not descri",
+          "extract_task_record: Because detect_variant almost never returns VARIANT_FULL_HARNESS when the serialized JSON of any task_entry contains the string 'without_hypergraph' in any field, and the default ablation run likely uses standard field names that do not trigger this, the 'full_harness' variant m",
+          "extract_task_record: The planned interface says 'completed' is True when COMPLETED_KEY equals STATUS_COMPLETED case-insensitively or when COMPLETED_KEY is truthy boolean; the implementation also checks STATUS_KEY and matches 'TRUE' as a string, which is not mentioned in the plan and could cause fals",
+          "_lookup: Recursion into nested dicts is unbounded—if a deeply nested or circular structure exists, this could cause a stack overflow, though in practice benchmark JSON is unlikely to be that deep."
+        ]
+      }
+    },
+    "metrics_computer.py": {
+      "file": "metrics_computer.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_metrics_computer.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 39,
+      "fingerprint": "9f3b97fec69a7ef76ada80901347033371ec044e72374488b077e77e393e19a9",
+      "imports": [
+        "import statistics",
+        "from typing import Any"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_tokens_per_task",
+          "signature": "compute_tokens_per_task(tasks: list[dict]) -> float",
+          "docstring": "Computes the mean number of LLM tokens consumed per task. Sums the 'total_tokens' field (float) across all dicts in *tasks* and divides by l",
+          "calls": [
+            "float",
+            "len",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_replan_cycles",
+          "signature": "compute_replan_cycles(tasks: list[dict]) -> float",
+          "docstring": "Computes the median number of replanning cycles across tasks. Collects the 'replan_cycles' field (int) from each dict in *tasks* and returns",
+          "calls": [
+            "float",
+            "int",
+            "statistics.median"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_test_pass_rate",
+          "signature": "compute_test_pass_rate(tasks: list[dict]) -> float",
+          "docstring": "Computes the aggregate test pass rate across all tasks. Sums the 'tests_passed' field (int) and 'tests_total' field (int) across all dicts i",
+          "calls": [
+            "int",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_completion_rate",
+          "signature": "compute_completion_rate(tasks: list[dict]) -> float",
+          "docstring": "Computes the fraction of tasks that completed successfully. Counts how many dicts in *tasks* have 'completed' (bool) equal to True, then ret",
+          "calls": [
+            "len",
+            "sum",
+            "t.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_all_metrics",
+          "signature": "compute_all_metrics(tasks: list[dict], variant: str) -> dict[str, float]",
+          "docstring": "Computes all four declared research metrics for a single variant and returns a dict with exactly the keys from parameters.EXTRACTABLE_METRIC",
+          "calls": [
+            "compute_completion_rate",
+            "compute_replan_cycles",
+            "compute_test_pass_rate",
+            "compute_tokens_per_task"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_tokens_per_task": "Takes a list of dicts, each expected to carry a 'total_tokens' key (coerced to float). Returns 0.0 for an empty list; otherwise sums all 'total_tokens' values and divides by the number of tasks to produce a non-negative mean float. No state is modified and no I/O occurs.",
+          "compute_replan_cycles": "Takes a list of dicts, each expected to carry a 'replan_cycles' key (coerced to int). Returns 0.0 for an empty list; otherwise collects all values into a list and returns the float-cast result of statistics.median, which may be fractional for an even-length list.",
+          "compute_test_pass_rate": "Takes a list of dicts, each expected to carry 'tests_passed' and 'tests_total' integer keys. Returns 0.0 for an empty list or when the aggregate tests_total is 0; otherwise sums both fields across all tasks and returns their ratio, a float in [0.0, 1.0].",
+          "compute_completion_rate": "Takes a list of dicts, checks each for a 'completed' key being exactly True (via .get, so missing keys are treated as not completed). Returns 0.0 for an empty list; otherwise returns the count of completed tasks divided by the total number of tasks, a float in [0.0, 1.0].",
+          "compute_all_metrics": "Takes a list of task dicts and a variant string, delegates to the four individual compute functions, and returns a single dict with five keys: 'variant' (str), 'tokens_per_task', 'replan_cycles', 'test_pass_rate', 'completion_rate' (all float). When tasks is empty, all metric values will be 0.0. No external state is read or written."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_all_metrics: the return type annotation is dict[str, float], but the 'variant' key maps to a str value, which contradicts the annotation and could cause type errors in callers expecting all values to be numeric.",
+          "compute_tokens_per_task: will raise a KeyError if any task dict lacks the 'total_tokens' key, with no defensive handling, unlike compute_completion_rate which uses .get.",
+          "compute_replan_cycles: will raise a KeyError if any task dict lacks the 'replan_cycles' key, with no defensive handling.",
+          "compute_test_pass_rate: will raise a KeyError if any task dict lacks 'tests_passed' or 'tests_total', with no defensive handling."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "EXTRACTABLE_METRICS",
+          "MAX_TASKS",
+          "VARIANTS_LEVELS"
+        ],
+        "data_loader.py": [
+          "ABLATION_RESULTS_PATH",
+          "BENCHMARK_RESULTS_PATH",
+          "detect_variant",
+          "load_ablation_results",
+          "load_benchmark_results"
+        ],
+        "metrics_computer.py": [
+          "compute_all_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 42,
+      "fingerprint": "5555e5146962343b2e67ef60036dfa46abe5506c13b12693d931ed778e96f522",
+      "imports": [
+        "import csv",
+        "import statistics",
+        "from parameters import VARIANTS_LEVELS, EXTRACTABLE_METRICS, LABELS, MAX_TASKS, SMOKE_OVERRIDES, ABLATION_RESULTS_PATH, BENCHMARK_RESULTS_PATH",
+        "from data_loader import load_ablation_results, load_benchmark_results, extract_task_record",
+        "from metrics_computer import compute_tokens_per_task, compute_replan_cycles, compute_test_pass_rate, compute_completion_rate"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Entrypoint that loads the author's existing benchmark result files, computes the four declared research metrics per variant, and writes resu",
+          "calls": [
+            "SMOKE_OVERRIDES.get",
+            "compute_completion_rate",
+            "compute_replan_cycles",
+            "compute_test_pass_rate",
+            "compute_tokens_per_task",
+            "csv.DictWriter",
+            "extract_task_record",
+            "float",
+            "int",
+            "len",
+            "load_ablation_results",
+            "load_benchmark_results"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Loads raw entries from the ablation results file (ABLATION_RESULTS_PATH) and the full benchmark results file (BENCHMARK_RESULTS_PATH) via load functions, normalizes each entry through extract_task_record, then iterates over each variant in VARIANTS_LEVELS: for 'full_harness' it filters benchmark_records (defaulting variant to 'full_harness' if missing), for other variants it filters ablation_recor"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run: The 'setting' column is populated with f'variants={variant}' but the plan specifies it should always be an empty string.",
+          "run: For 'full_harness' the records come from benchmark_records with a fallback default of 'full_harness' when the 'variant' key is missing, meaning tasks with no variant field are silently included; this is a different convention than the plan implies (partition by the 'variant' field matching VARI",
+          "run: For the 'without_hypergraph' variant, records are filtered from ablation_records using r['variant'] with no default—if any entry lacks a 'variant' key this will raise a KeyError rather than being handled gracefully.",
+          "run: The aggregate value for 'full_harness' is always exactly 0.0 in every run according to the error report (std_dev 0 for all metrics), suggesting the benchmark records fed to the compute functions contain no useful per-task data or the filtering condition never matches any record, yielding a zero"
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "EXTRACTABLE_METRICS",
+          "LABELS",
+          "VARIANTS_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 107,
+      "fingerprint": "3d80a9ebf676e9335c1f16a686a29a21b8ad4dffd555b2dd16ff7ef254517151",
+      "imports": [
+        "import os",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "from parameters import LABELS, EXTRACTABLE_METRICS, VARIANTS_LEVELS"
+      ],
+      "constants": [
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_SCATTER_FIG_WIDTH",
+        "_SCATTER_FIG_HEIGHT",
+        "_MIN_VALID_POINTS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Reads 'results.csv' from the workspace root (columns: method, metric, value, std_dev, n_runs, setting) and writes PNG figures into the 'figu",
+          "calls": [
+            "LABELS.get",
+            "_group_for_metric",
+            "_write_grouped_bar_chart",
+            "all",
+            "ax.annotate",
+            "ax.bar",
+            "ax.bar_label",
+            "ax.scatter",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "comp_data[['method', 'value']].rename",
+            "df['setting'].isna"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_write_grouped_bar_chart",
+          "signature": "_write_grouped_bar_chart(groups: list[str], values: list[float], display_label: str, metric: str, agg: pd.DataFrame) -> None",
+          "docstring": "Write a grouped bar chart with sub-bars for each variant level within each method group.",
+          "calls": [
+            "LABELS.get",
+            "agg['setting'].isin",
+            "ax.bar",
+            "ax.bar_label",
+            "ax.legend",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "enumerate",
+            "fig.savefig",
+            "fig.tight_layout",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_group_for_metric",
+          "signature": "_group_for_metric(df: pd.DataFrame, metric: str) -> pd.DataFrame",
+          "docstring": "Select rows for a metric from pre-filtered aggregated data (setting empty or absent).",
+          "calls": [
+            "LABELS.get",
+            "df[df['metric'] == metric].copy",
+            "m.replace",
+            "md['method'].map"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figures": "Reads 'results.csv' from the workspace root, filters to rows where 'setting' is NaN or empty, and iterates over EXTRACTABLE_METRICS. For each metric it calls _group_for_metric to get aggregated rows and _write_grouped_bar_chart for a variant-level grouped chart, then also draws a simple flat bar chart saved as 'figures/<metric>.png'. After the metric loop, it merges tokens_per_task and completion_",
+          "_write_grouped_bar_chart": "Takes a list of group labels, flat values, a display label, a metric name, and the full aggregated DataFrame. It re-extracts variant-level rows from the DataFrame for the given metric, then draws a grouped bar chart with sub-bars for each entry in VARIANTS_LEVELS offset within each method group, labels each bar, and saves it as 'figures/<metric>_grouped.png'. Values for missing method-variant comb",
+          "_group_for_metric": "Filters the input DataFrame (already pre-filtered to aggregated rows) to rows matching the given metric, then adds a '_group' column mapping each method to its human-readable label via LABELS. Returns the filtered copy, or an empty DataFrame if no rows match."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "create_figures: _write_grouped_bar_chart is called but its output (saved as '<metric>_grouped.png') is never documented in the planned interface; the interface only promises '<metric>.png'.",
+          "create_figures: the flat bar chart for each metric ignores variant-level data entirely, so the simple bar chart and the grouped bar chart can disagree if variants exist, and the flat chart's values come from rows with empty/absent setting only.",
+          "create_figures: if all values for a metric are exactly 0 the metric is skipped, so no figure is written for that metric at all; a caller expecting one PNG per metric may find fewer files.",
+          "create_figures: the scatter plot is skipped entirely when either tokens_per_task or completion_rate rows are missing from the aggregated (setting-empty) subset, with no warning or fallback.",
+          "_write_grouped_bar_chart: uses metric_agg (derived from agg) to get the method list but variant_rows (from agg) may contain methods not in that list, leading to sub-bars with 0 values for methods absent from the aggregated set."
+        ]
+      }
+    }
+  }
+}

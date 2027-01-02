@@ -1,0 +1,367 @@
+{
+  "thesis_title": "Analiza porównawcza metryk procesowych i kosztowych przebiegów harnessa ADK na podstawie istniejących wyników benchmarków",
+  "thesis_statement": "System ADK efektywnie zarządza wieloetapowymi przebiegami generowania projektów informatycznych, co potwierdza analiza istniejących wyników benchmarków: zadania zakończone pomyślniecharakteryzują się istotnie niższym kosztem tokenów, mniejszą liczbą cykli naprawczych i krótszym czasem wykonania w porównaniu z zadaniami zakończonymi z lukami lub niepowodzeniem, przy zachowaniu akceptowalnego stosunku skuteczności do kosztu.",
+  "baseline_comparison": "Grupa zadań zakończonej z lukami (COMPLETED_WITH_GAPS) i niepowodzeniem (FAILED) jako odniesienie dla zadań w pełni zakończonych (COMPLETED); porównanie na tych samych metrykach procesowych i kosztowych z tych samych plików wynikowych.",
+  "baseline_source": "none: the compared groups are task-status categories measured in the existing benchmark results files",
+  "parameters": "parameters.py",
+  "metrics": [
+    "median_replan_count",
+    "median_total_tokens",
+    "median_elapsed_seconds",
+    "median_repair_cycles",
+    "completion_rate"
+  ],
+  "hypothesis": {
+    "method": "completed",
+    "baseline": "gapped",
+    "metric": "median_total_tokens",
+    "better": "lower"
+  },
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wprowadzenie",
+      "focus": "Cel pracy, teza badawcza, zakres tematyczny, definicja problemu automatycznego generowania projektów informatycznych z wykorzystaniem modeli AI, strukturа pracy.",
+      "role": "introduction",
+      "sections": [
+        {
+          "title": "Kontekst i motywacja",
+          "focus": "Rosnące wymagania wobec systemów automatyzujących inżynierię oprogramowania,potential modeli jezpyszczalnych, potrzeba systematycznej ewaluacji harnessów wieloagentowych."
+        },
+        {
+          "title": "Cel pracy i teza badawcza",
+          "focus": "Sformułowanie celu: analiza metryk procesowych i kosztowych ADK z istniejących benchmarków; teza o związku między statusem zadania a kosztem i liczbą cykli naprawczych."
+        },
+        {
+          "title": "Zakres i ograniczenia",
+          "focus": "Przedmiot analizy (dwa pliki benchmark_summary.json), zakres metryk, ograniczenia wynikające z charakteru istniejących danych (brak powtórzeń, pojedyncze przebiegi)."
+        },
+        {
+          "title": "Struktura pracy",
+          "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań."
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "Przegląd literatury",
+      "focus": "Stan wiedzy z zakresu wieloagentowych systemów LLM do inżynierii oprogramowania, metryki ewaluacji, porównanie z istniejącymi podejsciami.",
+      "role": "literature",
+      "sections": [
+        {
+          "title": "Wieloagentowe systemy LLM w inżynierii oprogramowania",
+          "focus": "MetaGPT, ProjectGen, Agyn, TDDev — podejścia do koordinacji agentów, role, SOP-y, komunikacja międzyagentowa."
+        },
+        {
+          "title": "Metryki ewaluacji systemów agentowych",
+          "focus": "Metryki wynikowe (pass rate, resolve rate) vs procesowe (liczba cykli, złożoność grafu, tokeny); luka w literaturze — brak prac łączących obie grupy."
+        },
+        {
+          "title": "Problemy rozliczalności i śledzenia w potokach wieloagentowych",
+          "focus": "Kaskadowanie błędów, brak strukturalnych protokołów przekazywania, anty-synergia nieustrukturyzowanych potoków (Barrak2025)."
+        },
+        {
+          "title": "Benchmarki i metodyka ewaluacji w AI4SE",
+          "focus": "SWE-bench, ProgramBench, CodeProjectEval; problemy z jakością benchmarków, kontaminacja danych, jednokrotne wyniki bez wariancji."
+        },
+        {
+          "title": "Wniosek z przeglądu literatury",
+          "focus": "Luka badawcza: brak systematycznej analizy metryk procesowych i kosztowych przebiegów harnessa ADK; pozycja niniejszej pracy."
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "Architektura systemu ADK",
+      "focus": "Opis architektury Neuro-Symbolic Harness, hipergrafu, warstw orkiestracji i weryfikacji jako kontekst dla analizowanych danych.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Przegląd architektury Neuro-Symbolic Harness",
+          "focus": "Cztery warstwy (planowanie, budowanie, weryfikacja, ewolucja), model hipergrafu H=(V,E,ρ,σ,Φ,≺,s), deterministyczne narzędzia vs agenty LLM."
+        },
+        {
+          "title": "Przebieg执行 benchmarku",
+          "focus": "Cykl zadań: routing, budowanie z kontrolą specyfikacji, weryfikacja (kod, dokumenty), naprawa, replanowanie; logowanie zdarzeń i telemetria LLM."
+        },
+        {
+          "title": "Struktura danych wynikowych",
+          "focus": "Format benchmark_summary.json: pola per-task (status, replan_count, architecture_cycles, token_usage), metadane globalne, różnice między pełnym benchmarkiem a ablacją."
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "title": "Metodyka analizy",
+      "focus": "Metodyka analizy porównawczej: definicje metryk, grupowanie zadań, sposób obliczenia statystyk, ograniczenia.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Definicje metryk procesowych i kosztowych",
+          "focus": "median_replan_count, median_total_tokens, median_elapsed_seconds, median_repair_cycles, completion_rate — wzory i uzasadnienie wyboru."
+        },
+        {
+          "title": "Klasyfikacja zadań według statusu",
+          "focus": "Podział na COMPLETED, COMPLETED_WITH_GAPS, FAILED; uzasadnienie trzykategoriowego podziału na podstawie dostępnych wartości w danych."
+        },
+        {
+          "title": "Analiza porównawcza i identyfikacja zadań nieproporcjonalnie kosztownych",
+          "focus": "Porównanie median między grupami statusów per dataset; kryterium nieproporcjonalności (tokeny高于median × mnożnik przy niskiej skuteczności)."
+        },
+        {
+          "title": "Ograniczenia metodologii",
+          "focus": "Brak powtórzeń przebiegów, jednokrotne pomiary, brak rozkładów confidence interval; implikacje dla wnioskowania statystycznego."
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "title": "Wyniki analizy",
+      "focus": "Prezentacja i interpretacja wyników: tabele, wykresy, porównania między datasetami i grupami statusów.",
+      "role": "experiments",
+      "sections": [
+        {
+          "title": "Charakterystyka przeanalizowanych datasetów",
+          "focus": "Liczba zadań, rozkład statusów, łączny koszt tokenów i czasu dla pełnego benchmarku i ablacji."
+        },
+        {
+          "title": "Porównanie metryk między grupami statusów",
+          "focus": "Tabela i wykresy porównujące mediany replan_count, total_tokens, elapsed_seconds, repair_cycles między COMPLETED i COMPLETED_WITH_GAPS."
+        },
+        {
+          "title": "Zadania nieproporcjonalnie kosztowne",
+          "focus": "Identyfikacja zadań z wysokim kosztem tokenów przy nieudanym lub lukowym zakończeniu; analiza przypadków skrajnych."
+        },
+        {
+          "title": "Weryfikacja hipotezy badawczej",
+          "focus": "Czy zadania COMPLETED mają istotnie niższy koszt tokenów niż COMPLETED_WITH_GAPS? Wynik testu, interpretacja."
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "title": "Wnioski i kierunki dalszych badań",
+      "focus": "Podsumowanie weryfikacji tezy, ograniczenia, praktyczne implikacje,propozycje dalszych badań.",
+      "role": "conclusions",
+      "sections": [
+        {
+          "title": "Weryfikacja tezy badawczej",
+          "focus": "Podsumowanie: czy analiza potwierdziła lub obaliła tezę o związku statusu zadania z kosztem i liczbą cykli; siła dowodów."
+        },
+        {
+          "title": "Ograniczenia badania",
+          "focus": "Jednokrotne przebiegi, brak powtórzeń, mała liczba zadań w niektórych kategoriach, brak normalizacji względem trudności zadań."
+        },
+        {
+          "title": "Kierunki dalszych badań",
+          "focus": "Potrzeba wielokrotnych przebiegów z różnymi nasionami; rozszerzenie metryk o metryki procesu (Graphectory); normalizacja kosztu względem złożoności zadania."
+        },
+        {
+          "title": "Podsumowanie",
+          "focus": "Zakończenie: wkład pracy w stan wiedzy o ewaluacji harnessów wieloagentowych, praktyczne zalecenia dla projektowania systemów ADK."
+        }
+      ]
+    }
+  ],
+  "entrypoint": "run_experiment.py:run",
+  "plots": "draw_figures.py:plot_results",
+  "interfaces": {
+    "parameters.py": "\"\"\"Holds every research parameter, factor levels, smoke overrides and display labels for the benchmark analysis experiment.\"\"\"\n\n\nDATASET_LEVELS: list[str] = ['benchmarks', 'ablation']\nSMOKE_OVERRIDES: dict[str, int] = {}\nLABELS: dict[str, str] = {'median_replan_count': 'Mediana liczby przeplanowań', 'median_total_tokens': 'Mediana zużycia tokenów', 'median_elapsed_seconds': 'Mediana czasu wykonania [s]', 'median_repair_cycles': 'Mediana cykli naprawczych', 'completion_rate': 'Wskaźnik ukończenia', 'completed': 'Zadania zakończone pomyślnie', 'gapped': 'Zadania zakończone z lukami', 'benchmarks': 'Pełny benchmark', 'ablation': 'Ablacja', 'COMPLETED': 'Zadania zakończone pomyślnie', 'COMPLETED_WITH_GAPS': 'Zadania zakończone z lukami', 'COMPLETED_WITH_FAILURES': 'Zadania zakończone z niepowodzeniami', 'FAILED': 'Zadania nieudane'}\nCOMPLETED_STATUSES: list[str] = ['COMPLETED']\nGAPPED_STATUSES: list[str] = ['COMPLETED_WITH_GAPS', 'COMPLETED_WITH_FAILURES']\n",
+    "load_benchmarks.py": "\"\"\"Loads per-task records from adk/workspace/benchmarks/benchmark_summary.json and adk/workspace/ablation/benchmark_summary.json and returns them as a unified list of dicts with normalised keys.\"\"\"\n\n\nimport json\nfrom typing import Any\nfrom parameters import DATASET_LEVELS\nfrom parameters import SMOKE_OVERRIDES\n\n\n_BENCHMARKS_PATH: str = 'adk/workspace/benchmarks/benchmark_summary.json'\n_ABLATION_PATH: str = 'adk/workspace/ablation/benchmark_summary.json'\n_SMOKE_BENCHMARKS_PATH: str = 'adk/workspace/benchmarks/benchmark_summary.json'\n_SMOKE_ABLATION_PATH: str = 'adk/workspace/ablation/benchmark_summary.json'\n_MAX_TASKS: int = SMOKE_OVERRIDES.get('max_tasks', 1000)\n_KEY_TASK_ID: str = 'task_id'\n_KEY_STATUS: str = 'status'\n_KEY_DOMAIN: str = 'domain'\n_KEY_TITLE_EN: str = 'title_en'\n_KEY_REPLAN_COUNT: str = 'replan_count'\n_KEY_ARCHITECTURE_CYCLES: str = 'architecture_cycles'\n_KEY_TOKEN_USAGE: str = 'token_usage'\n_KEY_TOTAL_TOKENS: str = 'total_tokens'\n_KEY_PROMPT_TOKENS: str = 'total_prompt_tokens'\n_KEY_COMPLETION_TOKENS: str = 'total_completion_tokens'\n_KEY_ELAPSED_MS: str = 'total_elapsed_ms'\n_KEY_ELAPSED_SECONDS: str = 'total_elapsed_seconds'\n\n\ndef _load_one_file(path: str, dataset: str) -> list[dict[str, Any]]:\n    \"\"\"Reads the JSON file at *path* using the standard library json module. Extracts the top-level 'tasks' list from the file content. For each task dict, builds a normalised dict with keys: 'task_id' (str, from 'task_id'), 'dataset' (str, either 'benchmarks' or 'ablation', from the *dataset* argument), 'status' (str, from 'status'), 'domain' (str, from 'domain'), 'title_en' (str, from 'title_en'), 'replan_count' (int, from 'replan_count', default 0), 'architecture_cycles' (int, from 'architecture_cycles', default 0), 'total_tokens' (int, from 'token_usage.total_tokens' or top-level 'total_tokens', default 0), 'total_prompt_tokens' (int, from 'token_usage.total_prompt_tokens' or top-level 'total_prompt_tokens', default 0), 'total_completion_tokens' (int, from 'token_usage.total_completion_tokens' or top-level 'total_completion_tokens', default 0), 'elapsed_ms' (float, from 'total_elapsed_ms', default 0.0), 'elapsed_seconds' (float, from 'total_elapsed_seconds' or 'total_elapsed_ms' / 1000, default 0.0). Missing numeric fields default to 0 (int) or 0.0 (float). Returns a list of these normalised dicts. If the file does not exist, returns an empty list. If the 'tasks' key is missing or not a list, returns an empty list.\"\"\"\n    ...\n\n\ndef load_tasks() -> list[dict[str, Any]]:\n    \"\"\"Loads per-task records from both benchmark summary files (adk/workspace/benchmarks/benchmark_summary.json for dataset 'benchmarks' and adk/workspace/ablation/benchmark_summary.json for dataset 'ablation') and returns a single unified list of normalised task dicts. Each dict contains the keys: 'task_id' (str), 'dataset' (str, 'benchmarks' or 'ablation'), 'status' (str, e.g. 'COMPLETED', 'COMPLETED_WITH_FAILURES', 'COMPLETED_WITH_GAPS', 'FAILED'), 'domain' (str), 'title_en' (str), 'replan_count' (int), 'architecture_cycles' (int), 'total_tokens' (int), 'total_prompt_tokens' (int), 'total_completion_tokens' (int), 'elapsed_ms' (float), 'elapsed_seconds' (float). The list is the concatenation of all tasks from both datasets. If a file is missing or malformed, its tasks are silently skipped (empty contribution). Returns an empty list if both files are unavailable. The function is deterministic: two calls return equal lists given the same file contents. Reads files from the workspace root; paths are relative to the current working directory.\"\"\"\n    ...\n",
+    "compute_metrics.py": "\"\"\"Aggregates per-task records from load_benchmarks into dataset-level summary metrics (medians and completion rate).\"\"\"\n\n\nimport statistics\nfrom typing import Any\n\n\n_COMPLETED_PREFIX: str = 'COMPLETED'\n\n\ndef aggregate_metrics(tasks: list[dict[str, Any]]) -> dict[str, float]:\n    \"\"\"Computes dataset-level aggregate metrics from a list of normalised task dicts (as returned by load_tasks()). Groups all tasks together (no per-dataset split) and returns a dict with exactly five keys: 'median_replan_count' (float, median of 'replan_count' across all tasks, 0.0 if empty), 'median_total_tokens' (float, median of 'total_tokens', 0.0 if empty), 'median_elapsed_seconds' (float, median of 'elapsed_seconds', 0.0 if empty), 'median_repair_cycles' (float, median of 'architecture_cycles', 0.0 if empty), 'completion_rate' (float in [0.0, 1.0], fraction of tasks whose 'status' starts with 'COMPLETED'; 0.0 if the input list is empty). Median is computed via statistics.median on the extracted numeric values. Deterministic: two calls with the same input list return the same dict.\"\"\"\n    ...\n",
+    "compare_variants.py": "\"\"\"Computes comparative statistics between completed and gapped task groups per dataset, and identifies disproportionately costly tasks.\"\"\"\n\n\nimport statistics\nfrom typing import Any\n\n\n_DISPROPORTIONATE_MULTIPLIER: float = 3.0\n_COMPLETED_PREFIX: str = 'COMPLETED'\n_GAPPED_STATUSES: tuple[str, ...] = ('COMPLETED_WITH_FAILURES', 'COMPLETED_WITH_GAPS')\n_FAILED_STATUS: str = 'FAILED'\n_METRIC_KEYS: tuple[str, ...] = ('replan_count', 'total_tokens', 'elapsed_seconds', 'architecture_cycles')\n\n\ndef compare_status_groups(tasks: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:\n    \"\"\"Splits *tasks* (as returned by load_tasks()) into three status groups per dataset: completed (status starts with 'COMPLETED' and is not in gapped statuses), gapped (status is exactly 'COMPLETED_WITH_FAILURES' or 'COMPLETED_WITH_GAPS'), and failed (status is exactly 'FAILED'). Datasets are determined by the 'dataset' key ('benchmarks' or 'ablation'). For each dataset, computes the median of each numeric metric ('replan_count', 'total_tokens', 'elapsed_seconds', 'architecture_cycles') for each group, plus the count of tasks in each group and the group count ratio of gapped median to completed median (or failed median to completed median; float('inf') if the completed median is zero, float('nan') if the completed group is empty). Returns a dict keyed by dataset name, whose value is a dict with keys 'completed', 'gapped', 'failed', each mapping to a dict with keys 'count' (int), and for each metric key a sub-dict with 'median' (float, 0.0 if the group is empty), and at the top level per dataset also 'ratio_gapped_to_completed' (dict[str, float]) and 'ratio_failed_to_completed' (dict[str, float]) where each key is one of the four metric names. Deterministic: two calls with the same input return equal dicts.\"\"\"\n    ...\n\n\ndef find_disproportionate(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:\n    \"\"\"Identifies disproportionately costly tasks: tasks whose 'total_tokens' exceeds _DISPROPORTIONATE_MULTIPLIER times the median total_tokens of the completed group (tasks whose status starts with 'COMPLETED' and is not a gapped status), and whose status is gapped or failed. The median is computed from total_tokens values of the completed group only. If the completed group is empty or its median total_tokens is zero, returns an empty list. Returns a list of the original task dicts (unchanged) sorted by 'total_tokens' descending. Each returned dict retains all keys from load_tasks() output. Deterministic: two calls with the same input return the same list.\"\"\"\n    ...\n",
+    "run_experiment.py": "\"\"\"Experiment entrypoint that loads existing benchmark results via load_benchmarks, computes aggregate metrics and per-dataset status-group comparisons, and writes tidy results.csv to the workspace root.\"\"\"\n\n\nimport csv\nfrom typing import Any\nfrom load_benchmarks import load_tasks\nfrom compute_metrics import aggregate_metrics\nfrom compare_variants import compare_status_groups\nfrom compare_variants import find_disproportionate\nfrom parameters import COMPLETED_STATUSES\nfrom parameters import GAPPED_STATUSES\nfrom parameters import DATASET_LEVELS\nfrom parameters import LABELS\n\n\nRESULTS_CSV_PATH: str = 'results.csv'\n_METRIC_KEYS: list[str] = ['median_replan_count', 'median_total_tokens', 'median_elapsed_seconds', 'median_repair_cycles', 'completion_rate']\n_RAW_KEY_TO_METRIC: dict[str, str] = {'replan_count': 'median_replan_count', 'total_tokens': 'median_total_tokens', 'elapsed_seconds': 'median_elapsed_seconds', 'architecture_cycles': 'median_repair_cycles'}\n_GROUP_COMPLETED: str = 'completed'\n_GROUP_GAPPED: str = 'gapped'\n_GROUP_FAILED: str = 'failed'\n\n\ndef run() -> None:\n    \"\"\"Entrypoint: loads per-task benchmark records via load_tasks(), computes global aggregate metrics via aggregate_metrics(), computes per-dataset per-status-group medians via compare_status_groups(), identifies disproportionately costly tasks via find_disproportionate(), and writes one CSV file (RESULTS_CSV_PATH, 'results.csv') in the workspace root. All numeric extraction relies solely on the normalised task dicts returned by load_tasks() — no raw JSON files are read directly.\n\n    Output file — RESULTS_CSV_PATH ('results.csv'): tidy rows with columns method, metric, value, std_dev, n_runs, setting. Rows are written for every combination of method, metric, and setting.\n\n    Method values:\n    - 'completed_benchmarks', 'completed_ablation': from the completed group per dataset as returned by compare_status_groups().\n    - 'gapped_benchmarks', 'gapped_ablation': from the gapped group per dataset.\n    - 'aggregate': all tasks combined, from aggregate_metrics().\n\n    Metric values are drawn from _METRIC_KEYS. Setting is empty for every row (the dataset condition is encoded in the method name). For per-dataset methods, metrics are extracted from the group dict returned by compare_status_groups(): for each raw task key in _RAW_KEY_TO_METRIC the corresponding result key is _RAW_KEY_TO_METRIC[raw_key]; the median for that metric is read from group_data[raw_key]['median']; completion_rate for that method is computed as 1.0 if the group is non-empty and 0.0 if empty. std_dev is left empty (single runs, no repetitions). n_runs is the count of tasks in that group (group_data['count']). For the 'aggregate' method, metrics come directly from the dict returned by aggregate_metrics().\n\n    The conditions varied by this experiment are dataset (benchmarks, ablation) and status_group (completed, gapped, aggregate). Neither is encoded in the 'setting' column; both are encoded in the 'method' column as compound method names.\n\n    The hypothesis compares method 'completed' (represented by 'completed_benchmarks' and 'completed_ablation') against baseline 'gapped' (represented by 'gapped_benchmarks' and 'gapped_ablation') on metric 'median_total_tokens'.\n\n    The function is deterministic: two calls with the same benchmark files produce identical output. Edge cases: if no tasks are loaded (empty list from load_tasks()), results.csv is written with headers only and no data rows.\"\"\"\n    ...\n",
+    "draw_figures.py": "\"\"\"Reads results.csv from the workspace root and produces bar charts comparing token cost, replan counts, repair cycles and elapsed time across status categories and datasets, plus a scatter plot identifying disproportionately costly tasks; writes figures into figures/.\"\"\"\n\n\nimport os\nfrom typing import Optional\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nfrom parameters import LABELS\n\n\ndef plot_results() -> None:\n    \"\"\"Reads results.csv from the workspace root (path resolved relative to the current working directory). Produces bar charts from the data in results.csv. Writes the following figure files into the figures/ directory (created if absent): 1) figures/bar_tokens.png — bar chart comparing median_total_tokens across method groups and settings; 2) figures/bar_replan_count.png — bar chart comparing median_replan_count across method groups and settings; 3) figures/bar_repair_cycles.png — bar chart comparing median_repair_cycles across method groups and settings; 4) figures/bar_elapsed_seconds.png — bar chart comparing median_elapsed_seconds across method groups and settings; 5) figures/bar_completion_rate.png — bar chart comparing completion_rate across method groups and settings. Axis labels and titles use LABELS from the parameters module (imported via LABELS dict) where a matching key exists, otherwise fall back to a human-readable transformation of the metric or method name. Each bar chart groups bars by the method column, with setting values as legend entries. Figures are saved at 150 DPI with tight bounding box via plt.tight_layout(). If results.csv does not exist, raises FileNotFoundError with a clear message naming the expected path. If results.csv exists but contains no data rows (header only), all bar charts are skipped and a warning is printed to stdout; the function returns without error.\"\"\"\n    ...\n"
+  },
+  "literature_recon": {
+    "citation_source": "arxiv",
+    "available_citation_keys": [
+      "zhao2025realistic",
+      "barrak2025traceability",
+      "benkovich2026agyn",
+      "essam2026trustaware",
+      "yang2025swesmith",
+      "hong2023metagpt",
+      "li2026advances",
+      "dovdon2026specificatio",
+      "fu2025multidockere",
+      "koohestani2025benchmarking",
+      "haseeb2025context",
+      "wan2026runnable",
+      "li2025infcode",
+      "adnan2026archbench",
+      "liu2025processcentr",
+      "chen2026mindforge",
+      "sun2026agentic",
+      "jin2025usertrace",
+      "yao2026automating"
+    ]
+  },
+  "research_direction": {
+    "title": "Analiza porównawcza metryk procesowych i kosztowych przebiegów harnessa ADK z istniejących wyników benchmarków",
+    "builds_on": "none: the baseline is a variant measured in the existing results",
+    "gap": "Zhao2025realistic, Barrak2025traceability i Li2025infcode oceniają wyłącznie skuteczność (pass rate, solved rate), pomijając koszty API, liczbę cykli naprawczych i złożoność procesową — co Li2026advances i Liu2025processcentr wskazują jako systemowe ograniczenie pola. Brak pracy, która łączyłaby met",
+    "proposal": "Wczytać adk/workspace/benchmarks/benchmark_summary.json i adk/workspace/ablation/benchmark_summary.json, zbudować table(results.csv) z per-task: status (COMPLETED_WITH_GAPS vs fail), replan_count, liczba cykli naprawczych, total_tokens, elapsed_seconds. Zgrupować po typie zadania / wariancie ablacjm",
+    "hypothesis": "Zadania zakończone z lukami (COMPLETED_WITH_GAPS) charakteryzują się statystycznie istotnie większą liczbą cykli replanowania i wyższym kosztem tokenów niż zadania w pełni zakończone; istnieją taski z nieproporcjonalnie dużym kosztem przy niskiej skuteczności, identyfikowalne po metrykach procesowyc",
+    "metric": "",
+    "metric_source": "author_file:adk/workspace/benchmarks/benchmark_summary.json"
+  },
+  "thesis_type": "magisterska",
+  "language": "pl",
+  "template_name": "thesis_plodz",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Cel pracy, teza badawcza, zakres tematyczny, definicja problemu automatycznego generowania projektów informatycznych z wykorzystaniem modeli AI, strukturа pracy.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Rosnące wymagania wobec systemów automatyzujących inżynierię oprogramowania,potential modeli jezpyszczalnych, potrzeba systematycznej ewaluacji harnessów wieloagentowych."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu: analiza metryk procesowych i kosztowych ADK z istniejących benchmarków; teza o związku między statusem zadania a kosztem i liczbą cykli naprawczych."
+          },
+          {
+            "title": "Zakres i ograniczenia",
+            "focus": "Przedmiot analizy (dwa pliki benchmark_summary.json), zakres metryk, ograniczenia wynikające z charakteru istniejących danych (brak powtórzeń, pojedyncze przebiegi)."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z zakresu wieloagentowych systemów LLM do inżynierii oprogramowania, metryki ewaluacji, porównanie z istniejącymi podejsciami.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Wieloagentowe systemy LLM w inżynierii oprogramowania",
+            "focus": "MetaGPT, ProjectGen, Agyn, TDDev — podejścia do koordinacji agentów, role, SOP-y, komunikacja międzyagentowa."
+          },
+          {
+            "title": "Metryki ewaluacji systemów agentowych",
+            "focus": "Metryki wynikowe (pass rate, resolve rate) vs procesowe (liczba cykli, złożoność grafu, tokeny); luka w literaturze — brak prac łączących obie grupy."
+          },
+          {
+            "title": "Problemy rozliczalności i śledzenia w potokach wieloagentowych",
+            "focus": "Kaskadowanie błędów, brak strukturalnych protokołów przekazywania, anty-synergia nieustrukturyzowanych potoków (Barrak2025)."
+          },
+          {
+            "title": "Benchmarki i metodyka ewaluacji w AI4SE",
+            "focus": "SWE-bench, ProgramBench, CodeProjectEval; problemy z jakością benchmarków, kontaminacja danych, jednokrotne wyniki bez wariancji."
+          },
+          {
+            "title": "Wniosek z przeglądu literatury",
+            "focus": "Luka badawcza: brak systematycznej analizy metryk procesowych i kosztowych przebiegów harnessa ADK; pozycja niniejszej pracy."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Architektura systemu ADK",
+        "focus": "Opis architektury Neuro-Symbolic Harness, hipergrafu, warstw orkiestracji i weryfikacji jako kontekst dla analizowanych danych.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Przegląd architektury Neuro-Symbolic Harness",
+            "focus": "Cztery warstwy (planowanie, budowanie, weryfikacja, ewolucja), model hipergrafu H=(V,E,ρ,σ,Φ,≺,s), deterministyczne narzędzia vs agenty LLM."
+          },
+          {
+            "title": "Przebieg执行 benchmarku",
+            "focus": "Cykl zadań: routing, budowanie z kontrolą specyfikacji, weryfikacja (kod, dokumenty), naprawa, replanowanie; logowanie zdarzeń i telemetria LLM."
+          },
+          {
+            "title": "Struktura danych wynikowych",
+            "focus": "Format benchmark_summary.json: pola per-task (status, replan_count, architecture_cycles, token_usage), metadane globalne, różnice między pełnym benchmarkiem a ablacją."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Metodyka analizy",
+        "focus": "Metodyka analizy porównawczej: definicje metryk, grupowanie zadań, sposób obliczenia statystyk, ograniczenia.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Definicje metryk procesowych i kosztowych",
+            "focus": "median_replan_count, median_total_tokens, median_elapsed_seconds, median_repair_cycles, completion_rate — wzory i uzasadnienie wyboru."
+          },
+          {
+            "title": "Klasyfikacja zadań według statusu",
+            "focus": "Podział na COMPLETED, COMPLETED_WITH_GAPS, FAILED; uzasadnienie trzykategoriowego podziału na podstawie dostępnych wartości w danych."
+          },
+          {
+            "title": "Analiza porównawcza i identyfikacja zadań nieproporcjonalnie kosztownych",
+            "focus": "Porównanie median między grupami statusów per dataset; kryterium nieproporcjonalności (tokeny高于median × mnożnik przy niskiej skuteczności)."
+          },
+          {
+            "title": "Ograniczenia metodologii",
+            "focus": "Brak powtórzeń przebiegów, jednokrotne pomiary, brak rozkładów confidence interval; implikacje dla wnioskowania statystycznego."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wyniki analizy",
+        "focus": "Prezentacja i interpretacja wyników: tabele, wykresy, porównania między datasetami i grupami statusów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Charakterystyka przeanalizowanych datasetów",
+            "focus": "Liczba zadań, rozkład statusów, łączny koszt tokenów i czasu dla pełnego benchmarku i ablacji."
+          },
+          {
+            "title": "Porównanie metryk między grupami statusów",
+            "focus": "Tabela i wykresy porównujące mediany replan_count, total_tokens, elapsed_seconds, repair_cycles między COMPLETED i COMPLETED_WITH_GAPS."
+          },
+          {
+            "title": "Zadania nieproporcjonalnie kosztowne",
+            "focus": "Identyfikacja zadań z wysokim kosztem tokenów przy nieudanym lub lukowym zakończeniu; analiza przypadków skrajnych."
+          },
+          {
+            "title": "Weryfikacja hipotezy badawczej",
+            "focus": "Czy zadania COMPLETED mają istotnie niższy koszt tokenów niż COMPLETED_WITH_GAPS? Wynik testu, interpretacja."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie weryfikacji tezy, ograniczenia, praktyczne implikacje,propozycje dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy badawczej",
+            "focus": "Podsumowanie: czy analiza potwierdziła lub obaliła tezę o związku statusu zadania z kosztem i liczbą cykli; siła dowodów."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Jednokrotne przebiegi, brak powtórzeń, mała liczba zadań w niektórych kategoriach, brak normalizacji względem trudności zadań."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Potrzeba wielokrotnych przebiegów z różnymi nasionami; rozszerzenie metryk o metryki procesu (Graphectory); normalizacja kosztu względem złożoności zadania."
+          },
+          {
+            "title": "Podsumowanie",
+            "focus": "Zakończenie: wkład pracy w stan wiedzy o ewaluacji harnessów wieloagentowych, praktyczne zalecenia dla projektowania systemów ADK."
+          }
+        ]
+      }
+    ]
+  },
+  "critic_warnings": {
+    "compute_metrics.py": [
+      "PLAN_CRITIC [compute_metrics.py:aggregate_metrics]: The module purpose states metrics should be 'grouped by dataset and status category', but the docstring explicitly says 'Groups all tasks together (no per-dataset split)'. Per-dataset and per-status breakdowns are instead handled by compare_variants.py (which has its own grouping logic). The function as designed still fulfils its downstream role as a global aggregate for run_experiment.py, so this is not a blocking design failure. Fix: Consider updating the module purpose description in the outline to match the actual single-group behaviour, or adding an optional grouping parameter if per-group breakdowns are later needed.",
+      "PLAN_CRITIC [compute_metrics.py]: The module declares a dependency on load_benchmarks.py but does not import from it. The function accepts `list[dict]` which is compatible with the output of `load_tasks()`, but the dependency is structural only (type contract), not an import-time requirement. This is harmless since run_experiment.py wires the data flow. Fix: No code change needed. The implicit contract (input types match load_tasks output) is sufficient."
+    ]
+  }
+}

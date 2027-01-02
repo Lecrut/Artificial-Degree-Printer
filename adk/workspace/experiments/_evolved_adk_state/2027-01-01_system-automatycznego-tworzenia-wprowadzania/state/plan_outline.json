@@ -1,0 +1,235 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds every research parameter of the thesis: variant names, metric display labels, ablation factor levels, and smoke-test overrides for reduced workloads.",
+      "depends_on": [],
+      "provides": [
+        "VARIANTS_LEVELS = ['full_harness', 'without_hypergraph']",
+        "EXTRACTABLE_METRICS = ['tokens_per_task', 'replan_cycles', 'test_pass_rate', 'completion_rate']",
+        "SMOKE_OVERRIDES = {'SMOKE_MAX_TASKS': 2}",
+        "LABELS = {'tokens_per_task': 'Tokeny na zadanie', 'replan_cycles': 'Cykle przeplanowania', 'test_pass_rate': 'Współczynnik przejścia testów', 'completion_rate': 'Współczynnik ukończenia'}"
+      ]
+    },
+    {
+      "file": "data_loader.py",
+      "purpose": "Loads both benchmark result files and extracts per-task records: ablation file entries become without_hypergraph variant, benchmark file entries become full_harness variant; variant is assigned by source file, not by key detection within entries.",
+      "depends_on": [],
+      "provides": [
+        "ABLATION_RESULTS_PATH = 'adk/workspace/ablation/benchmark_summary.json'",
+        "BENCHMARK_RESULTS_PATH = 'adk/workspace/benchmarks/benchmark_summary.json'",
+        "load_ablation_results(path) -> list",
+        "load_benchmark_results(path) -> list",
+        "extract_task_record(task_entry) -> dict"
+      ]
+    },
+    {
+      "file": "metrics_computer.py",
+      "purpose": "Computes the four declared research metrics (tokens_per_task, replan_cycles, test_pass_rate, completion_rate) from extracted task records, grouped by variant, returning tidy dictionaries ready for CSV assembly.",
+      "depends_on": [
+        "data_loader.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "compute_tokens_per_task(tasks) -> float",
+        "compute_replan_cycles(tasks) -> float",
+        "compute_test_pass_rate(tasks) -> float",
+        "compute_completion_rate(tasks) -> float",
+        "compute_all_metrics(tasks, variant) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint that loads both benchmark result files, assigns all ablation-file records to without_hypergraph and all benchmark-file records to full_harness by source file, computes metrics per variant, aggregates across repetitions, and writes results.csv in tidy method,metric,value format.",
+      "depends_on": [
+        "data_loader.py",
+        "metrics_computer.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and writes comparison figures into figures/: grouped bar charts for each metric across variants and a cost-effectiveness scatter plot of tokens vs completion rate.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Wpływ abstrakcji strukturalnej hypergrafu na efektywność i koszty orkiestracji wieloagentowych systemów generowania projektów informatycznych",
+    "thesis_statement": "Zapis strukturalny projektu w postaci hypergrafu (ADK Hypergraph) redukuje koszty orkiestracji wieloagentowej — liczbę zużytych tokenów LLM i cykli przeplanowania na zadanie — bez istotnego pogorszenia wskaźnika ukończenia zadań i przejścia testów, w porównaniu z wariantem pozbawionym hypergrafu.",
+    "baseline_comparison": "Wariant ablation WithoutHypergraph — pełny harness ADK z wyłączonym zapisem strukturalnym hypergrafu — porównywany na tych samych zadaniach benchmarkowych podmiotowych (identyfikacja wariantu po kluczu architektury w danych wyników autora).",
+    "baseline_source": "none: the compared variants are measured in the existing results files (ablation benchmark summary with WithoutHypergraph variant)",
+    "parameters": "parameters.py",
+    "metrics": [
+      "tokens_per_task",
+      "replan_cycles",
+      "test_pass_rate",
+      "completion_rate"
+    ],
+    "hypothesis": {
+      "method": "full_harness",
+      "baseline": "without_hypergraph",
+      "metric": "tokens_per_task",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu automatyzacji tworzenia projektów informatycznych i prac dyplomowych z wykorzystaniem modeli sztucznej inteligencji, sformułowanie tezy badawczej, celów, zakresu oraz metodologii badań.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badań",
+            "focus": "Wzrost roli modeli językowych w automatyzacji inżynierii oprogramowania i tworzenia dokumentacji naukowej; luka między jednofazową generacją a złożonymi, wieloetapowymi projektami."
+          },
+          {
+            "title": "Cel i teza pracy",
+            "focus": "Sformułowanie tezy o wpływie abstrakcji strukturalnej hypergrafu na koszty orkiestracji; kryteria sukcesu i sposób ich weryfikacji."
+          },
+          {
+            "title": "Zakres i ograniczenia badań",
+            "focus": "Zakres tematyczny ograniczony do systemu ADK; dane wynikowe z istniejących przebiegów benchmarkowych; wyłączenie ponownego uruchamiania pełnych przebiegów LLM."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań merytorycznych."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z zakresu wieloagentowych systemów orkiestracji, neuronowo-symbolicznych podejść do syntezy programów, oraz automatyzacji tworzenia dokumentacji naukowej.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Wieloagentowe orkiestracje systemów LLM",
+            "focus": "Przegląd systemów PerfOrch, DOVA, DynAMO, Code Broker pod kątem architektur orkiestracji, strategicznych różnic i raportowanych wyników."
+          },
+          {
+            "title": "Neuronowo-symboliczne podejścia do syntezy programów",
+            "focus": "Paradygmaty syntezy (dedukcyjna, indukcyjna, LLM-based, hybrydowa); paradygmat CEGIS z LLM; analiza porównawcza Kobaladze."
+          },
+          {
+            "title": "Automatyzacja tworzenia dokumentacji naukowej i projektów",
+            "focus": "Systemy AutoPage, AfterVibe, Paper Circle, ClimateAgent — podejścia do automatycznego generowania treści naukowych z ograniczeniem ludzkim."
+          },
+          {
+            "title": "Luka badawcza i kierunek pracy",
+            "focus": "Brak badań kwantyfikujących wpływ konkretnego mechanizmu zapisu strukturalnego (hypergrafu) na koszty orkiestracji przy zachowaniu jakości; wybór kierunku badawczego."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Architektura systemu Artificial-Degree-Printer",
+        "focus": "Charakterystyka istniejącego systemu ADK jako platformy badawczej: cztery warstwy orchestacji, agenty, hipergraf, pętla weryfikacji, ewolucja promptów oraz mechanizm ablation.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Czterowarstwowa architektura orchestracji",
+            "focus": "Warstwy Planning, Building, Verification, Evolution; odpowiedzialności każdej warstwy; wzajemne oddziaływanie przez hipergraf."
+          },
+          {
+            "title": "Hypergraf jako jedyny zapis struktury projektu",
+            "focus": "Model hipergrafu H=(V,E,ρ,σ,Φ,≺,s); worki I/R/N; stany wierzchołków; relacje observacja vs plan; mechanizmy detekcji naruszeń specyfikacji."
+          },
+          {
+            "title": "System agentów i inżynieria promptów",
+            "focus": "Agenci seed_coder, seed_tester, seed_writer; struktura promptów systemowych; dwa poziomy modeli LRM/SML; routing według złożoności."
+          },
+          {
+            "title": "Pętla weryfikacji i mechanizmy naprawcze",
+            "focus": "Weryfikacja testami jednostkowymi i kontrolą kontraktów; przypisanie winy; pętla naprawcza; przeplanowanie i redesign modułów."
+          },
+          {
+            "title": "Studium ablation jako metoda porównawcza",
+            "focus": "Mechanizm wyłączania komponentów harnessu (WithoutHypergraph); powtarzalne przebiegi benchmarkowe; dane wynikowe jako źródło pomiarów."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Metodologia badań",
+        "focus": "Projekt badania porównawczego: definicja zmiennych, operacjonalizacja metryk, proceduła ekstrakcji danych z istniejących wyników i planowane analizy statystyczne.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Definicja zmiennych badawczych",
+            "focus": "Zmienna niezależna (obecność/brak hypergrafu); zmienne zależne: tokeny na zadanie, cykle przeplanowania, wskaźnik testów, wskaźnik ukończenia."
+          },
+          {
+            "title": "Operacjonalizacja metryk",
+            "focus": "Wzory na tokens_per_task (total_tokens/n_tasks), replan_cycles (mediana), test_pass_rate (passed_tests/total_tests), completion_rate (completed_tasks/total_tasks)."
+          },
+          {
+            "title": "Proceduła ekstrakcji danych z wyników",
+            "focus": "Struktura plików benchmark_summary.json; identyfikacja wariantów po źródle pliku (ablation vs benchmark); walidacja spójności danych; ograniczenia analizy post-hoc."
+          },
+          {
+            "title": "Plan analizy statystycznej",
+            "focus": "Opis statystyk opisowych; test Wilcoxona na parach per-task dla metryk kosztowych; interpretacja efektu i granic wnioskowania."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wyniki badań",
+        "focus": "Prezentacja wyników obliczonych metryk z istniejących danych benchmarkowych: wartości zbiorcze dla obu wariantów, porównanie per-zadanie, wyniki testów statystycznych i analiza kosztów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Charakterystyka zbioru danych",
+            "focus": "Liczba zadań benchmarkowych, powtórzenia, warianty; ogólna statystyka przebiegów (LLM calls, tokens, elapsed time)."
+          },
+          {
+            "title": "Wyniki metryk kosztowych",
+            "focus": "Porównanie tokens_per_task i replan_cycles między pełnym harnessem i wariantem bez hypergrafu; wartości mediane i rozrzuty."
+          },
+          {
+            "title": "Wyniki metryk jakościowych",
+            "focus": "Porównanie test_pass_rate i completion_rate; analiza różnic między wariantami pod kątem istotności praktycznej."
+          },
+          {
+            "title": "Analiza kosztów w kontekście jakości",
+            "focus": "Stosunek oszczędności tokenów do zmian w jakości; wykresy porównawcze; interpretacja efektu hypergrafu jako mechanizmu redukcji kosztów."
+          },
+          {
+            "title": "Wyniki testów statystycznych",
+            "focus": "Wyniki testu Wilcoxona dla par per-task; wartości p; wielkość efektu; wnioski co do potwierdzenia lub odrzucenia hipotezy."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wnioski",
+        "focus": "Podsumowanie osiągnięć, ocena tezy badawczej, ograniczenia metodologiczne, wnioski dla projektowania systemów wieloagentowych i kierunki dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Osiągnięcia i weryfikacja tezy",
+            "focus": "Zestawienie głównych wyników względem tezy; stwierdzenie czy hipoteza została potwierdzona, odrzucona czy nierozstrzygnięta."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Analiza post-hoc bez kontroli zmiennych zakłócających; pojedynczy provider i model LLM; rozmiar próby; brak powtórzeń niezależnych."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Potrzeba kontrolowanych eksperymentów z wieloma modelami; rozszerzenie ablation o inne komponenty; analiza długości horyzontu zadań."
+          }
+        ]
+      }
+    ]
+  }
+}

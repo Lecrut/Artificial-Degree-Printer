@@ -1,0 +1,85 @@
+{
+  "status": "PASS",
+  "failed_task_id": null,
+  "failed_node": null,
+  "failed_file": null,
+  "failed_agent": null,
+  "supervisors": {
+    "code_auditor": {
+      "status": "PASS",
+      "issues": []
+    },
+    "pointer_compiler": {
+      "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "verdict": "PASS",
+      "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "issues": []
+    },
+    "metric_registration": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "summary": "Zakończono z brakami: 13 nierozwiązanych ustaleń.",
+  "warnings": [
+    "Parameter compare_variants.py:_GAPPED_STATUSES is declared but no code uses it.",
+    "Parameter load_benchmarks.py:_SMOKE_BENCHMARKS_PATH is declared but no code uses it.",
+    "Parameter load_benchmarks.py:_SMOKE_ABLATION_PATH is declared but no code uses it.",
+    "Parameter load_benchmarks.py:_KEY_TOKEN_USAGE is declared but no code uses it.",
+    "Parameter parameters.py:_TOKEN_FIELDS is declared but no code uses it."
+  ],
+  "gaps": [
+    {
+      "kind": "rozdział",
+      "detail": "Rozdział 4 został napisany pod wcześniejsze wyniki eksperymentu i nie został przepisany po ich zmianie: jego opis wyników może się z nimi nie zgadzać."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T9 (FAILED): Implement run_experiment.py: Experiment entrypoint that loads benchmark data, computes aggregated metrics and status-group comparisons, and writes tidy results.csv with method/metric/value rows.. Implement every name its interface declares: run."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T12 (FAILED): Chapter 3 (Architektura systemu ADK) in thesis.md: Opis architektury Neuro-Symbolic Harness, hipergrafu, warstw orkiestracji i weryfikacji jako kontekst dla analizowanych danych."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T14 (FAILED): Chapter 5 (Wyniki analizy) in thesis.md: Prezentacja i interpretacja wyników: tabele, wykresy, porównania między datasetami i grupami statusów."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T15 (FAILED): Chapter 6 (Wnioski i kierunki dalszych badań) in thesis.md: Podsumowanie weryfikacji tezy, ograniczenia, praktyczne implikacje,propozycje dalszych badań."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R1_1 (FAILED): The last error says: replan_count levels (0,1,2,5,10,20) and repair_cycles levels (0,1,2,5,10,20) from parameters.py are not measured. Import REPLAN_COUNT_LEVELS and REPAIR_CYCLES_LEVELS from parameters. For each level in REPLAN_COUNT_LEVELS, filter all_tasks where replan_count <= level, compute metrics via aggregate_metrics on the filtered subset, write rows with setting='replan_count=<level>'. Do the same for REPAIR_CYCLES_LEVELS with setting='repair_cycles=<level>'. Keep all existing rows (dataset=, aggregate). Also write tasks_detail.csv with columns task_id,dataset,status,status_group,total_tokens,elapsed_seconds,is_disproportionate — status_group='completed'/'gapped'/'failed', is_disproportionate from find_disproportionate membership.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`replan_count` = 0, 1, 2, 5, 10, 20; `repair_cycles` = 0, 1, 2, 5, 10, 20). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R1_3 (FAILED): Chapter 3 — Architektura systemu ADK. Write the full chapter covering: przegląd architektury Neuro-Symbolic Harness (four layers, hypergraph model, deterministic tools vs LLM agents), przebieg benchmarku (task cycle, routing, verification, repair, replanning, logging), struktura danych wynikowych (benchmark_summary.json format, per-task fields, benchmarks vs ablation differences). Base on the existing codebase architecture, not on adk_architecture.txt."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D1_1 (FAILED): Implement parameters.py: Holds every research parameter, factor levels, smoke overrides and display labels for the benchmark analysis experiment.. Implement every name its interface declares: its constants."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R2_1 (FAILED): Module is correct; failure is downstream. Verify the JSON field name for elapsed seconds by running: import json; data=json.load(open('adk/workspace/benchmarks/benchmark_summary.json')); print(list(data['tasks'][0].keys())). The loader expects 'total_elapsed_seconds' but the file may use 'total_elapsed_ms' only. If the field differs, fix load_benchmarks.py key mapping. Do not change any value in parameters.py — every constant there is correct.\n\nThe last verification of this file reported (all of it must be fixed):\n- Metric 'median_total_tokens' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\n- Metric 'median_elapsed_seconds' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\n- Metric 'median_repair_cycles' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R3_1 (FAILED): Rewrite parameters.py as the canonical data-configuration module. Every prior attempt produced zero metrics because the pipeline could not find task data. Keep all existing constants (DATASET_LEVELS, SMOKE_OVERRIDES, LABELS, COMPLETED_STATUSES, GAPPED_STATUSES, REPLAN_COUNT_LEVELS, REPAIR_CYCLES_LEVELS) exactly as they are. Add two new constants that every downstream module needs to agree on: (1) GAPPED_STATUSES must include all non-COMPLETED statuses that appear in the benchmark JSON files — add 'COMPLETED_WITH_FAILURES' if missing, and also add any other partial-completion status (e.g. 'PARTIAL', 'COMPLETED_WITH_WARNINGS') you find in the actual data; (2) BENCHMARK_FILES: list[str] = ['adk/workspace/benchmarks/benchmark_summary.json', 'adk/workspace/ablation/benchmark_summary.json'] — the canonical paths. Update the module docstring to say it is the single source of truth for status classification, dataset identification, and file paths used across the experiment pipeline.\n\nThe last verification of this file reported (all of it must be fixed):\n- Metric 'median_total_tokens' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\n- Metric 'median_elapsed_seconds' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\n- Metric 'median_repair_cycles' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R4_1 (FAILED): Rewrite parameters.py to exactly match the planned interface. Previous 3 attempts (10 failures) drifted by adding BENCHMARK_FILES, COMPLETED_WITH_WARNINGS, PARTIAL to GAPPED_STATUSES and LABELS — all absent from the plan. Write ONLY these constants with these exact values: DATASET_LEVELS=['benchmarks','ablation'], SMOKE_OVERRIDES={}, LABELS (exact dict from the planned interface — 13 keys, no COMPLETED_WITH_WARNINGS or PARTIAL), COMPLETED_STATUSES=['COMPLETED'], GAPPED_STATUSES=['COMPLETED_WITH_GAPS','COMPLETED_WITH_FAILURES'] (exactly two), REPLAN_COUNT_LEVELS=[0,1,2], REPAIR_CYCLES_LEVELS=[0,1,2]. Do NOT add BENCHMARK_FILES or any other constant. No functions, no classes, only module-level constants with type annotations. Copy the planned interface verbatim.\n\nThe last verification of this file reported (all of it must be fixed):\n- Metric 'median_total_tokens' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\n- Metric 'median_elapsed_seconds' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.\n- Metric 'median_repair_cycles' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_1 (FAILED): Implement parameters.py: Holds every research parameter, factor levels, smoke overrides and display labels for the benchmark analysis experiment.. Implement every name its interface declares: its constants."
+    },
+    {
+      "kind": "pdf",
+      "detail": "PDF compilation failed. The LaTeX error 'Argument of \\language@active@arg\" has an extra }' is in thesis.md#ch4 (Chapter 4), at the text that compiles to: «R_{\\text{ukończenia}} = \\frac{\\bigl|\\{i : \\text{status}_i \\text{ zaczyna się od „COMPLETED\"}\\}\\bigr|}{n}». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title).\n! Argument of \\language@active@arg\" has an extra }.\n<inserted text> \n                \\par \nl.457 ...{ zaczyna się od „COMPLETED\"}\\}\\bigr|}{n}\n                                                  \nOutput written on thesis.xdv (28 pages, 712556 bytes)."
+    }
+  ]
+}
