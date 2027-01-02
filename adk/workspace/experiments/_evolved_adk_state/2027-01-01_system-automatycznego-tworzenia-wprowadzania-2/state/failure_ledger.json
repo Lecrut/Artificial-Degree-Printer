@@ -14,6 +14,21 @@
       "agent": "plan_module",
       "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"draw_figures.py\", \"run_experiment.py\"], \"examples\": [\"PLAN_CRITIC [run_experiment.py:run]: The entrypoint reads raw JSON files via _BENCHMARKS_PATH and _ABLATION_PATH to extract token, elapsed-time and repair-cycle fields with fallback logic, duplicating the extraction that load_benchmarks._load_one_file already performs and producing a parallel, potentially divergent metric extraction path. Fix: Remove the direct JSON reading (constants _BENCHMARKS_PATH, _ABLATION_PATH and all _JSON_TASK_* constants) from run_experiment.py. Use only the normalised task dicts returned by load_tasks() for computing per-group medians and all metrics. This keeps load_benchmarks.py as the single source of task extraction and eliminates the dual-path risk. Change together: [load_benchmarks.py] No change needed; the module already extracts all required fields (total_tokens, elapsed_seconds, architecture_cycles, replan_count) with the documented fallback logic.; [run_experiment.py:_METRIC_KEYS] No change to the metric list, but the body must compute medians from the normalised task dicts (from load_tasks()) grouped by status_group and dataset, rather than from a separate raw JSON extraction..\", \"PLAN_CRITIC [run_experiment.py:run]: The entrypoint writes a second file tasks_detail.csv (per-task rows) that is not part of the harness contract (only results.csv is required). The scatter plot in draw_figures.py depends on this undeclared file, creating a hidden coupling and an extra artefact outside the experiment specification. Fix: Remove the second CSV output (tasks_detail.csv) from run_experiment.py. In draw_figures.py, make the scatter plot read the task-level data by calling load_tasks() and find_disproportionate() from the existing modules instead of reading tasks_detail.csv. The bar charts continue to read results.csv as before. Change together: [draw_figures.py:plot_results] Replace the dependency on tasks_detail.csv with imports from load_benchmarks (load_tasks) and compare_variants (find_disproportionate); build the scatter data in-memory. Remove 'and tasks_detail.csv' from the module docstring and the FileNotFoundError/warning logic tied to that file.; [run_experiment.py] Remove TASKS_DETAIL_CSV_PATH constant and the logic that writes the second CSV file..\", \"PLAN_CRITIC [draw_figures.py]: After round 1 removed tasks_detail.csv from run_experiment.py, no module writes it. Yet draw_figures.py still declares 'Reads results.csv and tasks_detail.csv' in both its docstring and plot_results() docstring, making the scatter plot impossible to produce. Fix: Add load_benchmarks (load_tasks) and compare_variants (find_disproportionate) to draw_figures.py's depends_on list; remove 'and tasks_detail.csv' from the module docstring; rewrite the plot_results() docstring so that the scatter plot data is built in-memory by calling load_tasks() to get all task dicts and find_disproportionate() to obtain the set of disproportionately costly task_ids, then colour-coding by status_group and annotating those points. If load_tasks() returns an empty list the scatter plot is silently skipped with a warning, exactly as before. Change together: [modules[5] (draw_figures.py) in outline] Add 'load_benchmarks.py' and 'compare_variants.py' to the depends_on array..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 5, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
       "injected_rule": "When a module needs data that another module already extracts or computes, declare a dependency on that module and call its public functions rather than re-implementing the extraction or writing an intermediate artefact outside the harness contract, because a second extraction path or an undeclared file creates a hidden coupling that breaks when either side changes independently."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 6, \"tasks\": [\"thesis.md#ch1\", \"thesis.md#ch2\", \"thesis.md#ch3\", \"thesis.md#ch4\", \"thesis.md#ch5\", \"thesis.md#ch6\"], \"examples\": [\"Autor: \\\"strasznie mało wykresów i schematów - brakuje mi ich\\\" — rozdział 5 (Wyniki analizy) ma zbyt mało wizualizacji. Sekcje 5.1, 5.2, 5.3, 5.4 nie zawierają wystarczającej liczby wykresów ani schematów obrazujących wyniki.\", \"Autor: \\\"nie widzę za bardzo wyników ablacji - porównań wielu i mało agentów\\\" — sekcja 5.1 wspomina o ablacji pobieżnie, brak dedykowanej sekcji z wynikami porównawczymi wielu i mało agentów. Autor oczekuje jawnych wyników ablacyjnych.\", \"Autor: \\\"praca jest bardzo krótka jak na wielkość projektu\\\" — rozdział 5 (Wyniki analizy) jest zbyt zwięzły. Sekcje 5.1-5.4 need deeper analysis.\"], \"roles\": {\"thesis.md#ch5\": \"experiments\", \"thesis.md#ch3\": \"method\", \"thesis.md#ch4\": \"method\", \"thesis.md#ch6\": \"conclusions\", \"thesis.md#ch1\": \"introduction\", \"thesis.md#ch2\": \"literature\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 2}, \"literature\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"method\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}, \"experiments\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 6, \"cycle_index\": 6, \"source\": \"author_review\"}",
+      "injected_rule": "When writing any chapter, develop each section to its full depth with substantive analysis — compare results across methods and conditions, include dedicated ablation comparisons when the experiment contains them, and integrate every relevant figure and diagram — because the author judges a chapter by analytical completeness and visual richness, not by section headings alone."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R5_1\", \"R5_2\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [adk/benchmarks/ablation.py > export_ablation_data]: The threshold `1` on line that determines single vs multi-agent tier (`if int(agent_count) <= 1`) is hardcoded rather than read from parameters, so the grouping boundary is fixed in code instead of following the plan's settings. Fix: Read the single-agent threshold (or the tier boundary) from parameters_modu\", \"CODE_AUDIT setting_outside_parameters [adk/benchmarks/experiment.py > experiment_spec]: The fallback thesis type 'inzynierska' is hardcoded on two lines (`definition.get(\\\"document\\\") or \\\"inzynierska\\\"` and `thesis_type or \\\"inzynierska\\\"`); this is an experiment setting that should be read from `parameters_module` so the thesis cites a configurable default. Fix: Read the default thesis type from `para\"], \"roles\": {\"R5_1\": \"module\", \"R5_2\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 4, \"failed\": 7}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"adk/benchmarks/experiment.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [adk/benchmarks/experiment.py > experiment_spec]: The fallback thesis type 'inzynierska' is hardcoded on two lines (`definition.get(\\\"document\\\") or \\\"inzynierska\\\"` and `thesis_type or \\\"inzynierska\\\"`); this is an experiment setting that should be read from `parameters_module` so the thesis cites a configurable default. Fix: Read the default thesis type from `parameters_module` and use that value in both places instead of the literal string 'inzynierska'. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 17, \"task_id\": \"R5_2\", \"target_node\": \"adk/benchmarks/experiment.py\"}",
+      "injected_rule": "When writing fallback values, default arguments, or conditional boundaries, first scan the parameters module's interface for a matching declared constant; if one exists, read it by name — never write a literal as a fallback or inline default, because a literal setting is invisible to the thesis and the auditor will flag it as a hardcoded setting outside parameters."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"contract\", \"occurrences\": 2, \"tasks\": [\"R5_4\", \"R6_2\"], \"examples\": [\"Environment contract violation: scripts/ablation_compare.py imports the package 'ablation', which the environment does not have. The environment is fixed for the whole run: use the packages in 'available_packages' or the project's modules (their import paths are in 'specification').\", \"Import contract violation: adk/benchmarks/experiment.py imports MAX_OPTIONS, MAX_QUESTIONS, MAX_ROUNDS, MIN_QUESTION_OPTIONS from adk/benchmarks/parameters.py, which that module does not define. Available in adk/benchmarks/parameters.py: DEFAULT_THESIS_TYPE, annotations.\"], \"roles\": {\"R5_4\": \"module\", \"R6_2\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 4, \"failed\": 11}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"adk/benchmarks/experiment.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Import contract violation: adk/benchmarks/experiment.py imports MAX_OPTIONS, MAX_QUESTIONS, MAX_ROUNDS, MIN_QUESTION_OPTIONS from adk/benchmarks/parameters.py, which that module does not define. Available in adk/benchmarks/parameters.py: DEFAULT_THESIS_TYPE, annotations.\", \"Import error in experiment.py: Traceback (most recent call last):\\n  File \\\"<string>\\\", line 1, in <module>\\n    import adk.benchmarks.experiment\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/experiments/_evolved_adk_state/2027-01-01_system-automatycznego-tworzenia-wprowadzania-2/workspace/adk/benchmarks/experiment.py\\\", line 8, in <module>\\n    from adk.benchmarks.parameters import (\\n    ...<5 lines>...\\n    )\\nImportError: cannot import name 'MAX_OPTIONS' from 'adk.benchmarks.parameters' (/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/experiments/_evolved_adk_state/2027-01-01_system-automatycznego-tworzenia-wprowadzania-2/workspace/adk/benchmarks/parameters.py)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 19, \"cycle_index\": 30, \"task_id\": \"R6_2\", \"target_node\": \"adk/benchmarks/experiment.py\"}",
+      "injected_rule": "When you import a name from another project module, verify that the name appears in that module's declared interface in the specification before writing the import statement, because importing a symbol that the target module does not declare is always a contract violation and the specification is the only authority on what exists across modules."
     }
   ],
   "category_log": [
@@ -352,6 +367,222 @@
       "agent": "seed_coder",
       "category": "generic",
       "task_id": "D2_1"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch5"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch3"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch4"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch6"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch2"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "contract",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "contract",
+      "task_id": "R6_2"
     }
   ],
   "rules": [
@@ -372,6 +603,24 @@
       "rule": "When a module needs data that another module already extracts or computes, declare a dependency on that module and call its public functions rather than re-implementing the extraction or writing an intermediate artefact outside the harness contract, because a second extraction path or an undeclared file creates a hidden coupling that breaks when either side changes independently.",
       "category": "critic",
       "cycle": 5
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When writing any chapter, develop each section to its full depth with substantive analysis — compare results across methods and conditions, include dedicated ablation comparisons when the experiment contains them, and integrate every relevant figure and diagram — because the author judges a chapter by analytical completeness and visual richness, not by section headings alone.",
+      "category": "author",
+      "cycle": 6
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When writing fallback values, default arguments, or conditional boundaries, first scan the parameters module's interface for a matching declared constant; if one exists, read it by name — never write a literal as a fallback or inline default, because a literal setting is invisible to the thesis and the auditor will flag it as a hardcoded setting outside parameters.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 17
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When you import a name from another project module, verify that the name appears in that module's declared interface in the specification before writing the import statement, because importing a symbol that the target module does not declare is always a contract violation and the specification is the only authority on what exists across modules.",
+      "category": "contract",
+      "cycle": 30
     }
   ]
 }

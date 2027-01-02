@@ -155,3 +155,7 @@ Cel: znaleźć właściwe miejsce bez przeszukiwania repo. Szczegóły decyzji: 
 - **Planowanie etapami (§XVI, od 2026-11-21):** `planning.stages._staged_plan` rozwija jeden plan w czterech etapach, nigdy od zera:
   1. **szkic** (`plan_outline.md`) — moduły (`file`, `purpose`, `depends_on`, `provides`), `entrypoint`, `plots`, metryki, rozdziały; sprawdzany kodem (`planning.outline.outline_violations`: ścieżki, zależności bez cykli, obietnice entrypointu i wykresów, eksperyment sięga każdego modułu poza wykresami, metryki i rozdziały przy pracy pisemnej), potem krytykiem `outline_critic_guard.md`;
   2. **interfejsy moduł po module**, zależności najpierw, entrypoint na końcu (`plan_module.md`) — autor widzi zaakceptowane interfejsy zależności (same `...` w ciałach) i odbiorców i zwraca **szkic JSON** bez pola na ciało funkcji (§XXIX D5: `planning.sketch.sketch_to_source` składa z niego interfejs; pierwszą odpowiedź pisze SML, każdą poprawkę L
+
+The thesis author's guidance for the whole thesis (follow it in every chapter, also those written later):
+- Praca musi być obszerna i wyczerpująca jak na wielkość projektu — każdy rozdział i sekcja powinny być rozwinięte, nie zwięzłe ("praca jest bardzo krótka jak na wielkość projektu").
+- Każdy rozdział z wynikami i metodyką powinien zawierać wykresy lub schematy — brakuje ich zbyt dużo ("strasznie mało wykresów i schematów - brakuje mi ich").

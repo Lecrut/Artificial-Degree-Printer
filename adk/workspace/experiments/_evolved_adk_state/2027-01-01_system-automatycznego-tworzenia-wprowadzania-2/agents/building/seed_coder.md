@@ -86,3 +86,5 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When writing fallback values, default arguments, or conditional boundaries, first scan the parameters module's interface for a matching declared constant; if one exists, read it by name — never write a literal as a fallback or inline default, because a literal setting is invisible to the thesis and the auditor will flag it as a hardcoded setting outside parameters.
+- **RULE**: When you import a name from another project module, verify that the name appears in that module's declared interface in the specification before writing the import statement, because importing a symbol that the target module does not declare is always a contract violation and the specification is the only authority on what exists across modules.

@@ -141,4 +141,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When naming methods, metrics, or task statuses in running prose, always write them as descriptive phrases in the grammatical form the sentence requires (e.g. "zadania zakończone z lukami"), never as bare uppercase or camelCase code identifiers; identifiers belong only in code listings and \ref pointers, because the prose must read as natural academic text even when the `labels` mapping is absent or a name was not anticipated by it.
+- **RULE**: When writing any chapter, develop each section to its full depth with substantive analysis — compare results across methods and conditions, include dedicated ablation comparisons when the experiment contains them, and integrate every relevant figure and diagram — because the author judges a chapter by analytical completeness and visual richness, not by section headings alone.

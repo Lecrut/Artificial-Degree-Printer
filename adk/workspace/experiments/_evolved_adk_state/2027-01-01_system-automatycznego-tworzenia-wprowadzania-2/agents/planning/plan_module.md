@@ -65,7 +65,3 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a docstring promises that a function reads a data file or uses symbols from a particular module, verify that every such file is actually written by a module in the plan (and, for symbols, that the importing module declares a dependency on the source module), and that every column or field the docstring relies on appears in that file's described schema; because a docstring that names an unwritten file or an absent column makes the contract unfulfillable and the figure or computation can never be generated.
-- **RULE**: When a module needs data that another module already extracts or computes, declare a dependency on that module and call its public functions rather than re-implementing the extraction or writing an intermediate artefact outside the harness contract, because a second extraction path or an undeclared file creates a hidden coupling that breaks when either side changes independently.

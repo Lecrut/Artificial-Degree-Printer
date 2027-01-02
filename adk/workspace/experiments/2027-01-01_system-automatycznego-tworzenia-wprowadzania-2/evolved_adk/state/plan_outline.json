@@ -2,14 +2,16 @@
   "modules": [
     {
       "file": "parameters.py",
-      "purpose": "Holds every research parameter, factor levels, smoke overrides and display labels for the benchmark analysis experiment.",
+      "purpose": "Holds every research parameter, factor levels, smoke overrides and display labels for the benchmark analysis experiment, with no data-loading logic.",
       "depends_on": [],
       "provides": [
         "DATASET_LEVELS",
+        "STATUS_LEVELS",
         "SMOKE_OVERRIDES",
         "LABELS",
         "COMPLETED_STATUSES",
-        "GAPPED_STATUSES"
+        "GAPPED_STATUSES",
+        "FAILED_STATUSES"
       ]
     },
     {
@@ -45,13 +47,25 @@
       ]
     },
     {
-      "file": "run_experiment.py",
-      "purpose": "Experiment entrypoint that reads the benchmark_summary.json files directly to compute per-group token, elapsed-time and repair-cycle metrics, also loads tasks via load_benchmarks for status grouping and completion rate, and writes tidy results.csv with method/metric/value rows.",
+      "file": "compute_ablation.py",
+      "purpose": "Loads per-task records from adk/workspace/ablation/benchmark_summary.json and computes ablation comparison metrics: total tokens, agent call count, clock minutes and median metrics grouped by ablation variant (with_h, with_evo, without_hypergraph, baseline), producing a list of dicts with variant, metric name and aggregated value.",
       "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "load_ablation_tasks() -> list[dict]",
+        "compute_ablation_metrics(tasks: list[dict]) -> list[dict]"
+      ]
+    },
+    {
+      "file": "run_experiment.py",
+      "purpose": "Experiment entrypoint that loads all tasks, computes per-status-group and per-dataset metrics, loads and computes ablation variant metrics, and writes tidy results.csv with method/metric/value rows including ablation variants as separate methods.",
+      "depends_on": [
+        "parameters.py",
         "load_benchmarks.py",
         "compute_metrics.py",
         "compare_variants.py",
-        "parameters.py"
+        "compute_ablation.py"
       ],
       "provides": [
         "RESULTS_CSV_PATH",
@@ -60,7 +74,7 @@
     },
     {
       "file": "draw_figures.py",
-      "purpose": "Reads results.csv and produces bar charts comparing token cost, replan counts, repair cycles and elapsed time across status categories and datasets, plus a scatter plot identifying disproportionately costly tasks.",
+      "purpose": "Reads results.csv and produces a comprehensive set of figures: grouped bar charts comparing token cost, replan counts, repair cycles and elapsed time across status categories and datasets; ablation comparison bar charts (many vs few agents by variant); box plots or distribution charts of token distributions per group; scatter plot of task cost vs status; heatmap of metric ratios between groups; and a summary dashboard.",
       "depends_on": [],
       "provides": [
         "plot_results() -> None"
@@ -92,12 +106,12 @@
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Cel pracy, teza badawcza, zakres tematyczny, definicja problemu automatycznego generowania projektów informatycznych z wykorzystaniem modeli AI, strukturа pracy.",
+        "focus": "Cel pracy, teza badawcza, zakres tematyczny, definicja problemu automatycznego generowania projektów informatycznych z wykorzystaniem modeli AI, struktura pracy.",
         "role": "introduction",
         "sections": [
           {
             "title": "Kontekst i motywacja",
-            "focus": "Rosnące wymagania wobec systemów automatyzujących inżynierię oprogramowania,potential modeli jezpyszczalnych, potrzeba systematycznej ewaluacji harnessów wieloagentowych."
+            "focus": "Rosnące wymagania wobec systemów automatyzujących inżynierię oprogramowania, potential modeli jezpyszczalnych, potrzeba systematycznej ewaluacji harnessów wieloagentowych."
           },
           {
             "title": "Cel pracy i teza badawcza",
@@ -188,7 +202,7 @@
       {
         "index": 5,
         "title": "Wyniki analizy",
-        "focus": "Prezentacja i interpretacja wyników: tabele, wykresy, porównania między datasetami i grupami statusów.",
+        "focus": "Prezentacja i interpretacja wyników: tabele, wykresy, porównania między datasetami i grupami statusów, wyniki ablacji.",
         "role": "experiments",
         "sections": [
           {
@@ -198,6 +212,10 @@
           {
             "title": "Porównanie metryk między grupami statusów",
             "focus": "Tabela i wykresy porównujące mediany replan_count, total_tokens, elapsed_seconds, repair_cycles między COMPLETED i COMPLETED_WITH_GAPS."
+          },
+          {
+            "title": "Wyniki ablacji — porównanie wariantów konfiguracji",
+            "focus": "Porównanie metryk (tokeny, cykle, czas) między wariantami ablacyjnymi (z hipergrafem, z ewolucją, bez hipergrafu, bazowy); analiza wpływu liczby agentów."
           },
           {
             "title": "Zadania nieproporcjonalnie kosztowne",
